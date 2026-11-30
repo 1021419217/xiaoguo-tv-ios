@@ -145,7 +145,18 @@ func authorMatchesDrama(drama Drama, author AuthorRef) bool {
 		// 结果本身就来自作者名搜索，缺字段时保留，避免误杀。
 		return true
 	}
-	return authorKeyMatches(author, name, id)
+	if authorKeyMatches(author, name, id) {
+		return true
+	}
+	// 一部片多位女优时，站点常把每位演员放在 actors 里，而 author 只标其中一位。
+	// 点第二位女优的入口走搜索兜底时，她的名字命中在 actors 而非 author，
+	// 若只看 author 会把这些作品全部误杀，这里补上演员列表匹配。
+	for _, actor := range drama.Actors {
+		if authorKeyMatches(author, actor, "") {
+			return true
+		}
+	}
+	return false
 }
 
 func authorKeyMatches(want AuthorRef, name, id string) bool {

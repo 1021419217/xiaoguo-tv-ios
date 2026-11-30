@@ -1206,10 +1206,25 @@ class _DetailPageState extends State<DetailPage> {
                       ),
                     if (drama.onlineDate.isNotEmpty)
                       Text('${drama.onlineDate} 上线', style: sub),
-                    if (drama.hasAuthor)
+                    if (_allPeople(drama).isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 8),
-                        child: _authorEntry(drama, m),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            for (final person in _allPeople(drama))
+                              _personEntry(
+                                drama.source,
+                                person.$1,
+                                person.$2,
+                                person.$3,
+                                person.$4,
+                                m,
+                              ),
+                          ],
+                        ),
                       ),
                     if (drama.tags.isNotEmpty)
                       Padding(
@@ -1443,17 +1458,23 @@ class _DetailPageState extends State<DetailPage> {
           ),
         ),
         Text(meta.join(' · '), style: sub(m.meta)),
-        // 人物入口：站源可给出多个可点人物（如 viral 的演员 + 发布者）。
-        // 主作者一个胶囊，meta 里额外的 uploader 再跟一个，分别进各自作品页。
-        if (drama.hasAuthor || _secondaryPeople(drama).isNotEmpty)
+        // 人物入口：一部片可能有多位女优，每位都是独立可点入口，
+        // 点进去看她在本源的其它作品；主作者带精确 id/url，其余用名字走搜索兜底。
+        if (_allPeople(drama).isNotEmpty)
           Wrap(
             spacing: 8,
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              if (drama.hasAuthor) _authorEntry(drama, m),
-              for (final person in _secondaryPeople(drama))
-                _personEntry(drama.source, person.$1, person.$2, person.$3, m),
+              for (final person in _allPeople(drama))
+                _personEntry(
+                  drama.source,
+                  person.$1,
+                  person.$2,
+                  person.$3,
+                  person.$4,
+                  m,
+                ),
             ],
           ),
         if (drama.score.isNotEmpty)
@@ -1473,84 +1494,51 @@ class _DetailPageState extends State<DetailPage> {
     );
   }
 
-  /// 作者入口：站源拿到作者信息就显示，点进去看同一作者在本源的其它作品。
-  /// 取数由原生 authorCatalog 统一兜底，不挑源。
-  Widget _authorEntry(Drama drama, _Metrics m) {
-    final colors = Theme.of(context).colorScheme;
-    final name = drama.author.trim().isEmpty ? '作者' : drama.author.trim();
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: FocusRing(
-        radius: 999,
-        child: Material(
-          color: colors.onSurface.withValues(alpha: 0.055),
-          shape: const StadiumBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => _openAuthor(drama),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(11, 6, 8, 6),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 5,
-                children: [
-                  Icon(
-                    Icons.person_outline_rounded,
-                    size: 15,
-                    color: colors.onSurfaceVariant,
-                  ),
-                  Text(
-                    name,
-                    style: TextStyle(
-                      fontSize: m.tag,
-                      fontWeight: FontWeight.w600,
-                      height: 1.2,
-                    ),
-                  ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 15,
-                    color: colors.onSurfaceVariant,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  String _personKey(String value) =>
+      value.replaceAll(RegExp(r'\s'), '').toLowerCase();
 
-  void _openAuthor(Drama drama) => openPage<void>(
-    context,
-    (_) => AuthorPage(
-      store: widget.store,
-      source: drama.source,
-      author: drama.author,
-      authorId: drama.authorId,
-      authorUrl: drama.authorUrl,
-    ),
-  );
+  /// 详情页全部可点人物入口：主作者 + 每位女优 + 站源附加人物（如 viral 上传者）。
+  ///
+  /// 一部片常有多位女优，站点给的是 actors 名字数组，逐个做成胶囊；
+  /// 主作者带精确 authorId/authorUrl（如 javrate 女优 uuid），其余演员
+  /// 只有名字，进 AuthorPage 后由 native 搜索兜底找作品。
+  /// 四元组 = (显示文案, authorName, authorId, authorUrl)。
+  List<(String, String, String, String)> _allPeople(Drama drama) {
+    final out = <(String, String, String, String)>[];
+    final seen = <String>{};
 
-  /// 站源可在 meta 里附带额外的人物入口（key 以 xg 开头，避免污染资料表）。
-  /// 现在是 viral 的发布者：演员占主作者胶囊，发布者作为第二个胶囊。
-  /// 三元组 = (显示文案, authorName, authorId)。
-  List<(String, String, String)> _secondaryPeople(Drama drama) {
-    final out = <(String, String, String)>[];
-    final name = drama.meta['xgUploaderName']?.trim() ?? '';
-    final id = drama.meta['xgUploaderId']?.trim() ?? '';
-    if (name.isNotEmpty && id.isNotEmpty) {
-      out.add(('上传者 $name', name, id));
+    void add(String name, String id, String url, {String? label}) {
+      final clean = name.trim();
+      if (clean.isEmpty) return;
+      final key = _personKey(clean);
+      if (key.isEmpty || !seen.add(key)) return;
+      out.add((label ?? clean, clean, id.trim(), url.trim()));
+    }
+
+    // 主作者优先（带精确 id/url），占据第一个胶囊
+    if (drama.hasAuthor) {
+      add(drama.author, drama.authorId, drama.authorUrl);
+    }
+    // 其余女优：只有名字，走搜索兜底
+    for (final actor in drama.actors) {
+      add(actor, '', '');
+    }
+    // 站源附加人物（viral 发布者等）：key 以 xg 开头，避免污染资料表
+    final upName = drama.meta['xgUploaderName']?.trim() ?? '';
+    final upId = drama.meta['xgUploaderId']?.trim() ?? '';
+    if (upName.isNotEmpty && upId.isNotEmpty) {
+      add(upName, upId, '', label: '上传者 $upName');
     }
     return out;
   }
 
-  /// 额外人物入口胶囊：外观与主作者胶囊一致，点进去同样是 AuthorPage。
+  /// 人物入口胶囊：外观与主作者胶囊一致，点进去同样是 AuthorPage。
   Widget _personEntry(
     String source,
     String label,
     String authorName,
     String authorId,
+    String authorUrl,
     _Metrics m,
   ) {
     final colors = Theme.of(context).colorScheme;
@@ -1568,6 +1556,7 @@ class _DetailPageState extends State<DetailPage> {
               source: source,
               author: authorName,
               authorId: authorId,
+              authorUrl: authorUrl,
             ),
           ),
           child: Padding(

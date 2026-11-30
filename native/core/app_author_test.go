@@ -47,6 +47,21 @@ func TestAuthorKeyMatches(t *testing.T) {
 	}
 }
 
+func TestAuthorMatchesDramaActors(t *testing.T) {
+	// 一部片多位女优：author 是第一位，第二位女优的名字在 actors 里。
+	// 点第二位女优入口走搜索兜底时，必须能命中这些作品，不能被 author 字段误杀。
+	drama := Drama{Author: "唯井真寻", Actors: []string{"唯井真寻", "第二女优"}}
+	if !authorMatchesDrama(drama, AuthorRef{Name: "第二女优"}) {
+		t.Fatal("second actress in actors should match")
+	}
+	if !authorMatchesDrama(drama, AuthorRef{Name: "唯井真寻"}) {
+		t.Fatal("primary author should still match")
+	}
+	if authorMatchesDrama(drama, AuthorRef{Name: "无关女优"}) {
+		t.Fatal("unrelated name must not match")
+	}
+}
+
 func TestModuleAuthorPage(t *testing.T) {
 	manifest := `{"id":"authortest","name":"作者测试","runtime":"js","api":1,"adult":false,"hosts":["api.example.invalid"]}`
 	code := `
