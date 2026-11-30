@@ -223,7 +223,9 @@ func MergeNativeDrama(previous, fresh LibraryDrama) LibraryDrama {
 	if fresh.Category == "" || nativeGenericCategory(fresh.Category) && previous.Category != "" && !nativeGenericCategory(previous.Category) {
 		fresh.Category = previous.Category
 	}
-	if fresh.Episodes == 0 {
+	// 只有模块「没给集数字段」时才用旧值兜底；模块显式给 0（列表不提供集数）
+	// 要尊重，否则旧缓存的假集数会被塞回来，和详情页真实集数不一致。
+	if fresh.Episodes == 0 && !fresh.EpisodesExplicit {
 		fresh.Episodes = previous.Episodes
 	}
 	if fresh.VIP == nil {
