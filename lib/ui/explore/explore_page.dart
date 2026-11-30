@@ -511,9 +511,12 @@ class ExplorePageState extends State<ExplorePage> {
         child: child,
       );
     }
-    // 相邻页可能从未被点开，先确保它们的 feed 已建立、开始加载。
-    for (final tab in tabs) {
-      explore.ensureFeed(tab.id);
+    // 只预加载相邻两页：分类多时（如 viral 457 个）绝不能全量 ensureFeed，
+    // 那会一次性发几百个 reload 请求，把列表和封面下载队列全部堵死，
+    // 表现为切分类卡很久、封面迟迟出不来。PageView.builder 本身只构建
+    // 当前页与相邻页，当前页由 _feed 保证加载，这里补左右各一页即可。
+    for (final i in [index - 1, index + 1]) {
+      if (i >= 0 && i < tabs.length) explore.ensureFeed(tabs[i].id);
     }
     return SwipeCategoryLayer(
       key: ValueKey(explore.source?.id),
