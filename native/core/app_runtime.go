@@ -53,6 +53,10 @@ type LibraryDrama struct {
 	Description    string   `json:"description"`
 	Cover          string   `json:"cover"`
 	Episodes       int      `json:"episodes"`
+	// EpisodesExplicit 表示模块显式给了集数字段（哪怕值是 0）。列表显式给 0
+	// 代表该源在列表页不提供集数角标；缓存合并时不能再把旧缓存的集数填回来，
+	// 否则会出现「列表共 1 集、详情真实 N 集」的不一致。缺省时才允许填回。
+	EpisodesExplicit bool   `json:"episodesExplicit,omitempty"`
 	Category       string   `json:"category"`
 	VIP            *bool    `json:"vip"`
 	Heat           string   `json:"heat,omitempty"`
@@ -221,14 +225,19 @@ func NativeNormalize(drama Drama) LibraryDrama {
 		}
 	}
 	episodes := 0
+	episodesExplicit := false
 	for _, value := range []any{drama.TotalEpisode, drama.TotalEpisodeSnake, drama.EpisodeCount, drama.EpisodeCountSnake, drama.ChapterCount, drama.ChapterCountSnake, drama.Total, drama.Episodes} {
+		// nil 表示模块没给该字段；显式给的 0 也算「给了」，用于区分「不提供集数」与「字段缺失」。
+		if value != nil {
+			episodesExplicit = true
+		}
 		if count, _ := strconv.Atoi(NativeText(value)); count > episodes {
 			episodes = count
 		}
 	}
 	source, sourceID, _ := SplitProviderDramaID(drama.ID)
 	return LibraryDrama{MetadataSchema: 1, ID: drama.ID, Source: source, SourceID: sourceID, Title: drama.DisplayTitle(),
-		Description: FirstNonEmpty(drama.Desc, drama.Intro), Cover: cover, Episodes: episodes,
+		Description: FirstNonEmpty(drama.Desc, drama.Intro), Cover: cover, Episodes: episodes, EpisodesExplicit: episodesExplicit,
 		Category: nativeDramaCategory(drama), VIP: drama.VIP,
 		Heat: drama.Heat, Views: drama.Views, OnlineDate: ProviderReleaseDate(drama.OnlineDate), Score: NativeDramaScore(drama.Score),
 		Tags: append([]string(nil), drama.Tags...), ReleaseStatus: drama.ReleaseStatus, Badge: drama.Badge,
