@@ -12,6 +12,14 @@ import (
 // 验证，再把 cookie 和 WebView 的真实 User-Agent 回填到这里。Cloudflare 把
 // cf_clearance 绑在「解挑战时用的 UA」上，所以后续所有请求必须原样带上这串
 // UA，模块用 host.challengeUA(主机名) / host.challengeCookie(主机名) 取即可。
+//
+// 这里不再要求任何站点登记：谁过验证、存了凭据，凭据默认就对谁生效。
+// 旧的 verifiedChallengeHosts 是「默认不生效、必须登记才生效」的白名单，代价是
+// 每加一个需要验证的站点都得改 App、发新包，而且漏登记就静默失效（91porn 就是
+// 这么被漏掉的，日志里那句「未登记为需要人机验证的站源」正是它）。
+// 现在把默认值反过来：默认生效，个别「带旧凭据反而会被判成机器人」的站点
+// 在模块 manifest 里写 "challengeCredential": false 显式排除。排除是极少数情况，
+// 而且写在模块里，改模块即可，同样不需要改 App。
 type challengeCookieStore struct {
 	mu     sync.RWMutex
 	values map[string]challengeCredential
@@ -33,47 +41,30 @@ func challengeHostKey(host string) string {
 	return key
 }
 
-// 验证凭据（cf_clearance + WebView 真实 UA）是否对该主机生效，由站源模块自己
-// 在 manifest 里用 challengeCredential 声明。这样新增一个需要验证的站点只需改
-// 模块、不用改 App 也不用发版；模块声明始终优先。
+// 凭据默认对所有站点生效，不需要任何登记——这是和旧白名单最大的区别：
+// 新增一个需要验证的站点，模块什么都不用声明就能用上凭据，不用改 App 发版。
 //
-// 只有还没声明该字段的老模块才走下面的兼容名单——它只读、不再增长，纯粹为了
-// 让用户更新 App 后、还没来得及更新模块时行为不退化。所有模块都升级后即可删除。
-//
-// 背景：Cloudflare 把 cf_clearance 绑在解挑战时的 UA + TLS 指纹上，验证后必须用
-// WebView 的 Safari 指纹 + 真 UA 重发，否则会被判成「换浏览器的机器人」而作废。
-// 反过来，验证过期的站点继续用旧凭据会被拖进反复验证死循环（MissAV 当年的
-// 问题），所以模块可以显式声明 false 强制走干净 Chrome 指纹。
-var legacyChallengeHosts = []string{
-	"jable.tv", "fs1.app", "mushroomtrack.com",
-	"avple.tv", "avple.app", "cdnedge.live",
-	"5lxtv.com", "avtube.xyz",
-	"spankbang.com", "spankbang.party",
-	"91porn.com",
-}
-
-func isVerifiedChallengeHost(host string) bool {
+// 只有一类站点需要显式排除：模块在 manifest 里写 "challengeCredential": false。
+// 这类站点的特点是「过了验证反而更糟」——旧 cookie 绑定的 Safari 指纹和
+// Go 客户端的 TLS 指纹对不上，带上去会被判成「换了浏览器的机器人」，陷入
+// 反复验证的死循环（MissAV 历史上的问题）。排除声明写在模块里，改模块即可，
+// 同样不用改 App。
+func challengeCredentialEnabled(host string) bool {
 	key := challengeHostKey(host)
 	if key == "" {
 		return false
 	}
-	// 模块声明优先：先按 host 找到所属站源，读它的 challengeCredential。
 	if source, ok := registeredSource(key); ok {
 		if descriptor, found := registeredDescriptor(source); found && descriptor.ChallengeCredential != nil {
 			return *descriptor.ChallengeCredential
 		}
 	}
-	for _, root := range legacyChallengeHosts {
-		if key == root || strings.HasSuffix(key, "."+root) {
-			return true
-		}
-	}
-	return false
+	return true
 }
 
 func challengeLookup(host string) challengeCredential {
 	key := challengeHostKey(host)
-	if key == "" || !isVerifiedChallengeHost(host) {
+	if key == "" || !challengeCredentialEnabled(host) {
 		return challengeCredential{}
 	}
 	challengeCookies.mu.RLock()

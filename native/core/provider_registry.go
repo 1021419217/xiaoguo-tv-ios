@@ -31,6 +31,9 @@ type SourceDescriptor struct {
 	KeepDetailEpisodes  bool
 	ContinuousFeed      bool
 	BrowserFingerprint  bool
+	// ChallengeCredential 为 nil 或 true 时，本站在 WebView 过验证后存下的凭据
+	// 默认生效；显式 false 表示该站点不能带旧凭据（会因指纹对不上被判成机器人，
+	// 陷入反复验证），强制走干净 Chrome 指纹。
 	ChallengeCredential *bool
 	ValidCategory       func(category string) bool
 	Rankings            []RankingBoard

@@ -560,17 +560,12 @@ func (p *jsProvider) fetchText(ctx context.Context, request jsTextRequest) (jsTe
 	if err := p.allowedAddress(request.URL); err != nil {
 		return jsTextResponse{}, err
 	}
-	// 验证过的站点：优先用 App 那台真 WebView 抓回的页面。
-	// tls-client 的 Safari 指纹和真 WebKit 对不上，Cloudflare 会二次拦截，
-	// 缓存命中就等于复用了「过验证那次」的指纹会话。
-	if host := hostOfURL(request.URL); host != "" && ChallengeCookie(host) != "" {
-		// 缓存里若是挑战页，按未命中处理：否则每次都会读到坏内容且不再重抓。
-		if body, ok := WebPage(request.URL); ok && !looksLikeChallengeBody(body) {
-			return jsTextResponse{Body: body, URL: request.URL}, nil
-		}
-		// 还没抓过，或抓回来的是挑战页：交给 App 重抓，
-		// 不要用 Go 客户端硬闯 TLS 指纹这一关。
-		NoteChallenged(request.URL)
+	// 验证过的 WebView 页面缓存对所有站点一律通用，不需要白名单或凭据门槛。
+	// Go 客户端指纹和真 WebKit 对不上，缓存命中就等于复用了「过验证那次」的
+	// 指纹会话，这是人机验证唯一真正生效的环节。
+	// 缓存里若是挑战页则按未命中处理，避免一直喂坏内容。
+	if body, ok := WebPage(request.URL); ok && !looksLikeChallengeBody(body) {
+		return jsTextResponse{Body: body, URL: request.URL}, nil
 	}
 	var mirrors []string
 	for _, mirror := range request.Mirrors {
@@ -592,12 +587,9 @@ func (p *jsProvider) fetch(ctx context.Context, request jsFetchRequest) (jsFetch
 	if err := p.allowedAddress(request.URL); err != nil {
 		return jsFetchResponse{}, err
 	}
-	// 同 fetchText：验证过的站点先查 WebView 抓回的页面缓存。
-	if host := hostOfURL(request.URL); host != "" && ChallengeCookie(host) != "" {
-		if body, ok := WebPage(request.URL); ok && !looksLikeChallengeBody(body) {
-			return jsFetchResponse{Status: 200, Body: body}, nil
-		}
-		NoteChallenged(request.URL)
+	// 同 fetchText：WebView 页面缓存对所有站点通用，命中即用。
+	if body, ok := WebPage(request.URL); ok && !looksLikeChallengeBody(body) {
+		return jsFetchResponse{Status: 200, Body: body}, nil
 	}
 	if request.Background {
 		ctx = context.WithValue(ctx, BackgroundCatalogKey{}, true)

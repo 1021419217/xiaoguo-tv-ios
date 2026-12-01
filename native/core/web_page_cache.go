@@ -110,8 +110,8 @@ func ClearWebPages() {
 	webPageCache.Unlock()
 }
 
-// hostOfURL 取 URL 主机名，用和验证 cookie 相同的归一化规则，保证能对着
-// ChallengeCookie 查到凭据。解析失败返回空串。
+// hostOfURL 取 URL 主机名，用和验证凭据相同的归一化规则（去 www.、去端口），
+// 保证主机键一致。解析失败返回空串。
 func hostOfURL(raw string) string {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil {

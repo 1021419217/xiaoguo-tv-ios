@@ -4,70 +4,83 @@ import "testing"
 
 func boolPtr(value bool) *bool { return &value }
 
-// 新机制：模块用 manifest 的 challengeCredential 自己声明是否需要验证凭据，
-// 显式声明（含 false）必须优先于内置兜底名单，这样新增站点不用改 App 也不用发版。
-func TestChallengeCredentialDeclarationOverridesFallback(t *testing.T) {
-	const source = "cdecl-test"
+// 核心行为：凭据默认生效，不需要任何登记。
+// 旧白名单是「默认不生效、必须登记」，漏登记就静默失效（91porn 就是这么坏的）。
+func TestChallengeCredentialDefaultsToEnabled(t *testing.T) {
+	SetChallenge("default-on.test", "cf_clearance=abc", "UA-X")
+	defer SetChallenge("default-on.test", "", "")
+
+	if got := ChallengeCookie("default-on.test"); got != "cf_clearance=abc" {
+		t.Fatalf("未声明站点的凭据应默认生效，实际 %q", got)
+	}
+	if got := ChallengeUserAgent("default-on.test"); got != "UA-X" {
+		t.Fatalf("未声明站点的 UA 应默认生效，实际 %q", got)
+	}
+}
+
+// 个别站点（如 MissAV）带旧凭据会被判成换浏览器的机器人、陷入反复验证，
+// 由模块显式声明 false 排除。这个声明写在模块里，不用改 App。
+func TestChallengeCredentialExplicitFalseOptsOut(t *testing.T) {
+	const source = "cdecl-off-test"
 	Register(SourceDescriptor{
-		ID: source, Aliases: []string{"declared.test"},
+		ID: source, Aliases: []string{"declared-off.test"},
+		ChallengeCredential: boolPtr(false),
+	}, func(*Downloader) Provider { return nil })
+	defer Unregister(source)
+
+	SetChallenge("declared-off.test", "c=1", "ua")
+	defer SetChallenge("declared-off.test", "", "")
+
+	if got := ChallengeCookie("declared-off.test"); got != "" {
+		t.Fatalf("显式 false 应排除凭据，实际返回 %q", got)
+	}
+	if got := ChallengeUserAgent("declared-off.test"); got != "" {
+		t.Fatalf("显式 false 应排除 UA，实际返回 %q", got)
+	}
+}
+
+func TestChallengeCredentialExplicitTrueKeepsEnabled(t *testing.T) {
+	const source = "cdecl-on-test"
+	Register(SourceDescriptor{
+		ID: source, Aliases: []string{"declared-on.test"},
 		ChallengeCredential: boolPtr(true),
 	}, func(*Downloader) Provider { return nil })
 	defer Unregister(source)
-	if !isVerifiedChallengeHost("declared.test") {
-		t.Fatal("模块声明 true 应生效")
-	}
 
-	const offSource = "cdecl-off-test"
-	Register(SourceDescriptor{
-		ID: offSource, Aliases: []string{"declared-off.test"},
-		ChallengeCredential: boolPtr(false),
-	}, func(*Downloader) Provider { return nil })
-	defer Unregister(offSource)
-	if isVerifiedChallengeHost("declared-off.test") {
-		t.Fatal("模块显式声明 false 应压过兜底名单")
+	SetChallenge("declared-on.test", "c=1", "ua")
+	defer SetChallenge("declared-on.test", "", "")
+
+	if got := ChallengeCookie("declared-on.test"); got != "c=1" {
+		t.Fatalf("显式 true 应生效，实际 %q", got)
 	}
 }
 
-// 验证站源白名单必须覆盖 91porn：它的详情页是真 Cloudflare 挑战，凭据若被
-// challengeLookup 丢掉，用户就会陷入「提示已保存、却一直反复验证」的死循环。
-func TestVerifiedChallengeHostsCovers91Porn(t *testing.T) {
-	for _, host := range []string{
-		"91porn.com", "www.91porn.com", "m.91porn.com", "WWW.91PORN.COM",
-	} {
-		if !isVerifiedChallengeHost(host) {
-			t.Errorf("isVerifiedChallengeHost(%q) = false, want true", host)
-		}
+// www. 前缀要归一化，子域要靠父域兜底，否则模块用 m.xxx / 裸域查会查不到。
+func TestChallengeHostKeyNormalizesAndFallsBack(t *testing.T) {
+	SetChallenge("www.91porn.com", "cf_clearance=x", "UA")
+	defer SetChallenge("91porn.com", "", "")
+
+	if got := ChallengeCookie("91porn.com"); got != "cf_clearance=x" {
+		t.Fatalf("www 前缀未归一化，ChallengeCookie = %q", got)
 	}
-	// 已登记的其他站不能因为这次改动被摘掉。
-	for _, host := range []string{
-		"jable.tv", "www.jable.tv", "spankbang.com", "avple.tv", "5lxtv.com",
-	} {
-		if !isVerifiedChallengeHost(host) {
-			t.Errorf("isVerifiedChallengeHost(%q) = false, want true", host)
-		}
-	}
-	// 明确不该参与验证态切换的站点（MissAV 历史上就是被它拖进死循环的）。
-	for _, host := range []string{"missav.ws", "missav.com", "example.com", ""} {
-		if isVerifiedChallengeHost(host) {
-			t.Errorf("isVerifiedChallengeHost(%q) = true, want false", host)
-		}
+	if got := ChallengeCookie("m.91porn.com"); got != "cf_clearance=x" {
+		t.Fatalf("子域父域兜底失效，ChallengeCookie = %q", got)
 	}
 }
 
-func TestChallengeLookupReturns91PornCredential(t *testing.T) {
-	// 用独立 key 避免污染真实凭据；测完清掉。
-	const host = "www.91porn.com"
-	defer func() {
-		challengeCookies.mu.Lock()
-		delete(challengeCookies.values, "91porn.com")
-		challengeCookies.mu.Unlock()
-	}()
-	SetChallenge(host, "cf_clearance=test; x=1", "Test Safari UA")
-	got := challengeLookup(host)
-	if got.Cookie != "cf_clearance=test; x=1" {
-		t.Errorf("cookie = %q, want saved credential", got.Cookie)
+func TestSetChallengeClearsOnEmpty(t *testing.T) {
+	SetChallenge("clear-cred.test", "c=1", "ua")
+	if got := ChallengeCookie("clear-cred.test"); got == "" {
+		t.Fatal("写入凭据失败")
 	}
-	if got.UserAgent != "Test Safari UA" {
-		t.Errorf("ua = %q, want saved UA", got.UserAgent)
+	SetChallenge("clear-cred.test", "", "")
+	if got := ChallengeCookie("clear-cred.test"); got != "" {
+		t.Fatalf("清空后仍返回 %q", got)
+	}
+}
+
+func TestChallengeCookieUnknownHostEmpty(t *testing.T) {
+	if got := ChallengeCookie("never-seen-cred.test"); got != "" {
+		t.Fatalf("未存凭据的主机应返回空串，实际 %q", got)
 	}
 }
