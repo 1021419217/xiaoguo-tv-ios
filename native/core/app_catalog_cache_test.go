@@ -27,6 +27,34 @@ func TestMergeNativeDramaFillsMissingEpisodes(t *testing.T) {
 }
 
 // 归一化要能区分「显式给 0」和「字段缺失」，否则两条合并路径无法区分。
+// 升级后加载磁盘旧缓存时，今日看料里旧模块硬编码的「共 1 集」必须被清掉，
+// 否则首屏读缓存不重抓，用户装了新包仍看到假集数。其他站源真实集数不受影响。
+func TestMigrateLegacyEpisodePlaceholders(t *testing.T) {
+	catalogs := map[string][]LibraryDrama{
+		"kanliao":       {{ID: "kanliao:1", Episodes: 1}, {ID: "kanliao:2", Episodes: 12, EpisodesExplicit: true}},
+		"kanliao|动作":   {{ID: "kanliao:3", Episodes: 1}},
+		"pornhub":       {{ID: "pornhub:1", Episodes: 24}},
+		"pornhub|category": {{ID: "pornhub:2", Episodes: 8}},
+	}
+	migrateLegacyEpisodePlaceholders(catalogs)
+
+	if got := catalogs["kanliao"][0]; got.Episodes != 0 || !got.EpisodesExplicit {
+		t.Fatalf("kanliao placeholder not cleared: %+v", got)
+	}
+	if got := catalogs["kanliao"][1]; got.Episodes != 12 {
+		t.Fatalf("kanliao explicit real count changed: %+v", got)
+	}
+	if got := catalogs["kanliao|动作"][0]; got.Episodes != 0 {
+		t.Fatalf("kanliao category placeholder not cleared: %+v", got)
+	}
+	if got := catalogs["pornhub"][0]; got.Episodes != 24 || got.EpisodesExplicit {
+		t.Fatalf("other source episodes damaged: %+v", got)
+	}
+	if got := catalogs["pornhub|category"][0]; got.Episodes != 8 {
+		t.Fatalf("other source category episodes damaged: %+v", got)
+	}
+}
+
 func TestNativeNormalizeMarksExplicitEpisodes(t *testing.T) {
 	var explicit Drama
 	if err := json.Unmarshal([]byte(`{"id":"e:1","title":"t","totalEpisode":0}`), &explicit); err != nil {
