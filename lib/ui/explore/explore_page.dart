@@ -49,11 +49,22 @@ class ExplorePageState extends State<ExplorePage> {
   final _pageScrolls = <String, ScrollController>{};
   final _pageRefreshKeys = <String, GlobalKey<PullRefreshState>>{};
 
+  /// 滚动位置按「站源 + 分类」隔离：同一分类在野果和别的站源下是两页，
+  /// 共用一个 controller 会把上一个站源的位置带到新站源。
+  String _pageKey(String tabId) =>
+      '${_explore?.source?.id ?? 'none'}|$tabId';
+
+  /// 与追剧页/历史页的 PageStorageKey 同手法：页面被 PageView 回收后
+  /// ScrollPosition 会把 offset 存进 PageStorage，重建时再读回来。
+  /// 不配置 keepScrollOffset 的话切走再切回会直接回顶。
   ScrollController _scrollFor(String tabId) =>
-      _pageScrolls.putIfAbsent(tabId, () => ScrollController());
+      _pageScrolls.putIfAbsent(
+        _pageKey(tabId),
+        () => ScrollController(keepScrollOffset: true),
+      );
   GlobalKey<PullRefreshState> _refreshKeyFor(String tabId) =>
       _pageRefreshKeys.putIfAbsent(
-        tabId,
+        _pageKey(tabId),
         () => GlobalKey<PullRefreshState>(),
       );
 
@@ -228,7 +239,10 @@ class ExplorePageState extends State<ExplorePage> {
   }
 
   void _resetScroll(ExploreFeed explore, {required bool deferred}) {
-    final source = '${explore.source?.id}|';
+    // 站源尚未解析出来时不要记账：加载中短暂的 null 会顶掉真实 source，
+    // 等数据回来又被当成「换源」触发一次回顶，位置记忆就白做了。
+    if (explore.source == null) return;
+    final source = '${explore.source!.id}|';
     final shown = '$source${explore.tab.id}';
     if (shown == _shown) return;
     final switched = _shown.startsWith(source);
@@ -751,6 +765,12 @@ class ExplorePageState extends State<ExplorePage> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final scrollView = CustomScrollView(
+          // 全剧TV 同款：按站源+分类给每页独立的 PageStorage 槽位。
+          // PageView 划远后页面会被回收，重建时靠这个 key 把滚动位置读回来，
+          // 不会一回到这个分类就顶到第一排。
+          key: PageStorageKey(
+            'explore-${explore.source?.id ?? 'none'}-${pageTabId ?? explore.tab.id}',
+          ),
           controller: scroll,
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
