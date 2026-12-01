@@ -195,6 +195,7 @@ class Drama {
     this.description = '',
     this.cover = '',
     this.episodes = 0,
+    this.episodesExplicit = false,
     this.category = '',
     bool? vip,
     this.heat = '',
@@ -222,6 +223,10 @@ class Drama {
   final String description;
   final String cover;
   final int episodes;
+
+  /// 模块是否显式给了集数字段。显式 0 代表站点列表不提供集数，
+  /// 合并时不能再被旧缓存的集数填回（今日看料就是这种情况）。
+  final bool episodesExplicit;
   final String category;
   final bool? vipStatus;
   bool get vip => vipStatus == true;
@@ -277,6 +282,7 @@ class Drama {
     description: json['description'] as String? ?? '',
     cover: json['cover'] as String? ?? '',
     episodes: intValue(json['episodes']),
+    episodesExplicit: json['episodesExplicit'] == true,
     category: json['category'] as String? ?? '',
     vip: json['vip'] == true
         ? true
@@ -317,6 +323,7 @@ class Drama {
     'description': description,
     'cover': cover,
     'episodes': episodes,
+    if (episodesExplicit) 'episodesExplicit': true,
     'category': category,
     'vip': vipStatus,
     'heat': heat,
@@ -358,7 +365,12 @@ class Drama {
       title: fresh.title.isEmpty || fresh.title == '短剧' ? title : fresh.title,
       description: fresh.description.isEmpty ? description : fresh.description,
       cover: fresh.cover.isEmpty ? cover : fresh.cover,
-      episodes: fresh.episodes > 0 ? fresh.episodes : episodes,
+      episodes: fresh.episodes > 0
+          ? fresh.episodes
+          : fresh.episodesExplicit
+          ? 0
+          : episodes,
+      episodesExplicit: fresh.episodesExplicit || episodesExplicit,
       category:
           fresh.category.isEmpty ||
               genericCategories.contains(fresh.category) &&
