@@ -47,6 +47,12 @@ var verifiedChallengeHosts = []string{
 	// cf_clearance 会被 challengeLookup 直接丢掉，表现为「提示已经拿到 cookie，
 	// 却仍然一直 403」。spankbang.party 是模块里的备用主域。
 	"spankbang.com", "spankbang.party",
+	// 91porn 详情页挂真 Cloudflare 挑战（首页/列表只有年龄确认，不触发）。
+	// 它声明 browserFingerprint，验证凭据必须按 WebView 的 Safari 指纹 + 真 UA
+	// 回填，否则 cf_clearance 会被判成「换浏览器的机器人」而继续 403。
+	// 不在白名单里的话，saveChallenge 虽写入 cookie，challengeLookup 却直接
+	// 丢弃，表现就是「提示已保存凭据，却仍无限重试人机验证」。
+	"91porn.com",
 }
 
 func isVerifiedChallengeHost(host string) bool {
