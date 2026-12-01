@@ -33,25 +33,22 @@ func challengeHostKey(host string) string {
 	return key
 }
 
-// 只有这几个站点真正依赖 Cloudflare cf_clearance 人机验证：它们验证后必须用
-// WebView 的真实 UA + Safari 指纹重发，否则通行 cookie 会被判成「换了浏览器的
-// 机器人」而作废。除此之外的所有站点（含 MissAV）一律不参与验证态切换，走与
-// 上游一致的干净 Chrome 指纹——历史 cookie 不再影响它们的指纹/UA/取页方式，
-// 从根本上避免被旧的、已失效的验证记录拖进反复验证的死循环。
-var verifiedChallengeHosts = []string{
+// 验证凭据（cf_clearance + WebView 真实 UA）是否对该主机生效，由站源模块自己
+// 在 manifest 里用 challengeCredential 声明。这样新增一个需要验证的站点只需改
+// 模块、不用改 App 也不用发版；模块声明始终优先。
+//
+// 只有还没声明该字段的老模块才走下面的兼容名单——它只读、不再增长，纯粹为了
+// 让用户更新 App 后、还没来得及更新模块时行为不退化。所有模块都升级后即可删除。
+//
+// 背景：Cloudflare 把 cf_clearance 绑在解挑战时的 UA + TLS 指纹上，验证后必须用
+// WebView 的 Safari 指纹 + 真 UA 重发，否则会被判成「换浏览器的机器人」而作废。
+// 反过来，验证过期的站点继续用旧凭据会被拖进反复验证死循环（MissAV 当年的
+// 问题），所以模块可以显式声明 false 强制走干净 Chrome 指纹。
+var legacyChallengeHosts = []string{
 	"jable.tv", "fs1.app", "mushroomtrack.com",
 	"avple.tv", "avple.app", "cdnedge.live",
 	"5lxtv.com", "avtube.xyz",
-	// spankbang 的模块声明 browserFingerprint 并调 challengeCookie/challengeUA，
-	// 站点又确实挂 Cloudflare 托管挑战；不在这里登记的话，WebView 拿到的
-	// cf_clearance 会被 challengeLookup 直接丢掉，表现为「提示已经拿到 cookie，
-	// 却仍然一直 403」。spankbang.party 是模块里的备用主域。
 	"spankbang.com", "spankbang.party",
-	// 91porn 详情页挂真 Cloudflare 挑战（首页/列表只有年龄确认，不触发）。
-	// 它声明 browserFingerprint，验证凭据必须按 WebView 的 Safari 指纹 + 真 UA
-	// 回填，否则 cf_clearance 会被判成「换浏览器的机器人」而继续 403。
-	// 不在白名单里的话，saveChallenge 虽写入 cookie，challengeLookup 却直接
-	// 丢弃，表现就是「提示已保存凭据，却仍无限重试人机验证」。
 	"91porn.com",
 }
 
@@ -60,7 +57,13 @@ func isVerifiedChallengeHost(host string) bool {
 	if key == "" {
 		return false
 	}
-	for _, root := range verifiedChallengeHosts {
+	// 模块声明优先：先按 host 找到所属站源，读它的 challengeCredential。
+	if source, ok := registeredSource(key); ok {
+		if descriptor, found := registeredDescriptor(source); found && descriptor.ChallengeCredential != nil {
+			return *descriptor.ChallengeCredential
+		}
+	}
+	for _, root := range legacyChallengeHosts {
 		if key == root || strings.HasSuffix(key, "."+root) {
 			return true
 		}

@@ -74,6 +74,11 @@ type ModuleManifest struct {
 	KeepDetailEpisodes bool     `json:"keepDetailEpisodes"`
 	ContinuousFeed     bool     `json:"continuousFeed"`
 	BrowserFingerprint bool     `json:"browserFingerprint"`
+	// ChallengeCredential 声明本站在 WebView 过验证后拿到的凭据（cf_clearance +
+	// 真实 UA）需要在后续请求里生效：切 Safari iOS 指纹、回填真 UA、注入 cookie。
+	// nil = 老模块未声明，走 challenge_cookies.go 的兼容兜底名单；显式 false
+	// 表示模块明确不需要（即使兜底名单里有它，也以声明为准）。
+	ChallengeCredential *bool `json:"challengeCredential"`
 
 	Rankings       []ModuleRanking `json:"rankings"`
 	MediaAuthPaths []string        `json:"mediaAuthPaths"`
@@ -221,11 +226,12 @@ func (module *jsModule) descriptor() SourceDescriptor {
 		Aliases:            module.manifest.Aliases,
 		HostSuffixes:       module.manifest.HostSuffixes,
 		BaseURL:            module.manifest.BaseURL,
-		NoHostRotation:     module.manifest.NoHostRotation,
-		KeepDetailEpisodes: module.manifest.KeepDetailEpisodes,
-		ContinuousFeed:     module.manifest.ContinuousFeed,
-		BrowserFingerprint: module.manifest.BrowserFingerprint,
-		CoverAspect:        module.manifest.CoverAspect,
+		NoHostRotation:      module.manifest.NoHostRotation,
+		KeepDetailEpisodes:  module.manifest.KeepDetailEpisodes,
+		ContinuousFeed:      module.manifest.ContinuousFeed,
+		BrowserFingerprint:  module.manifest.BrowserFingerprint,
+		ChallengeCredential: module.manifest.ChallengeCredential,
+		CoverAspect:         module.manifest.CoverAspect,
 	}
 }
 

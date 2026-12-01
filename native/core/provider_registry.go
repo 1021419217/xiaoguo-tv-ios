@@ -13,26 +13,27 @@ import (
 )
 
 type SourceDescriptor struct {
-	ID                 string
-	Name               string
-	Description        string
-	Group              string
-	GroupName          string
-	EntryName          string
-	Adult              bool
-	SkipVIPPrompt      bool
-	Aliases            []string
-	HostSuffixes       []string
-	MatchesHost        func(host string) bool
-	BaseURL            string
-	CoverAspect        string
-	AllowEmptyCatalog  bool
-	NoHostRotation     bool
-	KeepDetailEpisodes bool
-	ContinuousFeed     bool
-	BrowserFingerprint bool
-	ValidCategory      func(category string) bool
-	Rankings           []RankingBoard
+	ID                  string
+	Name                string
+	Description         string
+	Group               string
+	GroupName           string
+	EntryName           string
+	Adult               bool
+	SkipVIPPrompt       bool
+	Aliases             []string
+	HostSuffixes        []string
+	MatchesHost         func(host string) bool
+	BaseURL             string
+	CoverAspect         string
+	AllowEmptyCatalog   bool
+	NoHostRotation      bool
+	KeepDetailEpisodes  bool
+	ContinuousFeed      bool
+	BrowserFingerprint  bool
+	ChallengeCredential *bool
+	ValidCategory       func(category string) bool
+	Rankings            []RankingBoard
 }
 
 type Provider interface {
