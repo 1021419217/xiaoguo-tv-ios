@@ -2004,14 +2004,21 @@ class _DetailPageState extends State<DetailPage> {
       return;
     }
     final repository = AppScope.of(context).repository;
-    final solved = await AppDevice.solveChallenge(baseUrl, host);
+    // 91porn 这类站的首页/列表只有年龄确认、不触发 CF 挑战，真正被拦的是详情页。
+    // 如果验证页还打开 baseUrl（首页），用户点完年龄确认再点「完成」时 cookie 里
+    // 没有 cf_clearance，详情页继续 403，表现就是「验证了还要验证，永远过不去」。
+    // blockedUrl 是 Go 侧记录的最近一次被 403 拦下的真实 URL，用它在 WKWebView
+    // 里走一遍（年龄确认 → CF 挑战），拿到的才是详情页可用的通行 cookie。
+    final blocked = await repository.blockedUrl(host);
+    final verifyUrl = blocked.isNotEmpty ? blocked : baseUrl;
+    final solved = await AppDevice.solveChallenge(verifyUrl, host);
     if (!mounted) return;
     if (solved == null) {
       _say('没有拿到通行 cookie，可以再点一次「去验证」');
       return;
     }
     final pending = await repository.pendingWebPages();
-    final blocked = await repository.blockedUrl(host);
+    // blocked 在上面已经取过（验证页就是用它打开的），这里直接复用。
     final urls = [
       ...pending,
       if (blocked.isNotEmpty && !pending.contains(blocked)) blocked,

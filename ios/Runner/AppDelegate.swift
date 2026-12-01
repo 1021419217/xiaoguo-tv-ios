@@ -393,7 +393,7 @@ final class ChallengeWebView: NSObject, WKNavigationDelegate {
       return await r.text();
     } catch (e) { return ''; }
     """
-    func doFetch() {
+    func doFetch(_ attempt: Int = 0) {
       // 用 async/await 形式（该 SDK 下 callAsyncJavaScript 只有这个重载，
       // 不接受 completionHandler 闭包/尾随闭包）。结果可能不是 String，做两级转换。
       Task { @MainActor in
@@ -401,17 +401,43 @@ final class ChallengeWebView: NSObject, WKNavigationDelegate {
           js, arguments: ["u": url.absoluteString], in: nil, contentWorld: .page
         )
         let html = (value as? String) ?? (value as? NSNumber)?.stringValue ?? ""
+        // 91porn 这类站点的 Cloudflare 托管挑战实测要 18~24 秒才放行。
+        // fetch 可能拿到「请稍候」挑战页：旧版直接把它当正文存进 Go 页缓存，
+        // 模块按服务端 HTML 解析必然失败，界面就一直报 403 / 反复提示验证。
+        // 识别到挑战页就再等一轮重取，直到拿到真实正文。
+        let head = String(html.prefix(8000)).lowercased()
+        let challenge = head.contains("cf_chl_opt") || head.contains("cf-chl-opt")
+          || head.contains("just a moment") || head.contains("请稍候")
+          || head.contains("challenge-platform") || head.contains("attention required")
+        // 最多补取 8 轮（12 秒）：加上 waitAndFetch 的 45 秒仍在 Dart 60 秒超时内。
+        if challenge && attempt < 8 {
+          try? await Task.sleep(nanoseconds: 1_500_000_000)
+          doFetch(attempt + 1)
+          return
+        }
         completion(html.isEmpty ? nil : html)
         // 取完立刻回到空白页：别让站点的广告在后台页面里继续跑。
         self.park(web)
       }
     }
     func waitAndFetch(_ tries: Int) {
-      if !web.isLoading || tries >= 50 {
+      // 旧版只等 web.isLoading，最多 50×0.3=15 秒就开始取页，挑战还没过。
+      // 改成标题脱离挑战态再取，上限 150×0.3=45 秒，和 doFetch 的重试叠加
+      // 覆盖 91porn 实测的 24 秒挑战窗口。
+      if tries >= 150 {
         doFetch()
-      } else {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-          waitAndFetch(tries + 1)
+        return
+      }
+      web.evaluateJavaScript("document.title") { value, _ in
+        let title = ((value as? String) ?? "").lowercased()
+        let waiting = ["just a moment", "请稍候", "請稍候", "attention required", "checking", "verifying"]
+          .contains { title.contains($0) }
+        if !web.isLoading && !waiting && !title.isEmpty {
+          doFetch()
+        } else {
+          DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            waitAndFetch(tries + 1)
+          }
         }
       }
     }
@@ -434,7 +460,9 @@ final class ChallengeWebView: NSObject, WKNavigationDelegate {
   func silentSolve(
     url: URL,
     host: String,
-    timeout: TimeInterval = 25,
+    // 91porn 实测 CF 挑战要 18~24 秒才拿到 cf_clearance，25 秒会提前放弃，
+    // 退回手动验证后又因为同样原因反复循环，这里给足 60 秒。
+    timeout: TimeInterval = 60,
     completion: @escaping (String?, String?) -> Void
   ) {
     DispatchQueue.main.async {

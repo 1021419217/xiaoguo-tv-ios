@@ -1202,8 +1202,8 @@ class _IndexCard extends StatelessWidget {
               ? '重装'
               : '更新',
           // 四种主操作给四种颜色，避免一屏胶囊长得一模一样：
-          // 安装＝柔白实心（最该点的）、更新＝薄荷绿（有新东西）、
-          // 重装＝灰（次要）。纯白留给顶栏，卡片区不铺那么亮。
+          // 安装＝淡紫描边（和更新同一套通透做法）、更新＝薄荷绿（有新东西）、
+          // 重装＝灰幽灵（次要）。三枚一眼可分又都贴毛玻璃，纯白留给顶栏。
           tone: restoreBuiltin
               ? ActionTone.neutral
               : installedVersion == null

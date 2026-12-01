@@ -50,7 +50,6 @@ class _SearchPageState extends State<SearchPage> {
   final _shownSuggestions = <Object>{};
   bool _ready = false;
   bool _verifying = false;
-  bool _autoVerifying = false;
 
   @override
   void didChangeDependencies() {
@@ -97,28 +96,6 @@ class _SearchPageState extends State<SearchPage> {
     });
   }
 
-  /// 撞上人机验证时先自己静默试一次（离屏 WebView，不弹窗），成功就直接重试。
-  void _scheduleAutoVerify(DramaFeed results) {
-    if (_autoVerifying || _verifying) return;
-    final baseUrl = verifyBaseUrl(widget.source, results.error);
-    final host = Uri.tryParse(baseUrl)?.host ?? '';
-    if (baseUrl.isEmpty || host.isEmpty) return;
-    _autoVerifying = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) {
-        _autoVerifying = false;
-        return;
-      }
-      var ok = false;
-      try {
-        ok = await autoVerifyIfNeeded(_repository, baseUrl, host);
-      } finally {
-        _autoVerifying = false;
-      }
-      if (ok && mounted) await results.reload(force: true);
-    });
-  }
-
   /// 搜索同样可能是站点在挑战：搜索这次请求的 URL 从没被验证过的 WebView 抓过，
   /// Go 的 TLS 指纹过不去就是 403。和发现页一套流程：过验证 → 补抓 → 重试。
   Future<void> _verify() async {
@@ -129,14 +106,18 @@ class _SearchPageState extends State<SearchPage> {
     if (baseUrl.isEmpty || host.isEmpty) return;
     setState(() => _verifying = true);
     try {
-      final solved = await AppDevice.solveChallenge(baseUrl, host);
+      // 和详情页一致：验证时打开「被拦下的那个 URL」而不是站点首页。
+      // 91porn 首页只有年龄确认、不触发 Cloudflare，打开它拿不到通行凭据。
+      final blocked = await _repository.blockedUrl(host);
+      final verifyUrl = blocked.isNotEmpty ? blocked : baseUrl;
+      final solved = await AppDevice.solveChallenge(verifyUrl, host);
       if (!mounted) return;
       if (solved == null) {
         _tell('没有拿到通行 cookie，可以再点一次「去验证」');
         return;
       }
       final pending = await _repository.pendingWebPages();
-      final blocked = await _repository.blockedUrl(host);
+      // blocked 上面已取过，这里直接复用。
       final urls = [
         ...pending,
         if (blocked.isNotEmpty && !pending.contains(blocked)) blocked,
@@ -291,7 +272,6 @@ class _SearchPageState extends State<SearchPage> {
         final message = needsVerify
             ? '${results.error}\n点「去验证」在应用内完成一次验证，通过后会自动重试。'
             : results.error;
-        if (needsVerify) _scheduleAutoVerify(results);
         return StatusView(
           key: const ValueKey('error'),
           title: '搜索失败',

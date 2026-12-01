@@ -66,8 +66,6 @@ class ExplorePageState extends State<ExplorePage> {
   PageController? _pager;
   String? _pagerSource;
 
-  bool _autoVerifying = false;
-
   /// 手机端顶栏是浮在内容上的磨砂层，需要知道自己多高，才能给内容留出首屏空白。
   final _headerKey = GlobalKey();
   double _headerH = 0;
@@ -601,7 +599,11 @@ class ExplorePageState extends State<ExplorePage> {
       return;
     }
     final repository = AppScope.of(context).repository;
-    final solved = await AppDevice.solveChallenge(baseUrl, host);
+    // 和详情页一致：验证时打开「被拦下的那个 URL」而不是站点首页。
+    // 91porn 只有首页是年龄确认、不触发 Cloudflare，打开它拿不到通行凭据。
+    final blocked = await repository.blockedUrl(host);
+    final verifyUrl = blocked.isNotEmpty ? blocked : baseUrl;
+    final solved = await AppDevice.solveChallenge(verifyUrl, host);
     if (!mounted) return;
     if (solved == null) {
       _tell('没有拿到通行 cookie，可以再点一次「去验证」');
@@ -609,7 +611,7 @@ class ExplorePageState extends State<ExplorePage> {
     }
     // 先取出待抓队列：saveChallenge 会清空页缓存和这个队列，必须提前拿。
     final pending = await repository.pendingWebPages();
-    final blocked = await repository.blockedUrl(host);
+    // blocked 上面已取过，这里直接复用。
     final urls = [
       ...pending,
       if (blocked.isNotEmpty && !pending.contains(blocked)) blocked,
@@ -644,30 +646,6 @@ class ExplorePageState extends State<ExplorePage> {
     }
   }
 
-  /// 页面撞上人机验证时先自己试一次静默验证（离屏 WebView，不弹窗）。
-  /// 成功就直接重试；失败才把「去验证」按钮留给用户。
-  void _scheduleAutoVerify(SourceSite? site, DramaFeed feed) {
-    if (_autoVerifying) return;
-    final baseUrl = verifyBaseUrl(site, feed.error);
-    final host = Uri.tryParse(baseUrl)?.host ?? '';
-    if (baseUrl.isEmpty || host.isEmpty) return;
-    _autoVerifying = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) {
-        _autoVerifying = false;
-        return;
-      }
-      final repository = AppScope.of(context).repository;
-      var ok = false;
-      try {
-        ok = await autoVerifyIfNeeded(repository, baseUrl, host);
-      } finally {
-        _autoVerifying = false;
-      }
-      if (ok && mounted) await feed.reload(force: true);
-    });
-  }
-
   void _tell(String text) {
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       SnackBar(
@@ -687,7 +665,6 @@ class ExplorePageState extends State<ExplorePage> {
       final needsVerify =
           verifyBaseUrl(site, feed.error).isNotEmpty &&
           needsBrowserVerify(feed.error);
-      if (needsVerify) _scheduleAutoVerify(site, feed);
       final message = needsVerify
           ? '${feed.error}\n点「去验证」在应用内完成一次验证，通过后会自动重试。'
           : feed.error;

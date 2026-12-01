@@ -11,6 +11,13 @@ import 'focus_ring.dart';
 /// 又不会和用户的 6 种主题色（橙/玫红/琥珀/青绿/海蓝/蓝紫）撞架。
 const _infoGreen = Color(0xFF34D399);
 
+/// 安装色：紫。和「更新」的薄荷绿同一套通透做法（淡底 + 描边 + 有色字），
+/// 只是换成紫——既不跟毛玻璃界面打架，又能和更新/重装一眼区分。
+///
+/// 底和描边用标准紫；字色用提亮版，保证在近黑底上读得清。
+const _installViolet = Color(0xFF7C6BFF);
+const _installVioletInk = Color(0xFFB5A9FF);
+
 enum ActionTone {
   /// 普通操作：低对比玻璃胶囊。
   neutral,
@@ -18,8 +25,8 @@ enum ActionTone {
   /// 主操作：反色强调（深色主题下为白底黑字）。顶栏「完成/编辑」在用。
   accent,
 
-  /// 安装：实心柔白。比 accent 低一档亮度，近黑底上不再是一块发光板，
-  /// 但仍是四档里最亮的一枚，扫一眼就知道「这个该装」。
+  /// 安装：淡紫底 + 紫描边 + 亮紫字（和更新按钮同一套通透做法）。
+  /// 和「重装」灰幽灵、「更新」薄荷绿三者一眼可分。
   install,
 
   /// 有新版可升：薄荷绿描边 + 淡绿底，和「安装」「重装」一眼区分开。
@@ -81,11 +88,11 @@ class ActionPill extends StatelessWidget {
         dark ? const Color(0xFF111114) : colors.surface,
       ),
       ActionTone.install => (
-        // 柔白 #D8D6DE：冷调灰白，比纯白暗两档（纯白 0xFFF2F2F5），
-        // 近黑底上不再发光，但仍比灰胶囊亮，是四档里最显眼的一枚。
-        const Color(0xFFD8D6DE).withValues(alpha: active ? 1 : 0.30),
-        Colors.transparent,
-        const Color(0xFF111114),
+        // 和更新按钮完全同一套通透做法：淡底 + 描边 + 有色字。
+        // 紫 vs 绿 vs 灰，三枚并排一眼分清，又都融入毛玻璃界面。
+        _installViolet.withValues(alpha: active ? 0.16 : 0.06),
+        _installViolet.withValues(alpha: active ? 0.55 : 0.20),
+        _installVioletInk.withValues(alpha: active ? 1 : 0.62),
       ),
       ActionTone.info => (
         _infoGreen.withValues(alpha: active ? 0.14 : 0.05),
@@ -104,15 +111,14 @@ class ActionPill extends StatelessWidget {
       ),
     };
     // 毛玻璃模式下：底色交给渐变 + BackdropFilter，Material 只负责水波纹。
-    // 三档透明度拉开差距，否则安装/重装都是白玻璃，看不出层级。
+    // 安装和更新用同样的通透浓度（0.26），重装维持更淡的灰玻璃（0.15）。
     final frostedTop = switch (tone) {
-      ActionTone.install => 0.34,
+      ActionTone.install => 0.26,
       ActionTone.info => 0.26,
       _ => 0.15,
     };
-    final inkColor = frosted && (tone == ActionTone.install || tone == ActionTone.neutral)
-        ? ink.withValues(alpha: 0.96)
-        : foreground;
+    // 安装是淡紫底，用提亮的紫字（foreground）；重装灰玻璃用中性色。
+    final inkColor = foreground;
 
     final body = SizedBox(
       height: height,
