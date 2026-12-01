@@ -296,9 +296,17 @@ func (engine *nativeEngine) personalModuleIndex(ctx context.Context) ([]personal
 					entries = append(entries, entry)
 				}
 			}
+			// 用「这份索引里所有模块的最大 tag」代表索引版本。
+			// 不能用 Modules[0].Tag：数组顺序不按 tag 排，两份索引的第一个条目
+			// 往往是同一个老模块、tag 完全相同，tagNewer 会判定「没有更新」，
+			// 于是谁先返回就用谁。jsDelivr 国内通常比 GitHub raw 快，结果就是
+			// 一直用 CDN 上的旧索引（2026-12-02 实际踩到：已装 3.4.14，
+			// 仓库却显示 3.4.12，点更新还会被降级）。
 			tag := ""
-			if len(index.Modules) > 0 {
-				tag = index.Modules[0].Tag
+			for _, entry := range entries {
+				if entry.Tag != "" && (tag == "" || tagNewer(entry.Tag, tag)) {
+					tag = entry.Tag
+				}
 			}
 			results <- fetched{entries: entries, mirror: mirror, tag: tag}
 		}(mirror, address)
