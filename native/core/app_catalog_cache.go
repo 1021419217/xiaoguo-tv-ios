@@ -108,6 +108,7 @@ func (engine *nativeEngine) loadCatalogCache() {
 		if disk.Catalogs != nil {
 			engine.catalogs = disk.Catalogs
 			trimNativeCatalogs(engine.catalogs)
+			migrateLegacyEpisodePlaceholders(engine.catalogs)
 			for _, items := range engine.catalogs {
 				for index := range items {
 					items[index] = migrateNativeDrama(items[index])
@@ -136,9 +137,30 @@ func (engine *nativeEngine) loadCatalogCache() {
 	if json.Unmarshal(body, &legacy) == nil && legacy != nil {
 		engine.catalogs = legacy
 		trimNativeCatalogs(engine.catalogs)
+		migrateLegacyEpisodePlaceholders(engine.catalogs)
 		for _, items := range engine.catalogs {
 			for index := range items {
 				items[index] = migrateNativeDrama(items[index])
+			}
+		}
+	}
+}
+
+// 今日看料（kanliao）的列表页站点根本不提供集数，旧版模块曾硬编码 totalEpisode: 1。
+// 升级前写进磁盘缓存的条目仍是 Episodes=1，App 启动后首屏 15 分钟内直接读缓存、
+// 不会重新抓，于是用户装了新包还是看到假的「共 1 集」。
+// 这里在加载旧缓存时做一次性迁移：清掉 kanliao 的假集数并标记为显式 0，
+// 其他站源的真实集数一律不动。
+func migrateLegacyEpisodePlaceholders(catalogs map[string][]LibraryDrama) {
+	for key, items := range catalogs {
+		source, _, _ := strings.Cut(key, "|")
+		if canonicalProviderSource(source) != "kanliao" {
+			continue
+		}
+		for index := range items {
+			if items[index].Episodes > 0 && !items[index].EpisodesExplicit {
+				items[index].Episodes = 0
+				items[index].EpisodesExplicit = true
 			}
 		}
 	}
