@@ -197,7 +197,50 @@ func (engine *nativeEngine) installModule(token string) (map[string]any, error) 
 	if !registeredProviderSource(id) {
 		return nil, errors.New("模块已写入但未能加载，详见诊断日志")
 	}
+	// 模块升级后，旧版本抓的目录缓存必须失效：缓存键是「站源|分类」，不含
+	// 模块版本；不清的话新版本装上也继续吐旧排序/旧签名封面的数据，用户会
+	// 以为「更新没生效」。只清该模块的缓存，不动其他站源与其他数据。
+	engine.invalidateModuleCache(id)
 	return map[string]any{"source": id, "sources": engine.sourceList()}, nil
+}
+
+// invalidateModuleCache 清掉某模块（含其别名）在内存与磁盘上的目录/分类/推荐缓存。
+// 模块刚更新时调用，确保新版本第一次进入分类页一定走网络重新抓取。
+func (engine *nativeEngine) invalidateModuleCache(id string) {
+	canonical := canonicalProviderSource(id)
+	source := id
+	if canonical != "" {
+		source = canonical
+	}
+	engine.mu.Lock()
+	for key := range engine.catalogs {
+		if catalogCacheBelongsTo(key, source, id) {
+			delete(engine.catalogs, key)
+		}
+	}
+	for key := range engine.catalogStates {
+		if catalogCacheBelongsTo(key, source, id) {
+			delete(engine.catalogStates, key)
+		}
+	}
+	delete(engine.categoryOptions, source)
+	delete(engine.categoryOptions, id)
+	delete(engine.categoryVersions, source)
+	delete(engine.categoryVersions, id)
+	for key := range engine.recommendations {
+		if strings.HasPrefix(key, source+"|recommendation:") || strings.HasPrefix(key, id+"|recommendation:") {
+			delete(engine.recommendations, key)
+		}
+	}
+	_ = engine.writeCatalogDiskLocked()
+	engine.mu.Unlock()
+}
+
+func catalogCacheBelongsTo(key, source, id string) bool {
+	if key == source || key == id {
+		return true
+	}
+	return strings.HasPrefix(key, source+"|") || strings.HasPrefix(key, id+"|")
 }
 
 func (engine *nativeEngine) uninstallModule(name string) (map[string]any, error) {

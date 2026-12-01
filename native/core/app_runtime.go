@@ -689,6 +689,16 @@ func (engine *nativeEngine) nativeCatalog(ctx context.Context, input nativeInput
 		seen[drama.ID] = true
 		result.Items = append(result.Items, NativeNormalize(drama))
 	}
+	// 联网抓到第 1 页（非搜索）：进入页面自动加载或下拉刷新都整页替换该
+	// 「站源+分类」缓存，别让 saveCatalogCache 把上一次的旧片追加到尾部。
+	// 否则模块改了排序/换了字段后，用户看到的仍是上一版缓存内容。
+	// 只清本次 cacheKey，不影响其他分类/站源，也不影响翻页与搜索。
+	if page == 1 && query == "" {
+		engine.mu.Lock()
+		delete(engine.catalogs, cacheKey)
+		delete(engine.catalogStates, cacheKey)
+		engine.mu.Unlock()
+	}
 	engine.saveCatalogCache(cacheKey, &result)
 	return result, nil
 }
