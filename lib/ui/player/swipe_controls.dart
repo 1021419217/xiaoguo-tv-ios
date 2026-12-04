@@ -83,7 +83,7 @@ class _SwipeControlsState extends State<SwipeControls> {
       final hapticStep = (target / step).round();
       if (_lastHapticStep == null || hapticStep != _lastHapticStep) {
         _lastHapticStep = hapticStep;
-        unawaited(Haptics.tick());
+        unawaited(Haptics.playerTick(preferences.swipeSeekHaptic));
       }
     }
   }

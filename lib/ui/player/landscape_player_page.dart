@@ -267,7 +267,9 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
     if (!_session.ready || duration <= Duration.zero) return;
     _streak = side;
     _streakTaps = 0;
-    unawaited(Haptics.tick());
+    unawaited(
+      Haptics.playerTick(_session.store.playbackPreferences.swipeSeekHaptic),
+    );
     _armStreak();
   }
 
@@ -275,7 +277,9 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
     _streakTaps++;
     if (_streakTaps.isEven) {
       _streak += side;
-      unawaited(Haptics.tick());
+      unawaited(
+        Haptics.playerTick(_session.store.playbackPreferences.swipeSeekHaptic),
+      );
     }
     _armStreak();
   }
@@ -307,7 +311,9 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
     _holdTimer?.cancel();
     if (!_session.ready || _session.paused) return;
     _session.holdBoost();
-    unawaited(Haptics.impact());
+    unawaited(
+      Haptics.playerImpact(_session.store.playbackPreferences.swipeSeekHaptic),
+    );
     setState(() => _holding = true);
   }
 

@@ -47,7 +47,7 @@ class AppearanceSettings extends StatelessWidget {
             const Divider(indent: 16, endIndent: 16),
             SwitchTile(
               title: '全局震动',
-              subtitle: '关闭后切页、点按、播放手势等所有触觉反馈都不再震动',
+              subtitle: '关闭后切页、点按等触觉反馈不再震动；播放器手势由播放器里的开关单独控制',
               value: store.hapticsEnabled,
               onChanged: (value) =>
                   saveSetting(context, () => store.setHapticsEnabled(value)),
@@ -57,6 +57,14 @@ class AppearanceSettings extends StatelessWidget {
         GroupCard(
           children: [
             if (!AppScope.of(context).television) ...[
+              SwitchTile(
+                title: '首页大海报',
+                subtitle: '关闭后发现页不显示顶部轮播大海报，只保留片单网格',
+                value: store.showHero,
+                onChanged: (value) =>
+                    saveSetting(context, () => store.setShowHero(value)),
+              ),
+              const Divider(indent: 16, endIndent: 16),
               SwitchTile(
                 title: '在主页显示模糊封面按钮',
                 subtitle: '发现页站源按钮左边显示眼睛按钮，点一下模糊封面，再点恢复',

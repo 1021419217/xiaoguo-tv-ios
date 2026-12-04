@@ -882,6 +882,9 @@ class ExplorePageState extends State<ExplorePage> {
   /// 指定 tab 的海报：真 PageView 每页独立构建，每个分类页都显示轮播大海报
   /// （对齐 2.6.3 基线观感），只有电视端保持纯网格。
   Widget? _heroFor(ExploreFeed explore, String tabId) {
+    // 外观设置里的「首页大海报」开关，关掉后所有分类页都走纯网格，
+    // 提示胶囊与列表留白也跟着 heroBottom=0 一起回到无海报布局。
+    if (!widget.store.showHero) return null;
     final form = AppScope.formFactorOf(context);
     // 电视靠遥控器方向键，轮播翻页反而碍事，保持原来的纯网格。
     if (form == FormFactor.television) return null;

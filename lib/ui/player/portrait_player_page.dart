@@ -330,7 +330,9 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
     _holdTimer?.cancel();
     if (!mounted || !_session.ready || _session.paused) return;
     _session.holdBoost();
-    unawaited(Haptics.impact());
+    unawaited(
+      Haptics.playerImpact(_session.store.playbackPreferences.swipeSeekHaptic),
+    );
     setState(() {
       _holding = true;
       _heldIndex = _session.index;
@@ -392,7 +394,9 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
         _zoom = 1;
       });
     });
-    unawaited(Haptics.tick());
+    unawaited(
+      Haptics.playerTick(_session.store.playbackPreferences.swipeSeekHaptic),
+    );
     _say(target == VideoFit.crop ? '画面比例：裁切，双指捏合恢复' : '画面比例：自动');
   }
 

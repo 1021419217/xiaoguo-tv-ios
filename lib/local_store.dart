@@ -579,6 +579,8 @@ class LocalStore extends ChangeNotifier {
   bool get pureBlack => _flag('pureBlack', false);
   /// 全局震动开关：控制 App 内所有触觉反馈，默认开启。
   bool get hapticsEnabled => _flag('hapticsEnabled', true);
+  /// 首页顶部轮播大海报，默认开启。
+  bool get showHero => _flag('showHero', true);
   bool get blurCoversButton => _flag('blurCoversButton', false);
   String get blurCoversLaunch => switch (_settings['blurCoversLaunch']) {
     final String mode when coverBlurLaunchModes.containsKey(mode) => mode,
@@ -732,6 +734,7 @@ class LocalStore extends ChangeNotifier {
     Haptics.enabled = value;
     return _setting('hapticsEnabled', value);
   }
+  Future<void> setShowHero(bool value) => _setting('showHero', value);
   Future<void> setBlurCoversButton(bool value) =>
       _setting('blurCoversButton', value);
   Future<void> setBlurCoversLaunch(String value) =>

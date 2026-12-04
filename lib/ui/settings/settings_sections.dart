@@ -203,7 +203,7 @@ class SettingsSection extends StatelessWidget {
             ),
             SwitchTile(
               title: '滑动快进震动',
-              subtitle: '横向快进/快退跨过刻度时轻微震动，模拟进度条手感',
+              subtitle: '横滑刻度、双击快进、长按倍速等播放器手势震动；不受全局震动开关影响',
               value: preferences.swipeSeekHaptic,
               onChanged: (value) =>
                   savePreferences(preferences.copyWith(swipeSeekHaptic: value)),

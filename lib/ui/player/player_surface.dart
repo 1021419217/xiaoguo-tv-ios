@@ -240,7 +240,9 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
     if (!_session.ready || duration <= Duration.zero) return;
     _streak = side;
     _streakTaps = 0;
-    unawaited(Haptics.tick());
+    unawaited(
+      Haptics.playerTick(_session.store.playbackPreferences.swipeSeekHaptic),
+    );
     _armStreak();
   }
 
@@ -248,7 +250,9 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
     _streakTaps++;
     if (_streakTaps.isEven) {
       _streak += side;
-      unawaited(Haptics.tick());
+      unawaited(
+        Haptics.playerTick(_session.store.playbackPreferences.swipeSeekHaptic),
+      );
     }
     _armStreak();
   }
@@ -279,7 +283,9 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
   void _pressStart() {
     if (!_session.ready) return;
     _session.holdBoost();
-    unawaited(Haptics.tick());
+    unawaited(
+      Haptics.playerTick(_session.store.playbackPreferences.swipeSeekHaptic),
+    );
     _holding = true;
   }
 
