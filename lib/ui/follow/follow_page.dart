@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 
 import '../../cover_shape.dart';
 import '../../follow_list.dart';
-import '../../follow_state.dart';
 import '../../local_store.dart';
 import '../../models.dart';
 import '../../source_modules.dart';
@@ -23,7 +22,6 @@ import '../widgets/focus_ring.dart';
 import '../widgets/glass_dialog.dart';
 import '../widgets/more_menu.dart';
 import '../widgets/motion/motion_widgets.dart';
-import '../widgets/undo_toast.dart';
 import '../widgets/page_header.dart';
 import '../widgets/search_field.dart';
 import '../widgets/status_view.dart';
@@ -113,55 +111,23 @@ class _FollowPageState extends State<FollowPage> {
     );
   }
 
-  /// 删除前快照剧与追剧状态，供撤销原样写回（含观看进度）。
-  ({List<Drama> dramas, Map<String, FollowState> states}) _snapshot(Set<String> ids) {
-    final dramas = <Drama>[];
-    final states = <String, FollowState>{};
-    for (final drama in widget.store.favorites) {
-      if (!ids.contains(drama.id)) continue;
-      dramas.add(drama);
-      final state = widget.store.following(drama.id);
-      if (state != null) states[drama.id] = state;
-    }
-    return (dramas: dramas, states: states);
-  }
-
-  void _undoRestore(
-    List<Drama> dramas,
-    Map<String, FollowState> states,
-  ) {
-    saveSetting(context, () => widget.store.restoreFavorites(dramas, states: states));
-  }
-
-  /// 批量取消追剧：直接执行，事后给「已取消 · 撤销」轻提示，不再弹确认。
+  /// 批量取消追剧：直接执行，不弹任何提示。
   Future<void> _unfollow(Set<String> ids) async {
     if (ids.isEmpty) return;
-    final snapshot = _snapshot(ids);
     await saveSetting(context, () => widget.store.removeFavorites(ids));
     if (!mounted) return;
     setState(() => _selection = null);
     _keepFocus(widget.entryFocus);
-    showUndoToast(
-      context,
-      message: '已取消追剧 ${snapshot.dramas.length} 部',
-      undo: () => _undoRestore(snapshot.dramas, snapshot.states),
-    );
   }
 
-  /// 封面右上角 ×：一步直接取消追剧（不必先进管理态），同样可撤销。
+  /// 封面右上角 ×：一步直接取消追剧（不必先进管理态），不弹提示。
   Future<void> _removeOne(String id) async {
-    final snapshot = _snapshot({id});
     await saveSetting(context, () => widget.store.removeFavorites({id}));
     if (!mounted) return;
     setState(() {
-      // 删完一律退出管理态：底部操作栏收起，撤销提示独占底部，不会叠在一起。
+      // 删完一律退出管理态，底部操作栏收起。
       _selection = null;
     });
-    showUndoToast(
-      context,
-      message: '已取消追剧「${snapshot.dramas.firstOrNull?.title ?? ''}」',
-      undo: () => _undoRestore(snapshot.dramas, snapshot.states),
-    );
   }
 
   Future<void> _clearFavorites(Set<String> ids) async {
@@ -175,16 +141,10 @@ class _FollowPageState extends State<FollowPage> {
       danger: true,
     );
     if (confirmed != true || !mounted) return;
-    final snapshot = _snapshot(ids);
     await saveSetting(context, () => widget.store.removeFavorites(ids));
     if (!mounted) return;
     setState(() => _selection = null);
     _keepFocus(widget.entryFocus);
-    showUndoToast(
-      context,
-      message: '已清空 ${snapshot.dramas.length} 部追剧',
-      undo: () => _undoRestore(snapshot.dramas, snapshot.states),
-    );
   }
 
   @override

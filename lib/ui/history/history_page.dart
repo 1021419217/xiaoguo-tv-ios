@@ -18,7 +18,6 @@ import '../widgets/frosted_header.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/glass_dialog.dart';
 import '../widgets/more_menu.dart';
-import '../widgets/undo_toast.dart';
 import '../widgets/drama_grid.dart';
 import '../widgets/drama_tile.dart';
 import '../widgets/focus_ring.dart';
@@ -108,28 +107,14 @@ class _HistoryPageState extends State<HistoryPage> {
     _selection = selection;
   });
 
-  /// 删除前快照观看记录，供撤销原样写回（含观看进度）。
-  List<WatchEntry> _snapshot(Set<String> ids) =>
-      widget.store.history.where((entry) => ids.contains(entry.drama.id)).toList();
-
-  void _undoRestore(List<WatchEntry> entries) {
-    saveSetting(context, () => widget.store.restoreHistory(entries));
-  }
-
-  /// 批量删除 / 单条 ×：直接执行，事后给「已删除 · 撤销」轻提示，不再弹确认。
+  /// 批量删除 / 单条 ×：直接执行，不弹任何提示。
   Future<void> _remove(Set<String> ids, {required bool clear}) async {
     if (ids.isEmpty) return;
     if (!clear) {
-      final snapshot = _snapshot(ids);
       await saveSetting(context, () => widget.store.removeHistory(ids));
       if (!mounted) return;
       setState(() => _selection = null);
       _keepFocus(_firstPoster, _searchField);
-      showUndoToast(
-        context,
-        message: '已删除 ${snapshot.length} 条观看记录',
-        undo: () => _undoRestore(snapshot),
-      );
       return;
     }
     final confirmed = await showGlassDialog(
@@ -140,32 +125,20 @@ class _HistoryPageState extends State<HistoryPage> {
       danger: true,
     );
     if (confirmed != true || !mounted) return;
-    final snapshot = _snapshot(ids);
     await saveSetting(context, () => widget.store.removeHistory(ids));
     if (!mounted) return;
     setState(() => _selection = null);
     _keepFocus(_firstPoster, _searchField);
-    showUndoToast(
-      context,
-      message: '已清空 ${snapshot.length} 条观看记录',
-      undo: () => _undoRestore(snapshot),
-    );
   }
 
-  /// 封面右上角 ×：一步直接删除（不必先进管理态），同样可撤销。
+  /// 封面右上角 ×：一步直接删除（不必先进管理态），不弹提示。
   Future<void> _removeOne(String id) async {
-    final snapshot = _snapshot({id});
     await saveSetting(context, () => widget.store.removeHistory({id}));
     if (!mounted) return;
     setState(() {
-      // 删完一律退出管理态：底部操作栏收起，撤销提示独占底部，不会叠在一起。
+      // 删完一律退出管理态，底部操作栏收起。
       _selection = null;
     });
-    showUndoToast(
-      context,
-      message: '已删除观看记录「${snapshot.firstOrNull?.drama.title ?? ''}」',
-      undo: () => _undoRestore(snapshot),
-    );
   }
 
   @override
