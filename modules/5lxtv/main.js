@@ -171,8 +171,7 @@ function parseCards(html) {
       name: truncate(title, 512),
       cover,
       coverUrl: cover,
-      duration,
-      remark: duration || views,
+      durationText: duration,
       onlineDate: releaseDate(dateDiv ? clean(dateDiv[1]) : ''),
       totalEpisode: 1,
       episodeCount: 1,
@@ -180,6 +179,7 @@ function parseCards(html) {
       categoryName: '视频',
       serial: codeOf(title),
     };
+    if (views) item.remark = views;
     items.push(item);
     if (items.length >= 60) {
       break;
@@ -276,12 +276,17 @@ module.exports = {
       channelName: '5L',
       categoryName: '视频',
       onlineDate: releaseDate(releaseMatch ? releaseMatch[1] : ''),
-      duration: durationMatch ? durationMatch[1] : '',
+      durationText: durationMatch ? durationMatch[1] : '',
       totalEpisode: 1,
       episodeCount: 1,
       tags,
       serial: codeOf(title),
     };
+    // 详情页演员挂到 drama：author/authorId/authorUrl + actors（字符串数组）。
+    // 注意：不能写 drama.maker = actors[0] —— maker 在 App 里是 string 类型（片商），
+    // 而 actors[0] 是 {id,name,url} 对象，塞进去会让整条 drama 反序列化失败，
+    // 界面报「剧集信息暂时不可用：cannot unmarshal object into ... maker of type string」。
+    // 5L 详情页本来也没有片商字段，留空即可。
     if (actors.length > 0) {
       drama.actors = actors.map((entry) => entry.name);
       if (first) {

@@ -119,6 +119,12 @@ function fetchPage(path, referer) {
   if (status === 403 || status === 429 || status === 503 || looksLikeChallenge(body)) {
     throw new Error('SpankBang 需要人机验证，请在站源页里点「去验证」后再试');
   }
+  // 404 是站点明确表示「这个视频不存在」：多为已删除、设为私密，
+  // 或对当前地区不可见。这和模块拼错地址不同——地址只带 ID，
+  // 站点会自动跳转到带标题的正式地址，跳不过去才返回 404。
+  if (status === 404) {
+    throw new Error('这个视频在 SpankBang 上已经看不到了（可能被删除、设为私密，或当前地区不可访问）');
+  }
   if (status < 200 || status >= 300) {
     throw new Error('SpankBang 返回 HTTP ' + status + '（' + path + '）');
   }
@@ -289,6 +295,7 @@ function detailMeta(html) {
     authorId: '',
     authorUrl: '',
     actors: [],
+    maker: '',
     tags: [],
     onlineDate: ''
   };
@@ -310,6 +317,8 @@ function detailMeta(html) {
     meta.author = clean(channel[2]) || slugText(slug);
     meta.authorId = path.replace(/^\/+|\/+$/g, '');
     meta.authorUrl = SITE + path;
+    // SpankBang 是频道制站点，频道即片商/厂牌，maker 与上传者同源。
+    meta.maker = meta.author;
   }
 
   // 演员只从这条视频自己的标签块里取：页面别处还有一列全局「热门演员」下拉，
@@ -450,6 +459,7 @@ module.exports = {
     if (meta.authorId) drama.authorId = meta.authorId;
     if (meta.authorUrl) drama.authorUrl = meta.authorUrl;
     if (meta.actors.length) drama.actors = meta.actors.slice();
+    if (meta.maker) drama.maker = meta.maker;
     if (meta.tags.length) drama.tags = meta.tags.slice();
     if (meta.onlineDate) drama.onlineDate = meta.onlineDate;
 

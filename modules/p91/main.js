@@ -13,6 +13,54 @@
 const SITE = 'https://www.91porn.com';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
+// 站点登录态。
+// 91porn 现在对游客做了限制：最新视频仅登录用户可看，游客只能看 7 天前的。
+// App 的「去验证」WebView 里点「完成」时会把整站 cookie 全量存下来（复用它过
+// 人机验证的那条链路），这里读出来带给每个请求，就等于以登录用户身份浏览。
+// 没登录时返回空串，照常走游客模式（能看 7 天前的，不会报错）。
+// 注意同时要带上解登录时的真实 UA：站点把会话和 UA 绑在一起，UA 一换就变成未登录。
+function cookieOf() {
+  try {
+    return String(host.challengeCookie('91porn.com') || '');
+  } catch (e) {
+    return '';
+  }
+}
+
+function uaOf() {
+  try {
+    return String(host.challengeUA('91porn.com') || '') || UA;
+  } catch (e) {
+    return UA;
+  }
+}
+
+// 判断页面是不是「游客只能看 7 天前」的限制页。
+// 只认站点自己那句限制语，**绝不能**匹配「登录」「注册」这类通用词——
+// 正常详情页的导航栏也有登录/注册链接，宽泛匹配会把正常页面误判成需要登录，
+// 于是每次请求都抛错、界面反复弹「去验证」，表现成「无限让人验证」。
+function isLoginLimited(html) {
+  const text = String(html || '');
+  return /仅限登录用户观看|僅限登錄用戶觀看|游客可以观看\s*7\s*天前|遊客可以觀看\s*7\s*天前/.test(text);
+}
+
+// 判定为限制页时抛错。文案带「人机验证」是为了让 App 显示「去验证」按钮，
+// 用户点进去在 WebView 里登录一次，cookie 就会长期保存下来。
+// 同时记一条诊断日志，带上「这次有没有拿到 cookie」，方便判断登录态有没有生效。
+function requireLogin(html, where) {
+  if (!isLoginLimited(html)) return;
+  let hasCookie = false;
+  try {
+    hasCookie = cookieOf() !== '';
+  } catch (e) { /* 忽略 */ }
+  try {
+    host.log('91porn 判定需要登录（' + where + '），本次请求带 cookie：' + (hasCookie ? '是' : '否'));
+  } catch (e) { /* 忽略 */ }
+  throw new Error(
+    '91porn 最新视频仅限登录用户观看，需要人机验证式登录：请点「去验证」，在打开的页面里登录 91porn 账号后点「完成」，之后就能正常观看。'
+  );
+}
+
 const CATEGORIES = [
   { id: 'watch', name: '首页最新' },
   { id: 'hd', name: '高清' },
@@ -37,23 +85,58 @@ function clean(s) {
     .trim();
 }
 
+// 200 但正文其实是 Cloudflare 挑战页（少见，但会让人误以为「页面正常却没内容」）。
+// 只看前 8000 字符，避免把正常页面尾部的 challenge-platform 脚本当成挑战。
+function looksBlocked(html) {
+  const head = String(html || '').slice(0, 8000).toLowerCase();
+  return head.indexOf('just a moment') >= 0 ||
+    head.indexOf('cf-chl-opt') >= 0 ||
+    head.indexOf('cf_chl_opt') >= 0 ||
+    head.indexOf('checking your browser') >= 0 ||
+    head.indexOf('attention required') >= 0;
+}
+
 function get(path) {
   const url = path.indexOf('http') === 0 ? path : SITE + path;
-  const res = host.fetch({
-    method: 'GET',
-    url: url,
-    timeoutMs: 20000,
-    headers: {
-      'User-Agent': UA,
-      'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      'Accept-Language': 'zh-CN,zh;q=0.9',
-      'Referer': SITE + '/'
+  const headers = {
+    'User-Agent': uaOf(),
+    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+    'Accept-Language': 'zh-CN,zh;q=0.9',
+    'Referer': SITE + '/'
+  };
+  // 登录后带上会话 cookie，游客为空则不带（站点按游客处理，只给 7 天前的）。
+  const cookie = cookieOf();
+  if (cookie) headers['Cookie'] = cookie;
+  // 站点/宿主偶发返回 200 但正文为空（实测 08:50:58~08:51:04 连着 6 秒 len=0，
+  // 过几秒自己恢复）。原来一次空响应就返回 ''，上层据此报「视频已下架」，
+  // 实际只是瞬时抖动。空正文最多重试 2 次；403/429/503 是真挑战，不重试，
+  // 否则只会白等几秒、最后还是要用户去验证。
+  let body = '';
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    if (attempt > 1) {
+      try { host.log('91porn 空响应重试 ' + (attempt - 1) + '/2：' + path); } catch (e) { /* 忽略 */ }
+      host.sleep(300 * (attempt - 1));
     }
-  });
-  if (res.status < 200 || res.status >= 300) {
-    throw new Error('91porn 返回 HTTP ' + res.status + '（' + path + '）');
+    const res = host.fetch({
+      method: 'GET',
+      url: url,
+      timeoutMs: 20000,
+      headers: headers
+    });
+    if (res.status < 200 || res.status >= 300) {
+      // 403/429/503 基本都是 Cloudflare 挑战。文案必须带「人机验证」，
+      // 否则 App 只显示一条普通错误、不给「去验证」入口，用户只能干看着。
+      if (res.status === 403 || res.status === 429 || res.status === 503) {
+        throw new Error(
+          '91porn 返回 HTTP ' + res.status + '，需要人机验证：请点「去验证」在应用内通过后重试（已带 cookie：' + (cookieOf() ? '是' : '否') + '）'
+        );
+      }
+      throw new Error('91porn 返回 HTTP ' + res.status + '（' + path + '）');
+    }
+    body = res.body || '';
+    if (body.length > 0) return body;
   }
-  return res.body || '';
+  return body;
 }
 
 // 列表页每张卡是一个 <a href="...viewkey=KEY..."> 块，里面依次是
@@ -74,6 +157,14 @@ function parseCards(html) {
   for (let i = 1; i < parts.length; i++) {
     const seg = parts[i];
     const key = (seg.match(/viewkey=([0-9a-f]{12,32})/) || [])[1] || '';
+    // 站点 2026-12 起：详情页必须带列表页给出的 c= 校验参数，
+    // 裸 viewkey 会被 Cloudflare 直接 403（实测：裸链接 403 / 带 c= 200）。
+    // 把卡片里的完整链接记下来，点进详情时优先用它。
+    const rawHref = (seg.match(/href="([^"]*view_video\.php[^"]*)"/i) || [])[1] || '';
+    const cardUrl = rawHref.replace(/&amp;/g, '&').replace(/^\/\//, 'https://');
+    if (key && cardUrl) {
+      try { host.cacheSet('page:' + key, cardUrl, 12 * 60 * 60 * 1000); } catch (e) { /* 忽略 */ }
+    }
     const vid = (seg.match(/playvthumb_(\d+)/) || [])[1] || '';
     // 2026-11 站点改版：标题从 <span class="video-title"> 挪到 <i class="vci">，
     // 两个选择器都保留，旧页面回退也能解析。
@@ -89,11 +180,18 @@ function parseCards(html) {
 
     const img = seg.match(/<img[^>]+src="([^"]+)"/);
     const dur = seg.match(/class="duration"[^>]*>([^<]+)</);
+    // 清晰度角标：<div class="hd-text-icon">HD</div>
+    const hd = seg.match(/class="hd-text-icon"[^>]*>([^<]{1,12})</);
+    // 原创标记：<div class="original-text-icon">91</div>，站点上表示 UP 自摄
+    const tags = [];
+    if (/class="original-text-icon"/.test(seg)) tags.push('原创');
     out.push({
       sourceId: key,
       title: title,
       cover: img ? img[1] : '',
-      duration: dur ? clean(dur[1]) : ''
+      durationText: dur ? clean(dur[1]) : '',
+      badge: hd ? clean(hd[1]) : '',
+      tags: tags
     });
   }
   return out;
@@ -108,13 +206,160 @@ function listPath(category, page) {
   return path;
 }
 
+// 91porn 2026-11 起对详情页做了 HTML 混淆（<title>/<h1> 为空，
+// 真实文本拆进 data-xxxxx 属性由 JS 重组）。所以这里经常只能拿到站名或空串，
+// 统一归零，交给 App 用列表页的标题兜底（Drama.merge 里 fresh.title 为空时保留原值）。
+const SITE_TITLES = ['91porn', '91 porn', '91porn.com', '91porn.com - free'];
+// h1 兜底会取到 "Free video" —— 那是 91porn 列表页模板自带的通用标题，
+// 不是视频标题。不过滤的话会被当成「解析成功」，反而掩盖了空壳页。
+// 91porn 把真页面内容用 HTML 注释包起来做软屏蔽时，页面状态码仍是 200，
+// 不会触发 App 的验证流程。这里识别这种空壳页并 noteChallenge，
+// 交回给真 WebView 去抓（WebView 的指纹和 UA 一致，实测能拿到 8 万字符真页面）。
+const GENERIC_TITLES = ['free video', 'free  video', 'free videos'];
+
+// 页面是不是「被站点软屏蔽的空壳」。
+// 实测 91porn 对「UA 声称是 Safari、TLS 指纹却是别的客户端」的请求会返回 200，
+// 但正文只给页面头部，真正的视频内容被大量 HTML 注释包住：
+//   长度只有一万出头（正常详情页 4 万+）、没有播放器（无 source / vbG）、
+//   却有一堆 <!-- 注释块。
+// 关键：这种页面状态码是 200，不会触发 App 的「需要验证」流程，于是永远拿不到
+// 真页面。识别出来后要主动 noteChallenge 登记，交给 App 用真 WebView 去抓——
+// WebView 的指纹和 UA 是一致的，实测能拿到 8 万字符的真页面。
+function isEmptyShell(html) {
+  const text = String(html || '');
+  if (text.length > 30000) return false;
+  const comments = text.split('<!--').length - 1;
+  const hasPlayer = text.indexOf('vbG') >= 0 || /<source[^>]+src=/.test(text);
+  return !hasPlayer && comments >= 5;
+}
+
+// 登记该 URL，让 App 用验证过的 WebView 重抓并塞进页缓存。
+function askWebView(pageUrl) {
+  try {
+    if (typeof host.noteChallenge === 'function') host.noteChallenge(pageUrl);
+  } catch (e) { /* 老版本 App 没有这个接口时忽略 */ }
+}
+
+// 详情页地址：优先用列表页里带 c= 校验参数的完整链接（裸 viewkey 会被
+// Cloudflare 403），缓存里没有（从收藏/搜索直接进来）才退回裸链接。
+function detailUrl(key) {
+  try {
+    const cached = String(host.cacheGet('page:' + key) || '');
+    if (cached && cached.indexOf('view_video.php') >= 0) return cached;
+  } catch (e) { /* 忽略 */ }
+  return SITE + '/view_video.php?viewkey=' + key;
+}
+
+// 取详情页 HTML：带 c= 的完整链接优先；拿到空壳/报错就退回裸链接再试一次。
+// 返回真正取到内容的那条 URL，播放时的 Referer 要用同一个（站点校验一致性）。
+function fetchDetailPage(key) {
+  const primary = detailUrl(key);
+  const fallback = SITE + '/view_video.php?viewkey=' + key;
+  const urls = primary === fallback ? [primary] : [primary, fallback];
+  let result = { html: '', url: primary };
+  for (let i = 0; i < urls.length; i++) {
+    try {
+      const html = get(urls[i]);
+      result = { html: html, url: urls[i] };
+      if (html && !isEmptyShell(html)) return result;
+    } catch (e) { /* 换下一条 */ }
+  }
+  return result;
+}
+
 function detailMeta(html) {
   const t = html.match(/<title[^>]*>([\s\S]*?)<\/title>/);
   let title = t ? clean(t[1]) : '';
   title = title.replace(/\s*-\s*91porn\s*$/i, '').trim();
+  if (SITE_TITLES.indexOf(title.toLowerCase()) >= 0) title = '';
+  // <title> 拿不到时依次兜底 og:title / <h1>：新视频页面有些是空 title，
+  // 直接返回空会导致详情页没标题、也判断不出到底是不是限制页。
+  if (!title) {
+    const og = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']*)["']/i) ||
+      html.match(/<meta[^>]+content=["']([^"']*)["'][^>]+property=["']og:title["']/i);
+    if (og) title = clean(og[1]).replace(/\s*-\s*91porn\s*$/i, '').trim();
+  }
+  if (!title) {
+    const h1 = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/);
+    if (h1) title = clean(h1[1]).trim();
+  }
+  // "Free video" 是站点模板标题，等于没解析到。
+  if (GENERIC_TITLES.indexOf(title.replace(/\s+/g, ' ').toLowerCase()) >= 0) title = '';
+  // 站点改版后 <title> 只剩 "91porn"、h1 是模板的 "Free video"，两者都被过滤掉，
+  // 真实标题改在别处。按可靠性依次尝试；全都拿不到就保持空——detail() 会删掉
+  // title 字段，让 App 继续用列表页那个正确的标题，不会显示 viewkey。
+  if (!title) {
+    const candidates = [
+      /<h4[^>]*>([\s\S]{2,300}?)<\/h4>/i,
+      /class="[^"]*(?:video-title|viewvideo-title|video_title)[^"]*"[^>]*>([\s\S]{2,300}?)<\//i,
+      /<meta[^>]+name=["']description["'][^>]+content=["']([^"']{2,300})["']/i,
+      /<meta[^>]+content=["']([^"']{2,300})["'][^>]+name=["']description["']/i,
+    ];
+    for (let i = 0; i < candidates.length; i++) {
+      const m = html.match(candidates[i]);
+      if (!m) continue;
+      let text = clean(m[1]).replace(/\s*[-|–]\s*91porn.*$/i, '').replace(/\s+/g, ' ').trim();
+      if (text.length < 4 || text.length > 120) continue;
+      const lower = text.toLowerCase();
+      if (SITE_TITLES.indexOf(lower) >= 0 || GENERIC_TITLES.indexOf(lower) >= 0) continue;
+      title = text;
+      break;
+    }
+  }
   const poster = html.match(/<video[^>]*poster="([^"]+)"/);
   const dur = html.match(/<span class="duration">([^<]+)<\/span>/);
   return { title: title, poster: poster ? poster[1] : '', duration: dur ? clean(dur[1]) : '' };
+}
+
+// cookie 里有哪些名字（只输出名字，不输出值，避免泄露登录凭据）。
+// 用来判断「登录态到底有没有存下来」：正常登录后应该有 PHPSESSID 之类的会话 cookie。
+function cookieNames() {
+  const raw = cookieOf();
+  if (!raw) return '(空)';
+  const names = [];
+  const parts = raw.split(';');
+  for (let i = 0; i < parts.length; i++) {
+    const name = String(parts[i]).split('=')[0].trim();
+    if (name && names.indexOf(name) < 0) names.push(name);
+  }
+  return names.length ? names.join(',') : '(空)';
+}
+
+// 只在「解析失败 / 没播放地址」时输出，用来一次性看清页面到底是什么：
+// 长度、title / og:title / h1 各自解析到什么、有没有限制语、有几条源、
+// 有没有 vbG 令牌（/vlk.php 换地址要用），以及正文前 120 字。
+// 不带完整 HTML，避免日志被刷爆，也不会泄露 cookie。
+function describePage(html) {
+  const text = String(html || '');
+  const pick = (re) => {
+    const m = text.match(re);
+    return m ? clean(m[1]).replace(/\s+/g, ' ').slice(0, 48) : '';
+  };
+  const plain = clean(text).replace(/\s+/g, ' ').slice(0, 120);
+  // 登录态判断：未登录的页面会同时出现「登录」链接，已登录只有「退出」。
+  // 单看「退出」不可靠——页面模板可能静态就带着它，所以要求两者互斥才算已登录。
+  const body = clean(text).replace(/\s+/g, ' ');
+  const welcomeName = (body.match(/欢迎[,，:：]?\s*([^\s<]{0,20})/) || [])[1] || '';
+  const hasLogout = /退出|登出|logout|log\s*out|sign\s*out/i.test(text);
+  const hasLoginLink = /href="[^"]*login\.php[^"]*"[^>]*>\s*(?:登录|登錄|login)/i.test(text) ||
+    /(?:href="[^"]*login\.php[^"]*"[^>]*>\s*了?\s*登录)/i.test(text);
+  const cleanWelcome = welcomeName.replace(/^[-–—>=\s]+/, '').trim();
+  const realUser = cleanWelcome !== '' && !/^(游客|遊客|guest|登录|登錄|注册|註冊)/i.test(cleanWelcome);
+  const loggedIn = realUser || (hasLogout && !hasLoginLink);
+  return 'len=' + text.length +
+    ' title=' + JSON.stringify(pick(/<title[^>]*>([\s\S]*?)<\/title>/)) +
+    ' og=' + JSON.stringify(pick(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']*)["']/i)) +
+    ' h1=' + JSON.stringify(pick(/<h1[^>]*>([\s\S]*?)<\/h1>/)) +
+    ' 限制语=' + (isLoginLimited(text) ? '是' : '否') +
+    ' 源数=' + decodeSources(text).length +
+    ' vbG=' + (text.indexOf('vbG') >= 0 ? '有' : '无') +
+    ' 登录态=' + (loggedIn ? '已登录' : '未登录') +
+    ' 欢迎名=' + JSON.stringify(cleanWelcome.slice(0, 16)) +
+    ' 退出链接=' + (hasLogout ? '有' : '无') +
+    ' 登录链接=' + (hasLoginLink ? '有' : '无') +
+    ' cookie名=' + cookieNames() +
+    ' 注释块=' + (text.split('<!--').length - 1) +
+    ' 正文=' + JSON.stringify(plain);
 }
 
 // 详情页里可能有多条源：明文 <source>、被注释包住的备用源、以及 strencode2 编码的那条。
@@ -385,8 +630,29 @@ function splitAuthorName(html) {
   return { name: name, uid: href ? href[1] : '' };
 }
 
+// 站点把文本拆进随机命名属性的空元素里，例如：
+//   <span class="u064def" data-684fe="" data-64cdb="登" data-3c25e="录"></span>
+// 显示时由 CSS 的 attr() 拼成「登录」，但在 HTML 文本里一个字都读不到。
+// 这里按属性出现顺序把非空值拼回去，让后续的作者名解析能拿到真实文本。
+// 只处理 class 形如 u+十六进制的空 span，不会碰正常元素。
+function unmaskSplitText(html) {
+  return String(html || '').replace(/<span\b[^>]*class="u[0-9a-f]{4,}"[^>]*>\s*<\/span>/gi, function (tag) {
+    const vals = [];
+    const re = /data-[0-9a-z]+="([^"]*)"/gi;
+    let m;
+    while ((m = re.exec(tag)) !== null) {
+      const value = m[1];
+      if (value && value.replace(/\s/g, '') !== '') vals.push(value);
+    }
+    return vals.join('');
+  });
+}
+
 function authorOf(html, key) {
-  html = decodeEntities(html);
+  // 站点把部分文本拆进随机命名的 data-* 属性（class="u064def" data-64cdb="登"
+  // data-3c25e="录"），元素本身没有文本节点，靠 CSS attr() 拼出来显示。
+  // 先把这些片段按属性出现顺序拼回纯文本，原有解析逻辑就能正常读到名字。
+  html = unmaskSplitText(decodeEntities(html));
   const split = splitAuthorName(html);
   if (split && authorNameOk(split.name)) {
     return {
@@ -561,18 +827,21 @@ function parseLooseCards(html) {
 
 function toDrama(item) {
   const title = item.title || item.sourceId;
-  return {
+  const drama = {
     id: host.dramaId(item.sourceId),
     source: host.source,
     sourceId: item.sourceId,
     title: title,
     name: title,
-    durationText: item.duration || '',
-    desc: item.duration ? '时长 ' + item.duration : '',
+    durationText: item.durationText || item.duration || '',
+    desc: '',
     intro: '',
     cover: item.cover || '',
     totalEpisode: 1
   };
+  if (item.badge) drama.badge = item.badge;
+  if (item.tags && item.tags.length) drama.tags = item.tags;
+  return drama;
 }
 
 module.exports = {
@@ -625,14 +894,38 @@ module.exports = {
     const id = String(sourceId || '').match(/[0-9a-f]{12,32}/);
     if (!id) throw new Error('缺少 viewkey');
     const key = id[0];
-    const html = get('/view_video.php?viewkey=' + key);
+    // 用列表页里带 c= 参数的完整链接（裸 viewkey 会被 Cloudflare 403）。
+    const loaded = fetchDetailPage(key);
+    const html = loaded.html;
+    const pageUrl = loaded.url;
     const meta = detailMeta(html);
+    // 只有真的解析不出标题时，才可能是登录限制页或空壳页。正常页面一律放行。
+    if (!meta.title) {
+      requireLogin(html, 'detail 解析不到标题');
+      if (isEmptyShell(html)) {
+        askWebView(pageUrl);
+        try {
+          host.log('91porn 详情页被站点屏蔽（内容在注释里），已登记交给 WebView 重抓：' + key);
+        } catch (e) { /* 忽略 */ }
+        throw new Error('91porn 页面被站点屏蔽（内容被注释），已请应用用浏览器重新抓取，请稍等后点重试');
+      }
+      try {
+        host.log('91porn 详情页解析不到标题，页面诊断：' + describePage(html));
+      } catch (e) { /* 忽略 */ }
+    }
+    try {
+      // 每次都打，不用等出错：title + 有没有 cookie + cookie 名字（不含值）。
+      // 如果这里看不到 PHPSESSID 之类的会话 cookie，说明登录态根本没存下来，
+      // 站点就会按游客处理（作者名不显示、新视频不给播）。
+      host.log('91porn detail 完成，title=' + String(meta.title || '').slice(0, 16) +
+        '，带 cookie：' + (cookieOf() ? '是' : '否') + '（' + cookieNames() + '）');
+    } catch (e) { /* 忽略 */ }
 
     // 播放地址必须走 /vlk.php。
     // 页面 HTML 里的 strencode2 地址是 fallback（fake()），实测大量视频在 CDN 上残缺：
     // 文件尾部 Range 直接返回 000，播放器读不到索引就黑屏/转圈。
     // /vlk.php 用页面里的 vbG / vbGT 令牌换取一条完整地址（实测尾部 206）。
-    const page = SITE + '/view_video.php?viewkey=' + key;
+    const page = pageUrl;
     try {
       const live = fetchPlayUrl(html, page);
       const page_srcs = decodeSources(html).map(function (u) {
@@ -651,7 +944,12 @@ module.exports = {
       }
     } catch (e) { host.log('91porn 取播放地址失败: ' + e.message); }
 
-    const drama = toDrama({ sourceId: key, title: meta.title || key, cover: meta.poster, duration: meta.duration });
+    const drama = toDrama({ sourceId: key, title: meta.title, cover: meta.poster, duration: meta.duration });
+    // 抓不到真标题就别写，让 App 保留列表页显示过的那个
+    if (!meta.title) {
+      delete drama.title;
+      delete drama.name;
+    }
     // 详情页「添加时间: 2026-11-19」→ onlineDate，UI 显示在发行/时间一栏。
     const added = String(html || '').match(/添加时间\s*:?\s*(?:<[^>]*>\s*)*([0-9]{4}-[0-9]{2}-[0-9]{2})/);
     if (added) drama.onlineDate = added[1];
@@ -709,11 +1007,18 @@ module.exports = {
         let items = pack(parseCards(html), url);
         if (!items.length) items = pack(parseLooseCards(html), url);
         if (items.length) {
-          // 作者页每页只有 5~8 条，靠「Videos 9-16 of 67」判断还有没有下一页
-          const range = /Videos\s+\d+-(\d+)\s+of\s+(\d+)/.exec(html);
-          const more = range
-            ? Number(range[1]) < Number(range[2])
-            : items.length >= 5;
+          // 作者页每页只有 5~8 条，靠「Videos 9-16 of 67」判断还有没有下一页。
+          // 解析不到这段文案时，以前用「条数 >= 5」猜成「还有更多」，结果作者
+          // 只有 7 个作品也会提示「继续上滑加载更多」、滑下去却没有东西（用户
+          // 实际遇到的矛盾）。改成看页面里有没有指向下一页的链接：没有就是到底了。
+          const range = /Videos?\s+\d+\s*-\s*(\d+)\s+of\s+(\d+)/i.exec(html) ||
+            /视频\s*\d+\s*-\s*(\d+)\s*\/\s*(\d+)/.exec(html);
+          let more;
+          if (range) {
+            more = Number(range[1]) < Number(range[2]);
+          } else {
+            more = new RegExp('[?&]page=' + (n + 1) + '(?:["\'&#\\s]|$)').test(html);
+          }
           return { items: items, hasMore: more };
         }
       } catch (e) {
@@ -745,7 +1050,8 @@ module.exports = {
     }
     if (!key) throw new Error('无法确定视频 ID');
 
-    const page = SITE + '/view_video.php?viewkey=' + key;
+    // 用列表页里带 c= 参数的完整链接（裸 viewkey 会被 Cloudflare 403）。
+    const page = detailUrl(key);
     const now = Date.now();
 
     // ① 2 分钟内的重复播放：直接复用成品，0 请求
@@ -772,6 +1078,7 @@ module.exports = {
         const expires = Number(c.expiresMs || 0);
         const list = (c.urls && c.urls.length) ? c.urls : (c.url ? [c.url] : []);
         if (list.length && (expires === 0 || expires > now + 30000)) {
+          // 这里还在 ③ 之前，只能用上面算出来的 page，不能用后面才定义的 pageUrl。
           const media = mediaWithRoutes(list, page, Number(c.durationMs || 0));
           rememberReady(key, media);
           return media;
@@ -780,16 +1087,46 @@ module.exports = {
     } catch (e) { /* 忽略 */ }
 
     // ③ 兜底：缓存没有或地址过期，现拉一次详情页
-    const html = get('/view_video.php?viewkey=' + key);
+    const loaded = fetchDetailPage(key);
+    const html = loaded.html;
+    const pageUrl = loaded.url;
     const urls = decodeSources(html);
-    if (!urls.length) throw new Error('页面里没有找到播放地址（可能需要登录）');
+    if (!urls.length) {
+      // 先判断是不是登录限制（游客看 7 天内的新视频），再退到通用报错。
+      requireLogin(html, 'resolve 无播放地址');
+      // 200 但内容被注释包住的空壳页：登记给 WebView 重抓，不要当成「已下架」。
+      if (isEmptyShell(html)) {
+        askWebView(page);
+        try {
+          host.log('91porn 播放页被站点屏蔽（内容在注释里），已登记交给 WebView 重抓：' + key);
+        } catch (e) { /* 忽略 */ }
+        throw new Error('91porn 页面被站点屏蔽（内容被注释），已请应用用浏览器重新抓取，请稍等后点重试');
+      }
+      try {
+        host.log('91porn 没解析到播放地址，页面诊断：' + describePage(html));
+      } catch (e) { /* 忽略 */ }
+      // 不是限制页却也没有地址：视频下架、或整页被 Cloudflare 拦住。
+      if (looksBlocked(html)) {
+        throw new Error('91porn 被 Cloudflare 拦住了，需要人机验证：请点「去验证」过一下再重试');
+      }
+      // 到这一步已经确认「页面上没有任何播放地址」，此时正文里出现「登录」多半
+      // 就是登录墙（措辞可能和站点那句标准提示不一样）。这里放宽是安全的：
+      // 正常能播的视频根本不会走到这个分支，不会误伤。
+      const head = clean(String(html || '').slice(0, 4000));
+      if (/登录|登錄|login|sign\s*in/i.test(head)) {
+        throw new Error(
+          '91porn 这个视频需要登录后才能观看，需要人机验证式登录：请点「去验证」，在打开的页面里登录 91porn 账号后点「完成」，再重试。'
+        );
+      }
+      throw new Error('91porn 页面里没有找到播放地址，可能视频已下架');
+    }
 
     //   带 &f=  → HTTP 206 直接返回正片；不带 → 302 跳去提示片
     //   双斜杠 //mp43/ 在代理下会被改写成非法请求，必须修掉
     const list = urls.map(function (u) { return u.replace(/^(https?:\/\/[^\/]+)\/\//, '$1/'); });
     const durationMs = parseRuntimeMs(html);
 
-    const live = fetchPlayUrl(html, page);
+    const live = fetchPlayUrl(html, pageUrl);
     const routes = [];
     if (live) routes.push(live);
     for (const u of list) if (routes.indexOf(u) < 0) routes.push(u);
@@ -851,7 +1188,8 @@ function mediaOf(url, page, durationMs) {
     credentials: {
       referer: page,
       origin: SITE,
-      userAgent: UA
+      // 用解登录/过验证时的真实 UA：站点把会话绑在这个 UA 上，换成 Chrome 会被判未登录。
+      userAgent: uaOf()
     }
   };
   const expiresMs = tokenExpiryMs(single);
@@ -882,7 +1220,6 @@ function fetchPlayUrl(html, page) {
   const g = (html.match(/vbG\s*=\s*"([^"]+)"/) || [])[1];
   const t = (html.match(/vbGT\s*=\s*"([^"]+)"/) || [])[1];
   if (!g || !t) return '';
-
   const fingerprint = {
     g: g,
     t: t,
@@ -899,23 +1236,32 @@ function fetchPlayUrl(html, page) {
   };
 
   try {
+    const postHeaders = {
+      'User-Agent': uaOf(),
+      'Referer': page,
+      'Origin': SITE,
+      'Content-Type': 'text/plain',
+      'Accept': '*/*'
+    };
+    const postCookie = cookieOf();
+    if (postCookie) postHeaders['Cookie'] = postCookie;
     const res = host.fetch({
       method: 'POST',
       url: SITE + '/vlk.php',
       timeoutMs: 12000,
-      headers: {
-        'User-Agent': UA,
-        'Referer': page,
-        'Origin': SITE,
-        'Content-Type': 'text/plain',
-        'Accept': '*/*'
-      },
+      headers: postHeaders,
       body: JSON.stringify(fingerprint)
     });
-    if (res.status !== 200) return '';
+    if (res.status !== 200) {
+      try { host.log('91porn /vlk.php 返回 HTTP ' + res.status); } catch (e) { /* 忽略 */ }
+      return '';
+    }
     let json = null;
     try { json = JSON.parse(res.body || '{}'); } catch (e) { return ''; }
-    if (!json || !json.u) return '';
+    if (!json || !json.u) {
+      try { host.log('91porn /vlk.php 响应里没有地址：' + String(res.body || '').slice(0, 120)); } catch (e) { /* 忽略 */ }
+      return '';
+    }
     return String(json.u).replace(/^(https?:\/\/[^\/]+)\/\//, '$1/');
   } catch (e) {
     return '';

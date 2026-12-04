@@ -1,7 +1,7 @@
 {
   "id": "avple",
   "name": "AVPLE",
-  "version": "1.0.2",
+  "version": "1.0.4",
   "description": "分類视频 · 搜索 · 片商/女优二级页",
   "runtime": "js",
   "api": 1,
@@ -15,9 +15,16 @@
     "asserts.avple.tv",
     "*.cdnedge.live"
   ],
-  "capabilities": ["search"],
-  "aliases": ["avple.tv", "www.avple.tv", "avple.app"],
+  "capabilities": [
+    "search"
+  ],
+  "aliases": [
+    "avple.tv",
+    "www.avple.tv",
+    "avple.app"
+  ],
   "baseUrl": "https://avple.app",
   "allowEmptyCatalog": false,
-  "browserFingerprint": true
+  "browserFingerprint": true,
+  "challengeCredential": true
 }

@@ -1,8 +1,8 @@
 {
   "id": "5lxtv",
   "name": "5L",
-  "version": "1.0.0",
-  "description": "分类视频 · 搜索 · 女优二级页",
+  "version": "1.0.4",
+  "description": "修复详情反序列化失败：演员对象误塞进 string 类型的 maker 字段导致界面报「剧集信息暂时不可用」；现只挂 author/authorId/authorUrl + actors 字符串数组。",
   "runtime": "js",
   "api": 1,
   "adult": true,
@@ -11,8 +11,14 @@
     "*.5lxtv.com",
     "*.avtube.xyz"
   ],
-  "capabilities": ["search"],
-  "aliases": ["5lxtv.com", "www.5lxtv.com"],
+  "capabilities": [
+    "search"
+  ],
+  "aliases": [
+    "5lxtv.com",
+    "www.5lxtv.com"
+  ],
   "baseUrl": "https://5lxtv.com",
-  "allowEmptyCatalog": false
+  "allowEmptyCatalog": false,
+  "challengeCredential": true
 }

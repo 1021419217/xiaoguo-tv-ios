@@ -6,6 +6,10 @@ const SITE = 'https://av8d.vip';
 const UA =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
 const PAGE_TTL = 10 * 60 * 1000;
+// 解析出来的 720p/480p 子 playlist 地址不带 token、不依赖 master，
+// 实测 30 分钟仍有效。缓存它可让重复点播跳过「抓详情页 + 预拉 master」
+// 两步（其中预拉 master 走第三方 CDN，TLS 握手 0.6~1.7 秒，是转圈主因）。
+const LEVEL_TTL = 30 * 60 * 1000;
 
 const CATEGORIES = [
   { id: 'latest', name: '最新', path: '/' },
@@ -119,7 +123,8 @@ function toDrama(item) {
     sourceId: item.sourceId,
     title: item.title,
     name: item.title,
-    desc: item.duration ? '時長 ' + item.duration : '',
+    durationText: item.duration || '',
+    desc: '',
     intro: '',
     cover: item.cover,
     totalEpisode: 1,
@@ -189,6 +194,21 @@ function detail(sourceId) {
   if (maker !== '') facts.push('片商 ' + maker);
   if (actors.length > 0) facts.push('演員 ' + actors.join(' / '));
 
+  // 演员在站点上有独立的作品集页（/actor/{名字}），可以点进作者二级页，
+  // 所以 author 三件套按第一个演员填，不再是空串。
+  const lead = meta && Array.isArray(meta.actor)
+    ? meta.actor.filter(function (p) {
+        return p && p.name && p.url;
+      })[0]
+    : null;
+  const leadName = lead ? clean(lead.name) : '';
+  const leadUrl = lead ? String(lead.url) : '';
+  const leadId = leadName !== '' ? leadName : '';
+  // 详情页顶部的时长角标 <span class="label">03:21:23</span>
+  const durLabel = page.text.match(/<span class="label"[^>]*>([\d:]{4,12})<\/span>/);
+  const published = meta && meta.uploadDate ? String(meta.uploadDate) : '';
+  const onlineDate = /^\d{4}-\d{2}-\d{2}/.test(published) ? published.slice(0, 10) : '';
+
   return {
     drama: {
       id: host.dramaId(code),
@@ -202,10 +222,12 @@ function detail(sourceId) {
       tags: tags,
       totalEpisode: 1,
       episodeCount: 1,
-      // 站点只给部分演员建了作品页，片商也没有可点页面，作者信息一律留空
-      author: '',
-      authorId: '',
-      authorUrl: '',
+      durationText: durLabel ? durLabel[1] : '',
+      maker: maker,
+      onlineDate: onlineDate,
+      author: leadName,
+      authorId: leadId,
+      authorUrl: leadUrl,
       actors: actors,
       serial: code,
     },
@@ -237,24 +259,146 @@ function playUrl(html) {
   return address;
 }
 
+// 判断一段详情页 HTML 是否含有可用播放地址（不抛错）
+function playUrlSafe(html) {
+  try {
+    const meta = videoObject(html);
+    const address = meta && meta.contentUrl ? String(meta.contentUrl) : '';
+    return address.indexOf('http') === 0;
+  } catch (_) {
+    return false;
+  }
+}
+
+// 预拉 master playlist，解析各清晰度档位。
+// av8d 的 1080p 分片高达 9~18MB / 单片 16.68 秒，手机网络下首个分片
+// 下载常超 8 秒，会被 App 误判为 position_stalled 而停止播放；
+// 720p 分片只有 ~0.86MB / 10 秒，480p 更小，秒开不卡。
+// 因此这里只保留 <=720p 的档位，默认 720p。
+function playlistLevels(master, referer) {
+  let playlist = '';
+  let base = master;
+  try {
+    const result = host.fetchPlaylist({ url: master, referer: referer });
+    if (result) {
+      playlist = result.playlist ? String(result.playlist) : '';
+      if (result.url) base = String(result.url);
+    }
+  } catch (_) {
+    playlist = '';
+  }
+  if (playlist.indexOf('#EXTM3U') < 0) return [];
+  const levels = [];
+  let quality = 0;
+  for (const raw of playlist.replace(/\r/g, '').split('\n')) {
+    const line = raw.trim();
+    if (line.indexOf('#EXT-X-STREAM-INF:') === 0) {
+      const resolution = line.match(/RESOLUTION=\d+x(\d+)/);
+      quality = resolution ? Number(resolution[1]) : 0;
+      continue;
+    }
+    if (line === '' || line.charAt(0) === '#') continue;
+    let url = '';
+    try {
+      url = host.resolveUrl(base, line);
+    } catch (_) {
+      url = '';
+    }
+    // 只保留 720p 及以下，剔除会卡死的 1080p
+    if (url !== '' && quality > 0 && quality <= 720) {
+      levels.push({ url: url, quality: quality });
+    }
+    quality = 0;
+  }
+  levels.sort((a, b) => b.quality - a.quality);
+  return levels;
+}
+
 function resolveMedia(task) {
   const code = sourceIdOf(task);
   if (code === '') throw new Error('AV8D 缺少影片編號');
+  const referer = SITE + '/videos/' + encodeURIComponent(code);
+  const credentials = { origin: SITE, referer: referer, userAgent: UA };
 
-  let html = '';
+  // 命中档位缓存：直接返回已解析好的 720p/480p 地址，零网络请求。
+  // 子地址在第三方 CDN 且不带 token，缓存命中即可秒开。
   try {
-    html = host.cacheGet('page:' + code) || '';
+    const cached = JSON.parse(host.cacheGet('levels:' + code) || '[]');
+    if (Array.isArray(cached) && cached.length > 0 && cached[0].url) {
+      const variants = cached.map(function (lv) {
+        return { url: lv.url, referer: referer, quality: lv.quality, credentials: credentials };
+      });
+      const hitMedia = {
+        url: cached[0].url,
+        referer: referer,
+        quality: cached[0].quality,
+        credentials: credentials,
+        variants: variants,
+      };
+      try {
+        return host.prepareWebMedia(hitMedia, 'AV8D');
+      } catch (_) {
+        return hitMedia;
+      }
+    }
   } catch (_) {}
-  if (html === '') {
+
+  // 详情页里的 m3u8 地址带有时效 token。此前优先读 10 分钟缓存，
+  // token 过期后会拿到 404 text/html，播放器报 Failed to open。
+  // 因此点播放时强制重新抓详情页拿新 token；只有网络失败才回退缓存。
+  let html = '';
+  let fetched = false;
+  try {
     html = get('/videos/' + encodeURIComponent(code)).text;
+    if (html && playUrlSafe(html)) {
+      fetched = true;
+      try {
+        host.cacheSet('page:' + code, html, PAGE_TTL);
+      } catch (_) {}
+    }
+  } catch (_) {}
+  if (!fetched) {
     try {
-      host.cacheSet('page:' + code, html, PAGE_TTL);
+      html = host.cacheGet('page:' + code) || '';
     } catch (_) {}
   }
 
   const url = playUrl(html);
-  const referer = SITE + '/videos/' + encodeURIComponent(code);
-  const credentials = { origin: SITE, referer: referer, userAgent: UA };
+
+  // 解析 master 的档位，默认播 720p（分片小、秒开），不暴露 1080p。
+  let levels = [];
+  try {
+    levels = playlistLevels(url, referer);
+  } catch (_) {
+    levels = [];
+  }
+  if (levels.length > 0) {
+    // 缓存档位，下次点播直接命中、跳过第三方 CDN 的预拉握手。
+    try {
+      const slim = levels.map(function (lv) {
+        return { url: lv.url, quality: lv.quality };
+      });
+      host.cacheSet('levels:' + code, JSON.stringify(slim), LEVEL_TTL);
+    } catch (_) {}
+    const variants = levels.map(function (level) {
+      return { url: level.url, referer: referer, quality: level.quality, credentials: credentials };
+    });
+    const media = {
+      url: levels[0].url,
+      referer: referer,
+      quality: levels[0].quality,
+      credentials: credentials,
+      variants: variants,
+    };
+    try {
+      return host.prepareWebMedia(media, 'AV8D');
+    } catch (_) {
+      return media;
+    }
+  }
+
+  // 拉不到档位时退回 master 地址（交给 App/播放器自己选），
+  // 至少不会因为解析失败而播不了。
   try {
     return host.prepareWebMedia(
       { url: url, referer: referer, quality: 1080, credentials: credentials },
@@ -265,7 +409,26 @@ function resolveMedia(task) {
   }
 }
 
+// App 点「作者」时调用：演员作品集页 /actor/{名字}，支持 ?page=N
+function authorPage(authorId, authorName, page) {
+  const name = clean(authorName || '') || clean(authorId || '');
+  if (name === '') return { items: [], hasMore: false };
+  const n = Number(page || 1) < 1 ? 1 : Number(page || 1);
+  let path = '/actor/' + encodeURIComponent(name);
+  if (n > 1) path += '?page=' + n;
+  let body = '';
+  try {
+    body = get(path).text;
+  } catch (error) {
+    return { items: [], hasMore: false, warning: '作者页打不开：' + String((error && error.message) || error) };
+  }
+  const items = parseCards(body);
+  return { items: items, hasMore: items.length >= 20 };
+}
+
 module.exports = {
+  author: authorPage,
+
   validCategory(category) {
     return (
       !category ||
@@ -296,7 +459,19 @@ module.exports = {
   },
 
   search(page, query) {
-    return { items: [], hasMore: false };
+    const kw = clean(query || '');
+    if (kw === '') return { items: [], hasMore: false };
+    const n = Number(page || 1) < 1 ? 1 : Number(page || 1);
+    // 站点搜索是 GET /search?s={关键词}&page={n}，卡片结构与列表页一致
+    // （video-img-box，24 条/页），直接复用 parseCards / toDrama / hasNextPage。
+    let response;
+    try {
+      response = get('/search?s=' + encodeURIComponent(kw) + (n > 1 ? '&page=' + n : ''), SITE + '/');
+    } catch (error) {
+      return { items: [], hasMore: false, warning: '搜索失败：' + String((error && error.message) || error) };
+    }
+    const items = parseCards(response.text).map(toDrama);
+    return { items: items, hasMore: items.length > 0 && hasNextPage(response.text, n) };
   },
 
   detail: detail,

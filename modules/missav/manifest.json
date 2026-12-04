@@ -1,8 +1,8 @@
 {
   "id": "missav",
   "name": "MissAV",
-  "version": "1.0.7",
-  "description": "分类视频 · 在线搜索",
+  "version": "1.0.12",
+  "description": "分类视频 · 在线搜索。1.0.11：一本道厂牌页同一部片被站点用 pondo-xxx 和裸编号列两次，按归一化编号去重；1.0.10 新增 13 个无码子分类（FC2/HEYZO/东京热/一本道/Caribbeancom 系列/10musume/pacopacomama/Gachinco/XXX-AV/人妻斩/顽皮 4610/顽皮 0930），独立厂牌路径 /cn/{slug}。",
   "runtime": "js",
   "api": 1,
   "adult": true,
@@ -43,5 +43,6 @@
       "name": "无码流出",
       "description": "MissAV 无码流出更新列表。"
     }
-  ]
+  ],
+  "challengeCredential": false
 }

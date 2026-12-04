@@ -167,6 +167,34 @@ function cardCategory(block) {
   return '';
 }
 
+// 卡片角标：<div class="wrap"><span class="wraps">置顶 / 热搜 HOT</span></div>
+function cardBadge(block) {
+  const matched = block.match(/<span class="wraps">([\s\S]{0,24}?)<\/span>/);
+  if (!matched) return '';
+  const text = clean(matched[1]).replace(/HOT/ig, '').trim();
+  return truncate(text, 12);
+}
+
+// 卡片上的全部分类标签
+function cardTags(block) {
+  const info = block.match(/<div class="post-card-info">([\s\S]*?)<\/div>/);
+  if (!info) return [];
+  const out = [];
+  const pattern = /<span([^>]*)>([\s\S]*?)<\/span>/g;
+  let match = null;
+  while ((match = pattern.exec(info[1])) !== null) {
+    if (match[1].indexOf('itemprop') >= 0) continue;
+    const text = clean(match[2]).replace(/[•·]\s*$/, '').trim();
+    if (text === '') continue;
+    // 同一行里可能是「今日吃瓜, 自拍偷拍, 最高点击」，拆成独立标签
+    for (const piece of text.split(/[,，、]/)) {
+      const tag = piece.trim();
+      if (tag !== '' && out.indexOf(tag) < 0 && out.length < 8) out.push(truncate(tag, 32));
+    }
+  }
+  return out;
+}
+
 function hasNextPage(html) {
   const nav = String(html || '').match(/<ol class="page-navigator">([\s\S]*?)<\/ol>/);
   if (!nav) return false;
@@ -202,6 +230,9 @@ function parseCards(html, options) {
       onlineDate: cardDate(block),
       categoryName: cardCategory(block) || settings.categoryName || '视频',
       channelName: CHANNEL,
+      // 列表页站点本身不提供集数（多集视频写在详情页的 .dplayer 里），
+      // 这里用 1 作占位：卡片上有数字可看，点进详情拿到真实集数后由宿主
+      // 缓存合并回写，列表随之自我修正。留 0 会让卡片角标整块空掉。
       totalEpisode: 1,
       episodeCount: 1,
     };
@@ -210,6 +241,10 @@ function parseCards(html, options) {
       item.authorUrl = settings.authorUrl || SITE + '/author/' + settings.authorId + '/';
       if (settings.authorName) item.author = settings.authorName;
     }
+    const badge = cardBadge(block);
+    if (badge) item.badge = badge;
+    const tags = cardTags(block);
+    if (tags.length) item.tags = tags;
     seen[sourceId] = true;
     items.push(item);
     if (items.length >= CARD_LIMIT) break;
@@ -361,6 +396,10 @@ function detail(sourceId) {
     if (tags.indexOf(names[i]) < 0) tags.push(names[i]);
   }
 
+  // 与 cg91 同模板：站点没有片商字段，发布方（publisher）作 maker
+  const publisher = html.match(/"publisher"\s*:\s*\{[^}]*?"name"\s*:\s*"([^"]{2,40})"/);
+  const maker = publisher ? truncate(decodeHtml(publisher[1]), 32) : '';
+
   const date = html.match(/<meta itemprop="datePublished" content="([^"]+)"/);
   const onlineDate = releaseDate(date ? decodeHtml(date[1]) : '');
 
@@ -400,6 +439,7 @@ function detail(sourceId) {
     totalEpisode: chapters.length,
     episodeCount: chapters.length,
   };
+  if (maker) drama.maker = maker;
   return { drama, chapters };
 }
 

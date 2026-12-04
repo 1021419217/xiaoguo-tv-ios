@@ -1,8 +1,8 @@
 {
   "id": "p91",
   "name": "91porn",
-  "version": "3.4.6",
-  "description": "91porn：首页最新 + 10 分类 + 搜索。播放地址走 /vlk.php（页面直链在 CDN 上残缺），给出 2 条不同 CDN 的线路；详情 2 请求，点播放 0 请求，MP4 走 Range。3.3.6 起按 43 位 UID 解析上传者（私信锚点 + 信息表双重兜底），支持点作者看其全部作品。 (适配 2026-11 新卡片: vci)",
+  "version": "3.4.20",
+  "description": "91视频：修复偶发 200 空正文导致的「视频已下架」误报——空响应自动重试 2 次（间隔 300/600ms），403/429 挑战仍立即提示去验证。",
   "runtime": "js",
   "api": 1,
   "adult": true,
@@ -24,5 +24,6 @@
     "www.91porn.com",
     "91porn.com",
     "la.btc620.com"
-  ]
+  ],
+  "challengeCredential": true
 }

@@ -1,4 +1,8 @@
 // whos.tv（bad.news 的新站）—— 服务端渲染，直接 HTTP 可访问，不需要站点验证。
+//
+// ⚠️ 模块 id 是 whostv，但**真实域名是 whos.tv**。
+//    不存在 whostv.com 这个站（有人拿它去测过，得到空响应后误判"站点已废"）。
+//    改动前请以 manifest.json 的 baseUrl 为准，不要按模块 id 拼域名。
 //   列表  /videos、/videos/page-{n}（每页 12 条），排行榜 /ranking/video
 //   卡片  <a href="/videos/{code}"> … <div data-cover-src="{hex}"> … <h3>标题</h3>
 //   封面  data-cover-src 是「hex(明文逐字节 XOR 密钥) + 2 位十六进制密钥」
@@ -162,8 +166,12 @@ function detail(sourceId) {
   const cover =
     (/<meta[^>]*property="og:image"[^>]*content="([^"]*)"/.exec(page.text) || [])[1] || '';
 
-  return {
-    drama: {
+  // 详情页信息区：「时长：</span><span>153 分钟</span>」；片商/发行日期/标签
+  // 该站多数为空占位（显示 --），只有时长稳定有值。
+  const minutes = /时长：<\/span>\s*<span>\s*(\d{1,4})\s*分钟/.exec(page.text);
+  const durationText = minutes ? minutes[1] + ' 分钟' : '';
+
+  const drama = {
       id: host.dramaId(code),
       source: host.source,
       sourceId: code,
@@ -175,7 +183,11 @@ function detail(sourceId) {
       totalEpisode: 1,
       episodeCount: 1,
       serial: code.toUpperCase(),
-    },
+  };
+  if (durationText !== '') drama.durationText = durationText;
+
+  return {
+    drama: drama,
     chapters: [
       {
         id: host.chapterId(code, '1'),

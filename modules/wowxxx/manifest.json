@@ -1,0 +1,28 @@
+{
+  "id": "wowxxx",
+  "name": "WOWXXX",
+  "version": "1.0.1",
+  "description": "1.0.1：逐个实测站点分类视频数，剔除 33 个少于 50 部的冷门类目（taxi/amsterdam 等），分类静态固化为 64 个 + 3 个精选入口 = 67 个，首页不再抓站点分类索引。1.0.0：WOWXXX.TO（原 WOW.XXX）中文站：分类 · 最新/热门 · 搜索 · 女优作品页。列表与详情均为服务端渲染，详情 JSON-LD 提供时长与上传日期，信息区提供女优/片商/类别；视频为带时效 token 的直链 mp4，播放前重新取详情刷新地址。",
+  "runtime": "js",
+  "api": 1,
+  "adult": true,
+  "hosts": [
+    "www.wowxxx.to",
+    "wowxxx.to",
+    "*.wowxxx.to",
+    "img.wowxxx.to",
+    "cast.wowxxx.to",
+    "fpvcdn.com",
+    "*.fpvcdn.com",
+    "*.ahcdn.com"
+  ],
+  "capabilities": [
+    "search"
+  ],
+  "baseUrl": "https://www.wowxxx.to",
+  "coverAspect": "landscape",
+  "aliases": [
+    "wowxxx.to",
+    "www.wowxxx.to"
+  ]
+}

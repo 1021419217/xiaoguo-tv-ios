@@ -153,6 +153,20 @@ function clock(text) {
   return parts.length > 1 ? seconds : 0;
 }
 
+// 秒数 → 可读时长字符串（"12:34" / "1:02:03"）。0 或非法值返回空串，
+// 让界面不显示角标，而不是显示 "0"。
+// 一律返回字符串：durationText 在 Go 结构体里是 string，数字会导致整个列表解析失败。
+function durationLabel(seconds) {
+  const total = Math.max(0, Math.floor(Number(seconds) || 0));
+  if (total <= 0) return '';
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor(total / 60) % 60;
+  const rest = total % 60;
+  const pad = (value) => (value < 10 ? '0' + value : String(value));
+  if (hours > 0) return hours + ':' + pad(minutes) + ':' + pad(rest);
+  return minutes + ':' + pad(rest);
+}
+
 function count(text) {
   // 观看数会用空格做千分位（`2 436`），先去掉千分位再解析。
   const raw = String(text || '')
@@ -367,7 +381,12 @@ function dramaOf(chunk, chunkId, base) {
     tags: [],
     totalEpisode: 1,
     episodeCount: 1,
-    duration: durationOf(chunk),
+    // 卡片右下角的时长角标。字段名必须是 durationText（写成 duration 界面不显示），
+    // 而值必须是**字符串**：Go 的 Drama 结构体里 durationText 是 string，
+    // 直接塞 durationOf() 返回的秒数（数字）会让整个列表反序列化失败，界面报
+    // 「json: cannot unmarshal number into ... items.durationText of type string」，
+    // 表现为分类一条都加载不出来。下面 views 早就 String() 过，这里漏了。
+    durationText: durationLabel(durationOf(chunk)),
     // views 在 App 的 Drama 结构体里是 string，传数字会报
     // json: cannot unmarshal number into ... jsDramaPage.items.views of type string
     views: viewsOf(chunk) > 0 ? String(viewsOf(chunk)) : '',
@@ -417,6 +436,19 @@ function search(page, query) {
   return { items: result.items, hasMore: result.hasMore };
 }
 
+/// App 点「作者」时调用：模特页 /models/{hash}/，支持 ?page=N
+function authorPage(authorId, authorName, page) {
+  const id = String(authorId || '').trim();
+  if (!/^[A-Za-z0-9]{6,64}$/.test(id)) {
+    return { items: [], hasMore: false, warning: '该演员没有可访问的作品页' };
+  }
+  const p = Number(page || 1) < 1 ? 1 : Number(page || 1);
+  const path = '/models/' + id + '/' + (p > 1 ? '?page=' + p : '');
+  const response = fetchPage(path);
+  const result = parseList(response.text, p, response.base);
+  return { items: result.items, hasMore: result.hasMore };
+}
+
 function detailPath(sourceId) {
   return '/videos/' + sourceId + '/';
 }
@@ -432,12 +464,16 @@ function parseDetail(html, sourceId, base) {
   }
   const modelBlock = /<div class="models">([\s\S]*?)<\/div>/.exec(html);
   const actors = [];
+  // 模特（演员）链接：<a class="model" href="/models/{hash}/"><span title="大谷双葉">大</span>
+  let leadModelId = '';
   if (modelBlock) {
     const models = modelBlock[1].match(/title="([^"]+)"/g) || [];
     for (const entry of models) {
       const name = clean(entry.replace(/^title="/, '').replace(/"$/, ''));
       if (name !== '') actors.push(name);
     }
+    const href = /href="[^"]*\/models\/([A-Za-z0-9]+)\/?"/.exec(modelBlock[1]);
+    if (href) leadModelId = href[1];
   }
   const date = /上市於\s*([0-9-]+)/.exec(html);
   const views = /icon-eye[\s\S]{0,80}?<\/svg>\s*<span[^>]*>([^<]+)<\/span>/.exec(html);
@@ -454,8 +490,7 @@ function parseDetail(html, sourceId, base) {
     const value = count(clean(views[1]));
     if (value > 0) facts.push(value + ' 次观看');
   }
-  return {
-    drama: {
+  const drama = {
       id: host.dramaId(sourceId),
       source: host.source,
       sourceId: sourceId,
@@ -467,11 +502,16 @@ function parseDetail(html, sourceId, base) {
       tags: tags,
       totalEpisode: 1,
       episodeCount: 1,
-      author: actors.length > 0 ? actors.join(' / ') : '',
-    },
-    tags: tags,
-    actors: actors,
+      // actors 之前放在 drama 外面，App 只认 drama.actors，界面永远读不到
+      actors: actors,
+      author: actors.length > 0 ? actors[0] : '',
   };
+  if (leadModelId) {
+    drama.authorId = leadModelId;
+    drama.authorUrl = base + '/models/' + leadModelId + '/';
+  }
+  if (date) drama.onlineDate = clean(date[1]);
+  return { drama: drama, tags: tags, actors: actors };
 }
 
 function detail(sourceId) {
@@ -538,6 +578,7 @@ module.exports = {
   validCategory,
   catalogPage,
   search,
+  author: authorPage,
   detail,
   resolveMedia,
 };

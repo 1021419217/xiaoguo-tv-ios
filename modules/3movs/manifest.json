@@ -1,0 +1,22 @@
+{
+  "id": "3movs",
+  "name": "3Movs",
+  "version": "1.0.2",
+  "description": "3Movs - 免费成人视频 · 分类搜索",
+  "runtime": "js",
+  "api": 1,
+  "adult": true,
+  "hosts": [
+    "www.3movs.com",
+    "3movs.com",
+    "img.3movs.com"
+  ],
+  "capabilities": [
+    "search"
+  ],
+  "aliases": [
+    "www.3movs.com",
+    "3movs.com"
+  ],
+  "baseUrl": "https://www.3movs.com"
+}

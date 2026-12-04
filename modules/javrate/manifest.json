@@ -1,8 +1,8 @@
 {
   "id": "javrate",
   "name": "Javrate",
-  "version": "1.0.4",
-  "description": "Javrate - 正妹AV / 日本A片 / 國產AV（最新、今日優選、無碼、有碼、中文字幕）",
+  "version": "1.0.8",
+  "description": "Javrate：最新/今日/最多人看/無碼/有碼/中文字幕 + 全文搜索，播放走 signedUrl。1.0.8：修复搜索（原为空实现，现对接 /search/A片/{关键词}/?tab=movie&page=N）；作者入口区分女优 /actor/movie/{uuid} 完整作品集与片商 /issuer/{名字}（此前拿女优名请求片商页导致 HTTP 404），片商页不存在时用搜索兜底；修复片商名 HTML 实体未解码导致 maker 为空；详情页保留结构化数据里的女优、发行日期、时长。",
   "runtime": "js",
   "api": 1,
   "adult": true,
@@ -11,9 +11,12 @@
     "*.javrate.com",
     "*.avking.xyz"
   ],
-  "capabilities": [],
+  "capabilities": [
+    "search"
+  ],
   "baseUrl": "https://www.javrate.com",
   "aliases": [
     "javrate.com"
-  ]
+  ],
+  "browserFingerprint": true
 }

@@ -72,7 +72,9 @@ function parseCards(html) {
       : '';
     const details = clean((block.match(/video-card__details[^>]*>([\s\S]*?)<\/span>/i) || [])[1]);
     const duration = (details.match(/\d{1,2}:\d{2}:\d{2}/) || [])[0] || '';
-    items.push({
+    // 同一个 span 里 <strong>FHD</strong>02:16:24，粗体部分是清晰度
+    const quality = clean((block.match(/video-card__details[^>]*>\s*<strong[^>]*>([\s\S]{0,12}?)<\/strong>/i) || [])[1]);
+    const drama = {
       id: host.dramaId(sourceId),
       source: host.source,
       sourceId,
@@ -80,11 +82,13 @@ function parseCards(html) {
       name: title,
       cover,
       coverUrl: cover,
-      duration,
+      durationText: duration,
       totalEpisode: 1,
       episodeCount: 1,
       categoryName: '视频'
-    });
+    };
+    if (quality) drama.badge = quality;
+    items.push(drama);
   }
   return items;
 }
@@ -137,6 +141,24 @@ module.exports = {
       if (name) result.push({ id, name });
     }
     return result;
+  },
+
+  /// App 点「作者」时调用：片商的频道页 /zh/channel/{id}，支持 ?page=N
+  author(authorId, authorName, page) {
+    const id = String(authorId || '').trim();
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) {
+      return { items: [], hasMore: false, warning: '该片商没有可访问的频道页' };
+    }
+    const p = Number(page || 1) < 1 ? 1 : Number(page || 1);
+    const url = BASE + '/zh/channel/' + id + (p > 1 ? '?page=' + p : '');
+    let html = '';
+    try {
+      html = fetchText(url);
+    } catch (error) {
+      return { items: [], hasMore: false, warning: '频道页打不开：' + String((error && error.message) || error) };
+    }
+    const items = parseCards(html);
+    return { items: items, hasMore: hasNext(html, p) };
   },
 
   catalogPage(page, category) {

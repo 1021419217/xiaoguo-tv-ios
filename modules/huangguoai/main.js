@@ -7,13 +7,63 @@ const edgePlayback = "playback";
 const edgeMaxSequence = 16384;
 const edgeMaxLifetime = 600;
 const edgeSessionFailure = "黄果播放会话已失效";
-const baseMirrors = ["https://huangguoai.com", "https://thu.lbvrhyir.cc", "https://pku.xxbgwypx.cc", "https://ttvoij.ediayikma.cc", "https://thu.ediayikma.cc", "https://pku.ediayikma.cc", "https://fdu.ediayikma.cc", "https://thu.agdkczeyx.cc"];
-const mirrorDomains = ["lbvrhyir.cc", "xxbgwypx.cc", "ediayikma.cc", "agdkczeyx.cc"];
+// 2026-11-25 逐个实测（4 个前缀 thu/pku/fdu/ttvoij × 4 个后缀）：
+//   活的 → agdkczeyx.cc 全活 + lbvrhyir.cc 的 fdu/ttvoij
+//   死的 → xxbgwypx.cc、ediayikma.cc 全部，以及 lbvrhyir.cc 的 thu/pku
+// 上游只静态列了 8 个（还不一定有活的），这里把 16 个组合全列出来、活的排前面，
+// 避免每次先等死域名超时。generatedMirrors 仍作为动态兜底。
+const baseMirrors = [
+  "https://thu.agdkczeyx.cc",
+  "https://ea3.aqkmowihz.cc",
+  "https://pku.agdkczeyx.cc",
+  "https://fdu.agdkczeyx.cc",
+  "https://ttvoij.agdkczeyx.cc",
+  "https://fdu.lbvrhyir.cc",
+  "https://ttvoij.lbvrhyir.cc",
+  "https://huangguoai.com",
+  "https://thu.lbvrhyir.cc",
+  "https://pku.lbvrhyir.cc",
+  "https://thu.xxbgwypx.cc",
+  "https://pku.xxbgwypx.cc",
+  "https://fdu.xxbgwypx.cc",
+  "https://ttvoij.xxbgwypx.cc",
+  "https://thu.ediayikma.cc",
+  "https://pku.ediayikma.cc",
+  "https://fdu.ediayikma.cc",
+  "https://ttvoij.ediayikma.cc",
+];
+// 实测发现还有第 5 个后缀 aqkmowihz.cc（上面 baseMirrors 里没列），
+// 它的 ea3 前缀节点 API 完全可用，一并纳入动态生成。
+const mirrorDomains = ["agdkczeyx.cc", "lbvrhyir.cc", "aqkmowihz.cc", "xxbgwypx.cc", "ediayikma.cc"];
+// 官方 4 个分类（/api/site/categories/video 实测）+ 官网首页 20 个热门标签。
+// 标签走 /api/videos/tag/{中文名}，实测必须用中文名（英文 slug 返回空）。
+// tag 项的 apiName 存中文，用于 URL 编码；name 是界面显示名。
 const categories = [
+  // 2026-12-02 实测：ai-huanlian / ai-mogai 在主域名和全部镜像均返回
+  // HTTP 410「内容已下线」，站点已撤掉这两个分类；留着只会让用户点进去
+  // 看到「暂时无法加载」。等站点恢复再补回来，不硬造空分类。
   { id: "ai-duanju", name: "AI 短剧" },
   { id: "ai-manju", name: "AI 漫剧" },
-  { id: "ai-huanlian", name: "AI 换脸" },
-  { id: "ai-mogai", name: "AI 魔改" },
+  { id: "tag-xiandai", name: "现代", apiName: "现代" },
+  { id: "tag-dushi", name: "都市", apiName: "都市" },
+  { id: "tag-luanlun", name: "乱伦", apiName: "乱伦" },
+  { id: "tag-dananzhu", name: "大男主", apiName: "大男主" },
+  { id: "tag-shunv", name: "熟女", apiName: "熟女" },
+  { id: "tag-lvmao", name: "绿帽", apiName: "绿帽" },
+  { id: "tag-hougong", name: "后宫", apiName: "后宫" },
+  { id: "tag-muzi", name: "母子", apiName: "母子" },
+  { id: "tag-xitong", name: "系统", apiName: "系统" },
+  { id: "tag-xiaoyuan", name: "校园", apiName: "校园" },
+  { id: "tag-gufeng", name: "古风", apiName: "古风" },
+  { id: "tag-zhichang", name: "职场", apiName: "职场" },
+  { id: "tag-tianchong", name: "甜宠", apiName: "甜宠" },
+  { id: "tag-qihuan", name: "奇幻", apiName: "奇幻" },
+  { id: "tag-nixi", name: "逆袭", apiName: "逆袭" },
+  { id: "tag-naodong", name: "脑洞", apiName: "脑洞" },
+  { id: "tag-danvzhu", name: "大女主", apiName: "大女主" },
+  { id: "tag-ntr", name: "NTR", apiName: "ntr" },
+  { id: "tag-chuanyue", name: "穿越", apiName: "穿越" },
+  { id: "tag-nianxia", name: "年下", apiName: "年下" },
 ];
 const rankingBoards = {
   "huangguo-hot": { name: "热播榜", path: "hot" },
@@ -112,6 +162,16 @@ function htmlUnescape(text) {
   });
 }
 
+/// 秒数 → 时长文本（193 → 3:13，3725 → 1:02:05）
+function clockText(seconds) {
+  const total = Math.trunc(Number(seconds));
+  if (!Number.isFinite(total) || total <= 0) return "";
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = total % 60;
+  return h > 0 ? h + ":" + pad2(m) + ":" + pad2(sec) : m + ":" + pad2(sec);
+}
+
 function normalizeViews(text) {
   text = text.trim();
   if (text === "") {
@@ -194,6 +254,15 @@ function resolveUrl(base, ref) {
     }
   }
   return resolved.replace(/^http:/, "https:");
+}
+
+/// 站点封面 URL 带 2 小时时效的 auth_key 签名。App 会缓存剧集数据，
+/// 超过时效后签名失效、图片加载失败变成灰色占位（用户反馈「部分封面不显示」）。
+/// 实测 pic.qnlycc.cn 去掉签名仍可正常返回图片，剥掉 query 让缓存长期有效。
+function stableCover(raw) {
+  const address = parseAddress(raw);
+  if (!address || !address.hostname || address.query === "") return raw;
+  return address.scheme + "://" + address.host + address.path;
 }
 
 function goUnquote(text) {
@@ -378,7 +447,7 @@ function dramaFromMap(row, pageUrl, category) {
   if (titleNeedsRepair(title, sourceId)) {
     return null;
   }
-  const cover = resolveUrl(pageUrl, firstNonEmpty(...["cover", "coverUrl", "cover_url", "coverImage", "cover_image", "image", "imageUrl", "thumbnail", "poster", "posterUrl"].map((key) => mapString(row, key))));
+  const cover = stableCover(resolveUrl(pageUrl, firstNonEmpty(...["cover", "coverUrl", "cover_url", "coverImage", "cover_image", "image", "imageUrl", "thumbnail", "poster", "posterUrl"].map((key) => mapString(row, key)))));
   const description = firstNonEmpty(mapString(row, "desc"), mapString(row, "description"), mapString(row, "intro"), mapString(row, "summary"));
   const episodes = mapEpisodes(row);
   let status = "";
@@ -393,7 +462,9 @@ function dramaFromMap(row, pageUrl, category) {
     remark = status === "finished" ? "全" + episodes + "集" : "更新至 " + episodes + " 集";
   }
   const viewKeys = ["views", "view_count", "viewCount", "view_num", "viewNum", "views_text", "view_count_text", "play_count", "playCount", "play_num", "playNum", "play_count_text", "hits", "hit_count", "plays", "play"];
-  const dateKeys = ["onlineDate", "online_date", "online_time", "onlineTime", "publish_date", "publishDate", "publish_time", "publishTime", "release_date", "releaseDate"];
+  // 站点接口用 created_at / new_at 装上架时间（实测 2026-12-01 21:40:49），
+  // 之前没列进 dateKeys 导致 onlineDate 一直是空的。
+  const dateKeys = ["onlineDate", "online_date", "online_time", "onlineTime", "publish_date", "publishDate", "publish_time", "publishTime", "release_date", "releaseDate", "created_at", "new_at"];
   const drama = {
     id: host.dramaId(sourceId),
     source: host.source,
@@ -414,6 +485,17 @@ function dramaFromMap(row, pageUrl, category) {
     onlineDate: releaseDate(firstNonEmpty(...dateKeys.map((key) => mapString(row, key)))),
     releaseStatus: status,
   };
+  // 接口里 duration 是秒数（193），之前完全没用上
+  const durationSeconds = firstNonEmpty(
+    mapString(row, "duration"),
+    mapString(row, "duration_sec"),
+    mapString(row, "video_duration"),
+    mapString(row, "length"),
+  );
+  const durationText = clockText(durationSeconds);
+  if (durationText !== "") {
+    drama.durationText = durationText;
+  }
   const tags = mapStringSlice(row, "tags", "tag", "categories", "category");
   if (tags.length > 0) {
     drama.tags = tags;
@@ -488,14 +570,14 @@ function urlCandidates(raw) {
       found.push(candidate);
     }
   };
-  baseMirrors.forEach((mirror, index) => {
-    if (index === 1) {
-      for (const generated of generatedMirrors(raw, 8)) {
-        add(rehost(raw, generated));
-      }
-    }
-    add(rehost(raw, mirror));
-  });
+  // 主域名优先：实测 huangguoai.com 直连 200，放第一位让绝大多数请求一次命中，
+  // 不再先试一堆生成镜像/死域名等超时（这是「进去刷新很久」的主因）。
+  add(raw);
+  // 生成镜像从 8 个减到 3 个，只作兜底——站点稳定的时候根本用不到。
+  for (const generated of generatedMirrors(raw, 3)) {
+    add(rehost(raw, generated));
+  }
+  baseMirrors.forEach((mirror) => add(rehost(raw, mirror)));
   return found.length === 0 ? [raw] : found;
 }
 
@@ -519,9 +601,11 @@ function apiReply(text) {
 }
 
 function api(path) {
-  const address = siteBaseUrl + "/api/edge/request";
-  const envelope = goJson({ body: "", content_type: "", method: "GET", path });
-  const response = host.fetchText({ url: address, referer: siteBaseUrl + "/", body: envelope, mirrors: urlCandidates(address) });
+  // 站点已停用 /api/edge/request（POST 转发一律返回 503「接口已停用」），
+  // 但目标路径本身是可以直接访问的（实测 /api/videos/xxx 返回 200），
+  // 所以这里直连，不再包一层转发。
+  const address = siteBaseUrl + path;
+  const response = host.fetchText({ url: address, referer: siteBaseUrl + "/", mirrors: urlCandidates(address) });
   return apiReply(response.body);
 }
 
@@ -806,7 +890,16 @@ module.exports = {
     for (const entry of selected) {
       let found = [];
       try {
-        const body = api("/api/videos/category/" + encodeURIComponent(entry.id) + "?sort=hot&page=" + page + "&size=24");
+        // 热门标签走 /api/videos/tag/{中文名}（英文 slug 实测返回空）；
+        // 官方分类仍走 /api/videos/category/{route}。
+        // 2026-12-02：不能用 sort=new。标签接口虽然按标签过滤了（现代 908 /
+        // 都市 855 / 乱伦 241 条），但 new 排序下每个标签的头几部都是同一批
+        // 全站最新片，用户看到「连着几个分类内容一模一样」。站点默认排序
+        // （等同 sort=hot）各标签差异明显，改回默认。
+        const path = entry.apiName
+          ? "/api/videos/tag/" + encodeURIComponent(entry.apiName)
+          : "/api/videos/category/" + encodeURIComponent(entry.id);
+        const body = api(path + "?page=" + page + "&size=24");
         found = parseCards(body, siteBaseUrl + "/", entry.name);
       } catch (error) {
         failures.push(entry.name + ": " + error.message);

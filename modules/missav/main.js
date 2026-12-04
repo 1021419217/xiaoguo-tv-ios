@@ -6,6 +6,10 @@ const slugPattern = /^[a-z0-9][a-z0-9._-]{0,127}$/;
 const cardPattern = /\/(?:dm[0-9]+\/)?cn\/([a-z0-9][a-z0-9._-]{0,127})\/?$/;
 const genrePattern = /\/(?:dm[0-9]+\/)?cn\/genres\/([^/?#]+)\/?$/;
 const pagePattern = /[?&]page=([0-9]{1,7})/;
+// 女优页 /cn/actresses/{名字} 与片商页 /cn/makers/{名字}；
+// 注意导航里的 /cn/actresses（女优一览）没有名字段，不会误匹配。
+const actressPattern = /\/(?:dm[0-9]+\/)?cn\/actresses\/([^/?#]+)\/?$/;
+const makerPattern = /\/(?:dm[0-9]+\/)?cn\/makers\/([^/?#]+)\/?$/;
 // 播放地址挂在「任意 CDN 域 / UUID / playlist.m3u8（或 NNNp/）」下。站点会更换 CDN 域名，
 // 写死 surrit.com 后在换域当天就整站解析失败（「未解析到播放地址」），所以按结构匹配，
 // 命中多条时再优先挑 surrit.com 主域。
@@ -259,6 +263,13 @@ function cardImage(card) {
   return fallback;
 }
 
+// 一本道厂牌页里同一部片会被站点列两次：一次用 pondo-092426_001，一次用裸编号
+// 092426_001，封面和时长完全一样。按去掉厂牌前缀后的编号归一化去重，只合并这类
+// 明确重复，其他厂牌/编号不受影响。
+function cardDedupeKey(slug) {
+  return slug.startsWith("pondo-") ? slug.slice("pondo-".length) : slug;
+}
+
 function parseCards(document) {
   const cards = htmlNodes(document, (node) => node.tag === "div" && htmlClass(node, "thumbnail") && htmlClass(node, "group"));
   const items = [];
@@ -274,7 +285,8 @@ function parseCards(document) {
         break;
       }
     }
-    if (slug === "" || seen.has(slug)) {
+    const dedupeKey = cardDedupeKey(slug);
+    if (slug === "" || seen.has(dedupeKey)) {
       continue;
     }
     const image = cardImage(card);
@@ -292,7 +304,7 @@ function parseCards(document) {
       card,
       (node) => node.tag === "span" && htmlClass(node, "absolute") && htmlClass(node, "bottom-1") && htmlClass(node, "right-1"),
     )[0];
-    seen.add(slug);
+    seen.add(dedupeKey);
     items.push({
       id: host.dramaId(slug),
       source: host.source,
@@ -319,6 +331,45 @@ function hasMorePages(document, page) {
     }
   }
   return maxPage > page;
+}
+
+function actressSlug(href) {
+  return pathMatch(href, actressPattern);
+}
+
+function makerSlug(href) {
+  return pathMatch(href, makerPattern);
+}
+
+/// 详情页里的女优名（界面上是 <a href="…/cn/actresses/花守夏歩">花守夏歩</a>）
+/// /cn/actresses/ 下有排行、总览这类非具体女优的页面，要跳过
+const ACTRESS_RESERVED = ["ranking", "new", "popular", "all", "tags", "debut"];
+
+function actressesOf(document) {
+  const out = [];
+  let leadPath = "";
+  for (const anchor of htmlNodes(document, tagged("a"))) {
+    const href = htmlAttr(anchor, "href");
+    const slug = actressSlug(href);
+    if (slug === "" || ACTRESS_RESERVED.indexOf(slug.toLowerCase()) >= 0) continue;
+    // 站点把名字写成「花守夏步 (花守夏歩)」（简体 + 繁体），只留主名
+    let text = htmlText(anchor).replace(/\s*\([^)]*\)\s*$/, "").trim();
+    if (text === "" || out.indexOf(text) >= 0 || Array.from(text).length > 48) continue;
+    out.push(text);
+    if (leadPath === "") leadPath = href;
+    if (out.length >= 8) break;
+  }
+  return { names: out, leadPath: leadPath };
+}
+
+/// 片商（发行商）名，取第一个
+function makerOf(document) {
+  for (const anchor of htmlNodes(document, tagged("a"))) {
+    if (makerSlug(htmlAttr(anchor, "href")) === "") continue;
+    const text = htmlText(anchor);
+    if (text !== "" && Array.from(text).length <= 48) return text;
+  }
+  return "";
 }
 
 function tagsOf(document) {
@@ -392,6 +443,30 @@ function mediaAddress(body) {
   return main || found[0];
 }
 
+// 无码厂牌是站点导航「观看日本 AV → 无码影片」下的独立入口，路径是 /cn/{slug}，
+// 不在 /cn/genres 里，所以 categories() 抓不到。逐个 curl 验证过：每个都是
+// HTTP 200 + 12 张真实卡片、?page=1/2 内容不重叠、卡片 slug 符合 slugPattern。
+// id 用厂牌 slug（全是小写字母数字，不与 genres 的中文 slug 冲突）。
+const UNCENSORED_SITES = [
+  // 「无码流出」(uncensored-leak) 已由 manifest 里的同名榜单提供，且榜单和
+  // 分类在首页是同一排 tab；再加一个同名分类会出现两个入口，故不重复添加。
+  { id: "fc2", name: "FC2" },
+  { id: "heyzo", name: "HEYZO" },
+  { id: "tokyohot", name: "东京热" },
+  { id: "1pondo", name: "一本道" },
+  { id: "caribbeancom", name: "Caribbeancom" },
+  { id: "caribbeancompr", name: "Caribbeancompr" },
+  { id: "10musume", name: "10musume" },
+  { id: "pacopacomama", name: "pacopacomama" },
+  { id: "gachinco", name: "Gachinco" },
+  { id: "xxxav", name: "XXX-AV" },
+  { id: "marriedslash", name: "人妻斩" },
+  { id: "naughty4610", name: "顽皮 4610" },
+  { id: "naughty0930", name: "顽皮 0930" },
+];
+
+const UNCENSORED_IDS = new Set(UNCENSORED_SITES.map((entry) => entry.id));
+
 // 预拉 master 并解析各档位：模块侧一次性拿到 1080/720/480 的具体地址，
 // 播放器不用再为了「选档」多跑一次请求，卡了也能直接切档位。
 function playlistLevels(master, referer) {
@@ -442,6 +517,19 @@ function fetchDocument(address) {
   return htmlTree(host.fetchText({ url: address, referer: siteBaseUrl + "/", userAgent }).body);
 }
 
+/// App 点「作者/女优」时调用：女优作品页 /cn/actresses/{名字}，支持 ?page=N
+function authorPage(authorId, authorName, page) {
+  const name = String(authorName || authorId || "").trim();
+  if (name === "" || name.length > 64) {
+    return { items: [], hasMore: false, warning: "该女优没有可访问的作品页" };
+  }
+  const p = Number(page || 1) < 1 ? 1 : Number(page || 1);
+  const address = siteBaseUrl + "/cn/actresses/" + pathEscape(name) + "?page=" + p;
+  const document = fetchDocument(address);
+  const items = parseCards(document);
+  return { items: items, hasMore: hasMorePages(document, p) };
+}
+
 function fetchCatalogPage(page, category, query) {
   if (page < 1 || page > 1000000 || query.length > 256 || !validCategory(category)) {
     throw new Error("MissAV 目录查询参数无效");
@@ -449,6 +537,9 @@ function fetchCatalogPage(page, category, query) {
   let address = siteBaseUrl + "/cn/new";
   if (query !== "") {
     address = siteBaseUrl + "/cn/search/" + pathEscape(query);
+  } else if (UNCENSORED_IDS.has(category)) {
+    // 无码厂牌是独立路径 /cn/{slug}，不是 /cn/genres/{slug}。
+    address = siteBaseUrl + "/cn/" + pathEscape(category);
   } else if (category !== "") {
     address = siteBaseUrl + "/cn/genres/" + pathEscape(category);
   }
@@ -489,6 +580,7 @@ function rankingPage(boardId, page) {
 module.exports = {
   validCategory,
   rankingPage,
+  author: authorPage,
 
   categories() {
     const document = fetchDocument(siteBaseUrl + "/cn/genres");
@@ -514,7 +606,14 @@ module.exports = {
         names[slug] = name;
       }
     }
-    return order.slice(0, 200).map((slug) => ({ id: slug, name: truncate(names[slug], 48) }));
+    // 无码厂牌不在 /cn/genres 里，单独补进来，放在最前（用户点名的入口优先可见）。
+    const featured = UNCENSORED_SITES.map((entry) => ({ id: entry.id, name: truncate(entry.name, 48) }));
+    const seen = new Set(featured.map((entry) => entry.id));
+    const rest = order
+      .filter((slug) => !seen.has(slug))
+      .slice(0, 200)
+      .map((slug) => ({ id: slug, name: truncate(names[slug], 48) }));
+    return [...featured, ...rest];
   },
 
   catalogPage(page, category) {
@@ -559,6 +658,17 @@ module.exports = {
       totalEpisode: 1,
       episodeCount: 1,
     };
+    // 女优 / 片商：站点详情页有 /cn/actresses/{名字} 和 /cn/makers/{名字} 链接
+    const actresses = actressesOf(document);
+    if (actresses.names.length > 0) {
+      drama.actors = actresses.names;
+      drama.author = actresses.names[0];
+      // authorId 用女优名（该站女优页就是以名字作路径）
+      drama.authorId = actresses.names[0];
+      if (actresses.leadPath !== "") drama.authorUrl = actresses.leadPath;
+    }
+    const maker = makerOf(document);
+    if (maker !== "") drama.maker = maker;
     const chapter = {
       id: host.chapterId(sourceId, sourceId),
       source: host.source,

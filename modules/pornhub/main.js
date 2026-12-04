@@ -28,12 +28,121 @@ const HEADERS = {
   'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8'
 };
 
-const CATEGORIES = [
-  { id: 'hot', name: '熱門' },
+// 排序维度（沿用原有 4 个）+ 站点「热门色情片类型 / 所有色情片类型」全部 105 个分类
+const SORT_CATEGORIES = [
+  { id: 'hot', name: '热门' },
   { id: 'new', name: '最新' },
-  { id: 'week', name: '本週最多' },
-  { id: 'rated', name: '本月好評' }
+  { id: 'week', name: '本周最多' },
+  { id: 'rated', name: '本月好评' },
 ];
+const TYPE_CATEGORIES = [
+  { id: '1', name: '亚洲人' },
+  { id: '2', name: '乱交群欢' },
+  { id: '3', name: '素人' },
+  { id: '4', name: '肥臀' },
+  { id: '5', name: '风情少女' },
+  { id: '6', name: '大号美女' },
+  { id: '7', name: '巨屌' },
+  { id: '8', name: '巨乳' },
+  { id: '9', name: '金发女' },
+  { id: '10', name: '捆绑' },
+  { id: '11', name: '深发女' },
+  { id: '12', name: '名人' },
+  { id: '13', name: '口交' },
+  { id: '14', name: '集体颜射' },
+  { id: '15', name: '内射中出' },
+  { id: '16', name: '射精' },
+  { id: '17', name: '黑人女' },
+  { id: '18', name: '恋物癖' },
+  { id: '19', name: '拳交' },
+  { id: '20', name: '手交' },
+  { id: '21', name: '劲爆重口味' },
+  { id: '22', name: '手淫' },
+  { id: '23', name: '性玩具' },
+  { id: '24', name: '公众野战' },
+  { id: '25', name: '跨种族' },
+  { id: '26', name: '拉丁裔美女' },
+  { id: '27', name: '女同' },
+  { id: '28', name: '熟女' },
+  { id: '29', name: '辣妈' },
+  { id: '30', name: '色情明星' },
+  { id: '31', name: '真人实拍' },
+  { id: '32', name: '搞笑' },
+  { id: '33', name: '脱衣舞' },
+  { id: '35', name: '爆菊' },
+  { id: '36', name: '色情日漫' },
+  { id: '37', name: '18-25歲' },
+  { id: '38', name: '高清色情片' },
+  { id: '41', name: '第一视角' },
+  { id: '42', name: '红毛' },
+  { id: '43', name: '古典派' },
+  { id: '53', name: '聚会' },
+  { id: '55', name: '欧洲人' },
+  { id: '57', name: '合集' },
+  { id: '59', name: '贫乳' },
+  { id: '61', name: '视频激情' },
+  { id: '65', name: '3P' },
+  { id: '67', name: '粗暴性爱' },
+  { id: '69', name: '潮吹' },
+  { id: '72', name: '双龙入洞' },
+  { id: '73', name: '女性之选' },
+  { id: '76', name: '双性恋男' },
+  { id: '78', name: '按摩' },
+  { id: '79', name: '大学' },
+  { id: '80', name: '轮交' },
+  { id: '81', name: '角色扮演' },
+  { id: '83', name: '跨性别' },
+  { id: '86', name: '卡通' },
+  { id: '88', name: '校园' },
+  { id: '89', name: '火辣保姆' },
+  { id: '90', name: '试镜' },
+  { id: '91', name: '抽烟' },
+  { id: '92', name: '男性自慰' },
+  { id: '93', name: '恋足' },
+  { id: '94', name: '法国人' },
+  { id: '95', name: '德国人' },
+  { id: '96', name: '英国人' },
+  { id: '97', name: '意大利人' },
+  { id: '98', name: '阿拉伯人' },
+  { id: '99', name: '俄国人' },
+  { id: '100', name: '捷克人' },
+  { id: '101', name: '印度人' },
+  { id: '102', name: '巴西人' },
+  { id: '103', name: '韩国人' },
+  { id: '104', name: '虚拟现实' },
+  { id: '105', name: '60帧' },
+  { id: '108', name: '交互式' },
+  { id: '111', name: '日本人' },
+  { id: '115', name: '独家' },
+  { id: '121', name: '音乐' },
+  { id: '131', name: '舔屄' },
+  { id: '138', name: '已认证素人' },
+  { id: '139', name: '已认证模特' },
+  { id: '141', name: '片场直击' },
+  { id: '181', name: '老少欢' },
+  { id: '201', name: '滑稽模仿' },
+  { id: '211', name: '撒尿' },
+  { id: '221', name: '上班时观赏' },
+  { id: '231', name: '自述视频' },
+  { id: '241', name: 'Cosplay' },
+  { id: '242', name: '娇妻偷吃' },
+  { id: '444', name: '继家庭幻想' },
+  { id: '482', name: '已认证情侣' },
+  { id: '492', name: '女性自慰' },
+  { id: '502', name: '女性高潮' },
+  { id: '512', name: '肌肉男' },
+  { id: '522', name: '浪漫' },
+  { id: '542', name: '佩戴式阳具' },
+  { id: '562', name: '纹身女' },
+  { id: '592', name: '指交' },
+  { id: '732', name: '内嵌字幕' },
+  { id: '881', name: '赌博' },
+  { id: '891', name: '播客' },
+  { id: '921', name: '反应' },
+  { id: '1311', name: '深喉' },
+  { id: '2421', name: 'Ai生成' },
+];
+const CATEGORIES = SORT_CATEGORIES.concat(TYPE_CATEGORIES);
 
 // 标题过滤：用户上传站，挡掉明显涉及未成年/非自愿的字样（与仓库主做法一致）
 const BLOCKED = [
@@ -357,12 +466,11 @@ function parseAuthor(html, key) {
 
 function toDrama(item) {
   const title = item.title || item.sourceId;
-  const bits = [];
-  if (item.duration) bits.push(item.duration);
+  // 时长走 durationText，desc 只放观看数（之前把时长拼进 desc，界面不显示）
+  let views = '';
   if (item.views) {
-    // 站点给的观看数已经带「次观看」，别再拼一次
-    const views = String(item.views).replace(/\s+/g, ' ').trim();
-    bits.push(/次观看|次觀看/.test(views) ? views : views + '次觀看');
+    const text = String(item.views).replace(/\s+/g, ' ').trim();
+    views = /次观看|次觀看/.test(text) ? text : text + '次觀看';
   }
   const drama = {
     id: host.dramaId(item.sourceId),
@@ -370,7 +478,8 @@ function toDrama(item) {
     sourceId: item.sourceId,
     title: title,
     name: title,
-    desc: bits.join(' · '),
+    durationText: item.duration || '',
+    desc: views,
     intro: '',
     cover: item.cover || '',
     totalEpisode: 1
@@ -386,10 +495,14 @@ function toDrama(item) {
 function listPath(category, page) {
   const p = Number(page || 1) < 1 ? 1 : Number(page || 1);
   const id = !category ? 'hot' : String(category);
-  let base = '/video?o=ht';
-  if (id === 'new') base = '/video?o=mr';
+  let base;
+  if (id === 'hot') base = '/video?o=ht';
+  else if (id === 'new') base = '/video?o=mr';
   else if (id === 'week') base = '/video?o=mv&t=w';
   else if (id === 'rated') base = '/video?o=tr&t=m';
+  // 站点「热门/所有色情片类型」的分类 id 是纯数字，走 /video?c=ID
+  else if (/^[0-9]+$/.test(id)) base = '/video?c=' + id;
+  else base = '/video?o=ht';
   return base + (p > 1 ? '&page=' + p : '');
 }
 
@@ -490,6 +603,25 @@ function detailOf(html, key) {
   const titleM = html.match(/property="og:title"[^>]+content="([^"]*)"/);
   const coverM = html.match(/property="og:image"[^>]+content="([^"]+)"/);
   const durM = html.match(/"video_duration"\s*:\s*"?(\d+)/);
+  // 站点把元数据写成 JS 对象（单引号 + 空格），日期形如 '20261102'
+  const dateM = html.match(/'video_date_published'\s*:\s*'(\d{8})'/) ||
+    html.match(/"video_date_published"\s*:\s*"(\d{8})"/);
+  const published = dateM ? dateM[1] : '';
+  const onlineDate = published.length === 8
+    ? published.slice(0, 4) + '-' + published.slice(4, 6) + '-' + published.slice(6, 8)
+    : '';
+  // 当前视频的女优：只取视频信息区（pornstarsWrapper）里的链接，
+  // 页面底部的推荐列表也会出现大量 /pornstar/ 链接，不能整页扫。
+  const actors = [];
+  const wrapper = html.match(/id="pornstarsWrapper"([\s\S]{0,4000}?)<\/div>\s*<\/div>/);
+  if (wrapper) {
+    const re2 = /<a[^>]+href="\/pornstar\/([^"\/]+)"[^>]*>([\s\S]{0,80}?)<\/a>/g;
+    let m2 = null;
+    while ((m2 = re2.exec(wrapper[1])) !== null) {
+      const name = clean(m2[2]) || m2[1].replace(/-/g, ' ');
+      if (name && actors.indexOf(name) < 0 && actors.length < 8) actors.push(name);
+    }
+  }
   // 详情页 mediaDefinitions 里有真实档位，取最高的一档作为展示分辨率
   let height = 0;
   for (const src of hlsSources(html)) if (src.height > height) height = src.height;
@@ -497,7 +629,9 @@ function detailOf(html, key) {
     title: titleM ? clean(titleM[1]) : '',
     cover: coverM ? coverM[1].replace(/&amp;/g, '&') : '',
     durationMs: durM ? Number(durM[1]) * 1000 : 0,
-    height: height
+    height: height,
+    onlineDate: onlineDate,
+    actors: actors
   };
 }
 
@@ -611,6 +745,10 @@ module.exports = {
 
     let durationMs = 0;
     let desc = '';
+    let durationText = '';
+    let badge = '';
+    let onlineDate = '';
+    let actors = [];
     let author = null;
     if (html) {
       author = parseAuthor(html, code);
@@ -619,11 +757,10 @@ module.exports = {
       if (!title) title = info.title;
       if (!cover) cover = info.cover;
       durationMs = info.durationMs;
-      const bits = [];
-      if (info.height) bits.push(info.height + 'p');
-      const clock = clockText(Math.round(durationMs / 1000));
-      if (clock) bits.push(clock);
-      desc = bits.join(' · ');
+      durationText = clockText(Math.round(durationMs / 1000));
+      if (info.height) badge = info.height + 'p';
+      onlineDate = info.onlineDate || '';
+      actors = info.actors || [];
       try { host.cacheSet('card:' + code, JSON.stringify({ title: title, cover: cover }), 30 * 60 * 1000); } catch (e) { /* 忽略 */ }
 
       // 详情页只缓存「播放地址清单」（几百字节），不在这里抓列表：
@@ -650,6 +787,10 @@ module.exports = {
       cover: cover,
       totalEpisode: 1
     };
+    if (durationText) drama.durationText = durationText;
+    if (badge) drama.badge = badge;
+    if (onlineDate) drama.onlineDate = onlineDate;
+    if (actors.length) drama.actors = actors;
     if (author) {
       drama.author = author.author;
       if (author.authorId) drama.authorId = author.authorId;

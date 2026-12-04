@@ -1,0 +1,19 @@
+{
+  "id": "yeshezy1",
+  "name": "夜社资源",
+  "version": "1.0.0",
+  "description": "夜社资源（yeshezy1.com）：视频/短剧/日本AV/有声/影视，MacCMS 模板，详情页内联 m3u8 直链，多分集播放。写真/漫画/小说非视频内容不纳入。",
+  "runtime": "js",
+  "api": 1,
+  "adult": true,
+  "hosts": [
+    "yeshezy1.com",
+    "*.yeshezy1.com",
+    "*.ejhx7q0rrrnhamudki.com"
+  ],
+  "capabilities": [
+    "search"
+  ],
+  "allowEmptyCatalog": false,
+  "baseUrl": "https://yeshezy1.com"
+}

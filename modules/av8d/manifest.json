@@ -1,8 +1,8 @@
 {
   "id": "av8d",
   "name": "AV8D",
-  "version": "1.0.4",
-  "description": "AV8D - 免費高畫質AV線上看（有碼/無碼/素人/FC2）。1.0.4：「最新」不再无限加载重复内容。",
+  "version": "1.0.10",
+  "description": "AV8D - 免費高畫質AV線上看（有碼/無碼/素人/FC2）。1.0.10：修复点播转圈变慢——1.0.8 的档位预拉走第三方 CDN（97bf1.com，TLS 握手 0.6~1.7 秒）每次点播重复拉取；现把解析出的 720p/480p 子地址缓存 30 分钟（子地址不带 token、不依赖 master），命中即零网络请求秒开。1.0.9：升版本号确保 1.0.8 修复下发。1.0.8：默认 720p 剔除 1080p 大分片（18MB/16.68秒）导致的 position_stalled。1.0.7：播放时强制重抓详情页拿新 token。",
   "runtime": "js",
   "api": 1,
   "adult": true,
@@ -11,7 +11,9 @@
     "*.av8d.vip",
     "*.tiktokcdn.com"
   ],
-  "capabilities": [],
+  "capabilities": [
+    "search"
+  ],
   "baseUrl": "https://av8d.vip",
   "coverAspect": "landscape",
   "aliases": [

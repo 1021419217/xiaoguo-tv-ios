@@ -18,16 +18,19 @@
 // 主域名会换（111 → 222 …）。旧域名收到任何路径的请求都会 301 到「根路径」，
 // 把 /vodsearch/…?wd=、/vodtype/…、/v5/… 整段丢掉 —— 于是搜索不管输什么
 // 都返回首页那批视频，分类和详情也一样。所以这里放域名池，谁能用就用谁。
-let SITE = 'https://222.ajmck.cc';
+let SITE = 'https://huangsecangku.net';
 const MIRRORS = [
-  'https://222.ajmck.cc',
-  'https://333.9983hsck.cc',
-  'https://444.9930hsck.cc',
-  'https://hsccck.cc',
-  'https://111.ajlck.cc',
-  'https://222.9981hsck.cc',
+  // 2026-11-27 逐个实测「搜索页」（不再只看首页，旧域名首页 200 但搜索 301）：
+  //   huangsecangku.net / 222.ajuck.cc —— 搜索页正常返回卡片，可用，放前两位
+  //   其余域名（含 111.ajsck / 222.9990hsck / 111.ajlck / 222.ajmck 等）
+  //   收到搜索/详情路径一律 301 跳首页，已失效，保留仅作兜底。
+  'https://huangsecangku.net',
+  'https://222.ajuck.cc',
+  'https://111.ajsck.cc',
+  'https://222.9992hsck.cc',
+  'https://111.ajjck.cc',
   'https://222.ajjck.cc',
-  'https://111.ajjck.cc'
+  'https://111.ajlck.cc'
 ];
 let mirrorIndex = 0;
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -56,14 +59,19 @@ function clean(s) {
     .trim();
 }
 
-// 首页标题是固定的「黄色仓库-hsck.tv」，其它页面的标题都会带内容后缀。
-// 请求的不是根路径、却拿到这个标题，就说明被 301 甩回首页了 —— 结果不能用。
+// 首页标题是「纯站点名」（如「黄色仓库-hsck.pw」，后面没有任何内容后缀）；
+// 搜索/分类/详情页的标题都是「黄色仓库-hsck.pw - 搜索xxx」/「- 片名」这种带后缀的形式。
+// 请求的不是根路径、却拿到纯站点名标题，才说明被 301 甩回首页了。
+// 注意：旧写法只判断前缀 ^黄色仓库-hsck\. 会把正常的搜索页（同样以站点名开头）
+// 误判成首页，导致所有域名都被跳过 → 搜索报「被重定向到首页」。必须要求
+// 标题「整体」就是站点名，不带 ' - ' / '_' 等任何后缀。
 function looksLikeHome(body, path) {
   if (!path || path === '/' || path === '') return false;
   const t = String(body || '').match(/<title[^>]*>([\s\S]{0,160}?)<\/title>/i);
   if (!t) return false;
-  const title = t[1].replace(/\s+/g, '');
-  return /^黄色仓库[-_—]?hsck\.tv$/i.test(title) || /^hsck\.tv[-_—]?黄色仓库$/i.test(title);
+  const title = t[1].replace(/\s+/g, '').trim();
+  return /^黄色仓库[-_—]?hsck\.[a-z]+$/i.test(title) ||
+         /^hsck\.[a-z]+[-_—]?黄色仓库$/i.test(title);
 }
 
 function get(path, referer) {
@@ -318,7 +326,8 @@ function toDrama(item) {
     sourceId: item.sourceId,
     title: title,
     name: title,
-    desc: item.duration ? '時長 ' + item.duration : '',
+    durationText: item.duration || '',
+    desc: '',
     intro: '',
     cover: item.cover || '',
     totalEpisode: 1
@@ -453,6 +462,7 @@ module.exports = {
     try { html = get(path); } catch (e) { if (!title) throw e; }
 
     let author = null;
+    let onlineDate = '';
     if (html) {
       author = parseAuthor(html, path);
       if (!author) host.log('黄色仓库 詳情頁未解析到作者: ' + path);
@@ -475,6 +485,9 @@ module.exports = {
                    html.match(/data-original="(https?:\/\/[^"]+vod\.jpg)"/);
         if (og) cover = og[1];
       }
+      // 详情页脚注形如「时间：2026-08-29 04:08:32」，换算成 onlineDate
+      const dateM = html.match(/时间[:：]\s*(\d{4})-(\d{2})-(\d{2})/);
+      if (dateM) onlineDate = dateM[1] + '-' + dateM[2] + '-' + dateM[3];
       try { host.cacheSet('card:' + path, JSON.stringify({ title: title, cover: cover }), 30 * 60 * 1000); } catch (e) { /* 忽略 */ }
 
       // 播放凭证只在详情页出现：缓存起来，点播放时直接用
@@ -505,6 +518,7 @@ module.exports = {
       if (author.authorId) drama.authorId = author.authorId;
       if (author.authorUrl) drama.authorUrl = author.authorUrl;
     }
+    if (onlineDate) drama.onlineDate = onlineDate;
     return {
       drama: drama,
       chapters: [{

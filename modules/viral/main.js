@@ -2,8 +2,9 @@
 //
 //   列表  /zh/                      首页
 //         /zh/latest-updates/{n}/   最新
-//         /zh/categories/{slug}/{n}/
-//   搜索  /zh/search/{关键词}/        （一次返回全部，不分页）
+//         /zh/categories/{slug}/{n}/   分类（100 个精选常规类目，见 CATEGORIES；2.0.0 精简）
+//   搜索  /zh/search/{关键词}/        第 1 页
+//         /zh/search/{关键词}/?from_videos={n}   第 n 页（实测翻页参数）
 //   详情  /zh/video/{id}/{slug}/
 //
 // 详情页 flashvars 直接给 MP4：
@@ -25,16 +26,117 @@ const HEADERS = {
   'Referer': SITE + LOC + '/'
 };
 
+// 1.8.8：接入站点分类索引全部分类（索引 5 页 + 首页独有，逐个验证有真实视频）。
+// 排除未成年红线类目（teen / 18-year-old / babysitter / son）；乱伦（incesto）为成人虚构题材，1.8.9 加回；
+// 站点中文多为机翻，明显离谱的改成合理中文名；空分类（24 个）不加入。
+// 1.9.1：修复 31 个分类因中文名重复被 App 按名去重吞掉的问题（457 个入口现在全部独立显示）。
+// 1.9.0：接入站点分类索引全量（34 页，每页 20 个，共 664 个分类）。
+// 先按站点标注的视频数 >=50 筛选，再剔除未成年红线类目（teen / 18-year-old /
+// babysitter / son / daughtertraining / boy / school-girl 等）。2.0.0 按用户要求精简为 100 个常规类目，
+// 剔除机翻费解与过小众类目，保留深喉/大屁股/荡妇/妈妈/乱伦/熟妇/户外/肛交/脱衣舞等。
+// 站点无独立图片分类（/zh/photos/ 为 404），全部为视频。
+// 之前 1.8.x 只抓到侧边栏固定的 16 个热门分类，是解析错误，1.9.0 已修正。
 const CATEGORIES = [
   { id: 'latest', name: '最新' },
-  { id: 'c-anal', name: '肛门' },
-  { id: 'c-closeup', name: '特写' },
-  { id: 'c-solo', name: '单人' },
-  { id: 'c-ppv', name: 'PPV' },
-  { id: 'c-lingerie', name: '内衣' },
+  { id: 'c-deepthroat', name: '深喉' },
+  { id: 'c-big-ass', name: '大屁股' },
+  { id: 'c-sluts', name: '荡妇' },
+  { id: 'c-mom', name: '妈妈' },
+  { id: 'c-incesto', name: '乱伦' },
+  { id: 'c-mature', name: '熟妇' },
+  { id: 'c-outdoor', name: '户外' },
+  { id: 'c-anal-sex', name: '肛交' },
+  { id: 'c-striptease', name: '脱衣舞' },
+  { id: 'c-big-tits', name: '巨乳' },
+  { id: 'c-blowjob', name: '口交' },
+  { id: 'c-pussy', name: '阴部' },
+  { id: 'c-fuck', name: '做爱' },
+  { id: 'c-pov', name: '第一视角' },
   { id: 'c-tease', name: '挑逗' },
-  { id: 'c-topless', name: '无上装' },
-  { id: 'c-cute', name: '可爱' }
+  { id: 'c-masturbation', name: '自慰' },
+  { id: 'c-blonde', name: '金发' },
+  { id: 'c-petite', name: '娇小' },
+  { id: 'c-lingerie', name: '内衣' },
+  { id: 'c-brunette', name: '棕色头发' },
+  { id: 'c-riding', name: '骑乘' },
+  { id: 'c-amateur', name: '业余爱好者' },
+  { id: 'c-cumshot', name: '射精' },
+  { id: 'c-latina', name: '拉丁裔' },
+  { id: 'c-doggystyle', name: '后入式' },
+  { id: 'c-solo', name: '单独' },
+  { id: 'c-hardcore', name: '硬核' },
+  { id: 'c-asian', name: '亚洲' },
+  { id: 'c-bbc', name: 'BBC' },
+  { id: 'c-creampie', name: '内射' },
+  { id: 'c-milf', name: 'MILF' },
+  { id: 'c-fingering', name: '指交' },
+  { id: 'c-threesome', name: '三人行' },
+  { id: 'c-wet', name: '湿的' },
+  { id: 'c-shower', name: '淋浴' },
+  { id: 'c-tight', name: '紧致' },
+  { id: 'c-facial', name: '颜射' },
+  { id: 'c-cowgirl', name: '女上位' },
+  { id: 'c-handjob', name: '手淫' },
+  { id: 'c-ebony', name: '黑人' },
+  { id: 'c-homemade', name: '自制' },
+  { id: 'c-leaks', name: '泄露' },
+  { id: 'c-fake-tits', name: '假胸' },
+  { id: 'c-cosplay', name: '角色扮演' },
+  { id: 'c-nipples', name: '乳头' },
+  { id: 'c-pornstar', name: '色情明星' },
+  { id: 'c-nude-tease', name: '裸露挑逗' },
+  { id: 'c-orgasm', name: '高潮' },
+  { id: 'c-tattooed', name: '纹身' },
+  { id: 'c-topless', name: '裸露上身' },
+  { id: 'c-twerking', name: '扭臀舞' },
+  { id: 'c-redhead', name: '红发' },
+  { id: 'c-couple', name: '情侣' },
+  { id: 'c-public', name: '公共' },
+  { id: 'c-vibrator', name: '振动器' },
+  { id: 'c-pussy-licking', name: '舔阴' },
+  { id: 'c-squirt', name: '喷射' },
+  { id: 'c-rough-sex', name: '粗暴性爱' },
+  { id: 'c-interracial', name: '跨种族' },
+  { id: 'c-bbw', name: 'BBW' },
+  { id: 'c-livestream', name: '直播' },
+  { id: 'c-bathroom', name: '浴室' },
+  { id: 'c-joi', name: 'JOI' },
+  { id: 'c-toys', name: '玩具' },
+  { id: 'c-shaved', name: '剃毛' },
+  { id: 'c-curvy', name: '曲线美' },
+  { id: 'c-massage', name: '按摩' },
+  { id: 'c-fishnet', name: '鱼网' },
+  { id: 'c-stockings', name: '长袜' },
+  { id: 'c-oil', name: '涂油' },
+  { id: 'c-yoga', name: '瑜伽' },
+  { id: 'c-cum-swallow', name: '吞精' },
+  { id: 'c-female-orgasm', name: '女性高潮' },
+  { id: 'c-beach', name: '海滩' },
+  { id: 'c-daddy', name: '爸爸' },
+  { id: 'c-maid', name: '女佣' },
+  { id: 'c-fuck-machine', name: '性爱机器' },
+  { id: 'c-moaning', name: '呻吟' },
+  { id: 'c-nurse', name: '护士' },
+  { id: 'c-orgy', name: '狂欢' },
+  { id: 'c-reverse-cowgirl', name: '反向女上位' },
+  { id: 'c-closeup', name: '特写' },
+  { id: 'c-first-time', name: '第一次' },
+  { id: 'c-uncensored', name: '未删减版' },
+  { id: 'c-voyeur', name: '偷窥者' },
+  { id: 'c-bondage', name: '束缚' },
+  { id: 'c-bdsm', name: 'BDSM' },
+  { id: 'c-spanking', name: '打屁股' },
+  { id: 'c-gangbang', name: '群交' },
+  { id: 'c-teacher', name: '教师' },
+  { id: 'c-office', name: '办公室' },
+  { id: 'c-virgin', name: '处女' },
+  { id: 'c-secretary', name: '秘书' },
+  { id: 'c-high-heels', name: '高跟鞋' },
+  { id: 'c-miniskirt', name: '超短裙' },
+  { id: 'c-stepmom', name: '继母' },
+  { id: 'c-cougar', name: '熟女' },
+  { id: 'c-sneaky', name: '偷拍' },
+  { id: 'c-verified-models', name: '认证模特' },
 ];
 
 function clean(s) {
@@ -47,10 +149,12 @@ function clean(s) {
     .trim();
 }
 
-function get(path) {
+function get(path, allow404) {
   const url = path.indexOf('http') === 0 ? path : SITE + path;
   const res = host.fetch({ method: 'GET', url: url, headers: HEADERS });
   if (res.status === 429) throw new Error('ViralXXX 限流了，等 1~2 分钟再试');
+  // 搜索翻过末页站点返回 404，此时当作空页处理，不要抛错打断加载。
+  if (res.status === 404 && allow404) return '';
   if (res.status < 200 || res.status >= 300) throw new Error('ViralXXX 返回 HTTP ' + res.status);
   return res.body || '';
 }
@@ -156,9 +260,17 @@ module.exports = {
     const kw = clean(query || '');
     if (!kw) return { items: [], hasMore: false };
     const n = Number(page || 1) < 1 ? 1 : Number(page || 1);
-    if (n > 1) return { items: [], hasMore: false };  // 站点搜索一次返回全部
-    const items = parseCards(get(LOC + '/search/' + encodeURIComponent(kw) + '/')).map(toDrama);
-    return { items: items, hasMore: false };
+    // 站点搜索是 KVS AJAX 分页：?from_videos=2 即第 2 页（实测与第 1 页零重叠）。
+    // 末尾超出总页数会返回 404，get 的 allow404 让它退化成空页。
+    const path = LOC + '/search/' + encodeURIComponent(kw) + '/' + (n > 1 ? '?from_videos=' + n : '');
+    const html = get(path, true);
+    const items = parseCards(html).map(toDrama);
+    // 精确判断下一页：末页 HTML 里没有指向 n+1 的分页按钮（也没有可用的 next）。
+    const nextRe = new RegExp(
+      'class="vx-page-btn"[^>]*data-parameters="[^"]*from_videos\\+from_albums:' + (n + 1) + '"'
+    );
+    const hasMore = items.length > 0 && nextRe.test(html);
+    return { items: items, hasMore: hasMore };
   },
 
   detail(sourceId) {
