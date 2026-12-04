@@ -238,6 +238,8 @@ class ProgressPoster extends StatelessWidget {
     this.focusNode,
     this.width = 100,
     this.selected,
+    this.onDelete,
+    this.manageStyle = false,
     this.badge,
     this.heroScope,
     this.aspect = 2 / 3,
@@ -254,6 +256,12 @@ class ProgressPoster extends StatelessWidget {
   final FocusNode? focusNode;
   final double width;
   final bool? selected;
+
+  /// 管理态单条删除（封面右上角 ×）。只有追剧/历史页传。
+  final VoidCallback? onDelete;
+
+  /// iDuanJu 风格：勾选圈挪到左上，右上让给 ×，选中卡片描边不变。
+  final bool manageStyle;
   final double aspect;
   final String? date;
 
@@ -389,7 +397,8 @@ class ProgressPoster extends StatelessWidget {
                 ),
               ),
               Positioned(
-                right: 8,
+                left: manageStyle ? 8 : null,
+                right: manageStyle ? null : 8,
                 top: 8,
                 child: AnimatedContainer(
                   duration: Motion.of(context, Motion.short),
@@ -418,6 +427,38 @@ class ProgressPoster extends StatelessWidget {
                 ),
               ),
             ],
+            if (manageStyle && onDelete != null)
+              Positioned(
+                right: 6,
+                top: 6,
+                child: SizedBox(
+                  width: 36,
+                  height: 36,
+                  child: InkWell(
+                    onTap: onDelete,
+                    borderRadius: BorderRadius.circular(18),
+                    child: Center(
+                      child: Container(
+                        width: 24,
+                        height: 24,
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.68),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.25),
+                            width: 0.5,
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.close_rounded,
+                          size: 15,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
         label:

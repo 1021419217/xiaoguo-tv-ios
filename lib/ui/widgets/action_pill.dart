@@ -186,3 +186,78 @@ class ActionPill extends StatelessWidget {
     return FocusRing(radius: 999, child: surface);
   }
 }
+
+enum TextPillTone { neutral, dangerSolid, dangerSoft }
+
+/// 纯文字胶囊：追剧/历史管理态的「管理 / 完成 / 全选 / 删除所选 / 清空」。
+/// 和 iDuanJu 收藏页同一套语言——不带图标，位置和权重都让给文字本身。
+class TextActionPill extends StatelessWidget {
+  const TextActionPill({
+    super.key,
+    required this.label,
+    this.onPressed,
+    this.tone = TextPillTone.neutral,
+    this.height = 40,
+    this.expanded = false,
+    this.fontSize = 14,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final TextPillTone tone;
+  final double height;
+  final bool expanded;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final ink = theme.brightness == Brightness.dark
+        ? Colors.white
+        : colors.onSurface;
+    final active = onPressed != null;
+    final (background, foreground) = switch (tone) {
+      TextPillTone.neutral => (
+        ink.withValues(alpha: active ? 0.12 : 0.06),
+        ink.withValues(alpha: active ? 1 : 0.42),
+      ),
+      TextPillTone.dangerSolid => (
+        colors.error.withValues(alpha: active ? 1 : 0.35),
+        Colors.white,
+      ),
+      TextPillTone.dangerSoft => (
+        colors.error.withValues(alpha: active ? 0.13 : 0.06),
+        colors.error.withValues(alpha: active ? 1 : 0.42),
+      ),
+    };
+    final surface = Material(
+      color: background,
+      borderRadius: BorderRadius.circular(21),
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(21),
+        child: SizedBox(
+          height: height,
+          width: expanded ? double.infinity : null,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: expanded ? 8 : 14),
+            child: Center(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: fontSize,
+                  fontWeight: FontWeight.w600,
+                  color: foreground,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return FocusRing(radius: 21, child: surface);
+  }
+}

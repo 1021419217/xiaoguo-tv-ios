@@ -112,11 +112,33 @@ class _FollowPageState extends State<FollowPage> {
 
   Future<void> _unfollow(Set<String> ids) async {
     if (ids.isEmpty) return;
+    // 对齐 iDuanJu：批量「取消追剧」和单条 × 都直接执行，不再二次确认。
+    await saveSetting(context, () => widget.store.removeFavorites(ids));
+    if (!mounted) return;
+    setState(() {
+      _selection = widget.store.favorites.isEmpty ? null : <String>{};
+    });
+    _keepFocus(widget.entryFocus);
+  }
+
+  /// 封面右上角 ×：单条移除，保持管理态（iDuanJu 同款）。
+  Future<void> _removeOne(String id) async {
+    await saveSetting(context, () => widget.store.removeFavorites({id}));
+    if (!mounted) return;
+    setState(() {
+      final next = <String>{...?_selection}..remove(id);
+      _selection = widget.store.favorites.isEmpty ? null : next;
+    });
+  }
+
+  Future<void> _clearFavorites(Set<String> ids) async {
+    if (ids.isEmpty) return;
+    // 只有「清空」保留一次确认（同样对齐 iDuanJu）。
     final confirmed = await showGlassDialog(
       context: context,
-      title: '取消追剧 ${ids.length} 部？',
-      message: '观看记录会保留。',
-      confirmLabel: '取消追剧',
+      title: '清空追剧？',
+      message: '将移除当前列出的 ${ids.length} 部追剧，观看记录不受影响。',
+      confirmLabel: '清空',
       danger: true,
     );
     if (confirmed != true || !mounted) return;
@@ -172,10 +194,13 @@ class _FollowPageState extends State<FollowPage> {
   );
 
   /// 顶栏操作统一成 [ActionPill]，和下载页、模块页同一套胶囊。
-  Widget _editButtonFor(_View view) => BarButton(
-    icon: Icons.check_box_outlined,
-    tooltip: '编辑',
-    onPressed: view.shown.isEmpty ? null : _startEditing,
+  Widget _editButtonFor(_View view) => TextActionPill(
+    label: view.selection == null ? '管理' : '完成',
+    height: 36,
+    fontSize: 13,
+    onPressed: view.selection == null
+        ? (view.shown.isEmpty ? null : _startEditing)
+        : _finishEditing,
   );
 
   Widget _selectAll(_View view) {
@@ -217,6 +242,55 @@ class _FollowPageState extends State<FollowPage> {
       onPressed: _finishEditing,
     ),
   ];
+
+  /// 手机端管理态底栏：全选 / 取消追剧(N) / 清空，和 iDuanJu 收藏页同款。
+  Widget _manageBar(_View view) {
+    final all = _ids(view);
+    final selection = view.selection!;
+    final everything = all.isNotEmpty && selection.length == all.length;
+    return Container(
+      margin: EdgeInsets.fromLTRB(
+        16,
+        0,
+        16,
+        MediaQuery.paddingOf(context).bottom + 12,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: Theme.of(
+          context,
+        ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.88),
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+      ),
+      child: Row(
+        spacing: 8,
+        children: [
+          TextActionPill(
+            label: everything ? '取消全选' : '全选',
+            onPressed: () => setState(() => _selection = everything ? {} : all),
+          ),
+          Expanded(
+            child: TextActionPill(
+              label: selection.isEmpty
+                  ? '取消追剧'
+                  : '取消追剧 (${selection.length})',
+              tone: TextPillTone.dangerSolid,
+              expanded: true,
+              onPressed: selection.isEmpty
+                  ? null
+                  : () => _unfollow(selection),
+            ),
+          ),
+          TextActionPill(
+            label: '清空',
+            tone: TextPillTone.dangerSoft,
+            onPressed: all.isEmpty ? null : () => _clearFavorites(all),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _title(String text, double size) => Semantics(
     header: true,
@@ -336,33 +410,19 @@ class _FollowPageState extends State<FollowPage> {
               inset: 16,
               swipe: true,
               header: [
-                FadeSwitcher(
-                  child: selection == null
-                      ? PageHeader(
-                          key: const ValueKey(false),
-                          title: '追剧',
-                          titleChild: widget.headerChild,
-                          leading: widget.standalone
-                              ? IconButton(
-                                  tooltip: '返回',
-                                  onPressed: () => Navigator.maybePop(context),
-                                  icon: const Icon(Icons.arrow_back_rounded),
-                                )
-                              : null,
-                          actions: [_editButtonFor(view)],
+                // 管理态标题保持不变，只换右上角按钮（iDuanJu 风格），
+                // 不再冒出「已选择 N 部 / 全选 / 完成」那一排胶囊。
+                PageHeader(
+                  title: '追剧',
+                  titleChild: widget.headerChild,
+                  leading: widget.standalone
+                      ? IconButton(
+                          tooltip: '返回',
+                          onPressed: () => Navigator.maybePop(context),
+                          icon: const Icon(Icons.arrow_back_rounded),
                         )
-                      : PageHeader(
-                          key: const ValueKey(true),
-                          title: '已选择 ${selection.length} 部',
-                          actions: [
-                            _selectAll(view),
-                            ActionPill(
-                              icon: Icons.done_rounded,
-                              label: '完成',
-                              onPressed: _finishEditing,
-                            ),
-                          ],
-                        ),
+                      : null,
+                  actions: [_editButtonFor(view)],
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
@@ -372,12 +432,12 @@ class _FollowPageState extends State<FollowPage> {
               ],
             ),
           ),
-          if (selection != null && selection.isNotEmpty)
+          if (selection != null)
             Positioned(
               left: 0,
               right: 0,
-              bottom: MediaQuery.paddingOf(context).bottom + 80 + 8,
-              child: Center(child: _unfollowButton(view)),
+              bottom: 0,
+              child: _manageBar(view),
             ),
         ],
       ),
@@ -759,7 +819,10 @@ class _FollowPageState extends State<FollowPage> {
             ],
           SliverPadding(
             padding: EdgeInsets.only(
-              bottom: AppScope.of(context).television ? 27 : 32,
+              // 管理态底栏更高，多留一截避免最后一行被压住。
+              bottom: v.selection != null
+                  ? 108
+                  : (AppScope.of(context).television ? 27 : 32),
             ),
           ),
           ],
@@ -818,6 +881,8 @@ class _FollowPageState extends State<FollowPage> {
           ? '${state.newEpisodes} 集更新'
           : null,
       selected: selection?.contains(drama.id),
+      manageStyle: selection != null,
+      onDelete: selection == null ? null : () => _removeOne(drama.id),
       onTap: selection == null ? () => _open(drama) : () => _toggle(drama.id),
       onMore: selection == null
           ? () => setState(() => _selection = {drama.id})
