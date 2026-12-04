@@ -702,17 +702,27 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
           key: const ValueKey('progress'),
           left: 16,
           right: 16,
-          bottom: bottom + 58,
+          bottom: bottom + 112,
           height: 34,
           child: _chrome(_progress(context)),
         ),
+        // 选集缩成紧凑胶囊，和下方清晰度 / 倍速保持同一套视觉语言。
         Positioned(
           key: const ValueKey('episodes'),
           left: 16,
           right: widget.onFullscreen == null ? 16 : 68,
+          bottom: bottom + 70,
+          height: 36,
+          child: _chrome(_episodeStrip()),
+        ),
+        // 清晰度 / 倍速：与选集同款半透明胶囊，点击弹出选项面板。
+        Positioned(
+          key: const ValueKey('quickSettings'),
+          left: 16,
+          right: widget.onFullscreen == null ? 16 : 68,
           bottom: bottom + 16,
           height: 44,
-          child: _chrome(_episodeStrip()),
+          child: _chrome(_quickSettings()),
         ),
         if (widget.onFullscreen case final onFullscreen?)
           Positioned(
@@ -945,52 +955,156 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
   }
 
   Widget _episodeStrip() {
-    final drama = _session.detail.drama;
     final count = _session.detail.episodes.length;
-    final status = _status(drama);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // 紧凑胶囊：只留图标 + 集数，去掉展开箭头和状态文案，
+        // 给下方清晰度 / 倍速腾出空间。
+        Material(
+          color: Colors.white.withValues(alpha: .14),
+          borderRadius: BorderRadius.circular(12),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: _openEpisodes,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  const Icon(
+                    Icons.view_list_rounded,
+                    size: 17,
+                    color: Colors.white,
+                  ),
+                  Text(
+                    '选集 · 共 $count 集',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// 底部一排：清晰度 + 倍速。胶囊样式与选集一致，
+  /// 当前值直接显示在按钮上，点开是和播放设置同款底部面板。
+  Widget _quickSettings() {
+    final session = _session;
+    final ready = session.ready;
+    return Row(
+      spacing: 8,
+      children: [
+        Expanded(
+          child: _quickCap(
+            icon: Icons.tune_rounded,
+            label: '清晰度',
+            value: session.qualityLabel,
+            enabled: ready && !session.local,
+            onTap: _openQuality,
+          ),
+        ),
+        Expanded(
+          child: _quickCap(
+            icon: Icons.speed_rounded,
+            label: '倍速',
+            value: '${session.speed}x',
+            enabled: ready,
+            onTap: _openSpeed,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _quickCap({
+    required IconData icon,
+    required String label,
+    required String value,
+    required bool enabled,
+    required VoidCallback onTap,
+  }) {
+    final dim = enabled ? 1.0 : .45;
     return Material(
       color: Colors.white.withValues(alpha: .14),
       borderRadius: BorderRadius.circular(12),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: _openEpisodes,
+        onTap: enabled ? onTap : null,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 0, 12, 0),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Row(
             spacing: 8,
             children: [
-              const Icon(
-                Icons.view_list_rounded,
-                size: 18,
-                color: Colors.white,
-              ),
-              const Text(
-                '选集',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              Icon(icon, size: 17, color: Colors.white.withValues(alpha: dim)),
               Expanded(
-                child: Text(
-                  '· $status共 $count 集',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: .72),
-                    fontSize: 14,
-                  ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: .62 * dim),
+                        fontSize: 10,
+                        height: 1.1,
+                      ),
+                    ),
+                    Text(
+                      value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: dim),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        height: 1.2,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              const Icon(
-                Icons.keyboard_arrow_up_rounded,
-                size: 20,
-                color: Colors.white,
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Future<void> _openQuality() async {
+    final session = _session;
+    setState(_wake);
+    await showPlayerSheet(
+      context,
+      (_) => _QuickChoiceSheet<int>(
+        title: '清晰度',
+        values: [...session.qualities, 0],
+        selected: session.quality,
+        label: (value) => value == 0 ? '自动' : '${value}P',
+        onSelected: (value) => unawaited(session.setQuality(value)),
+      ),
+    );
+  }
+
+  Future<void> _openSpeed() async {
+    final session = _session;
+    setState(_wake);
+    await showPlayerSheet(
+      context,
+      (_) => _QuickChoiceSheet<double>(
+        title: '倍速播放',
+        values: playbackSpeeds.reversed.toList(),
+        selected: session.speed,
+        label: (value) => '${value}x',
+        onSelected: (value) => unawaited(session.setSpeed(value)),
       ),
     );
   }
@@ -1018,6 +1132,95 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
       ],
     ),
   );
+}
+
+/// 竖屏清晰度 / 倍速共用的选项面板，沿用软件现有的深色 sheet 风格。
+class _QuickChoiceSheet<T> extends StatelessWidget {
+  const _QuickChoiceSheet({
+    required this.title,
+    required this.values,
+    required this.selected,
+    required this.label,
+    required this.onSelected,
+  });
+
+  final String title;
+  final List<T> values;
+  final T selected;
+  final String Function(T) label;
+  final void Function(T) onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SheetHeader(
+          children: [
+            Expanded(child: Text(title, style: sheetTitle)),
+            IconButton(
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(Icons.close_rounded),
+              tooltip: '关闭',
+            ),
+          ],
+        ),
+        Flexible(
+          child: ListView.separated(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            itemCount: values.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 6),
+            itemBuilder: (context, index) {
+              final value = values[index];
+              final active = value == selected;
+              return Material(
+                color: active
+                    ? colors.primaryContainer
+                    : colors.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(12),
+                child: InkWell(
+                  onTap: () {
+                    Navigator.pop(context);
+                    onSelected(value);
+                  },
+                  borderRadius: BorderRadius.circular(12),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                    child: Row(
+                      children: [
+                        Text(
+                          label(value),
+                          style: TextStyle(
+                            color: active
+                                ? colors.onPrimaryContainer
+                                : colors.onSurface,
+                            fontSize: 15,
+                            fontWeight:
+                                active ? FontWeight.w700 : FontWeight.w500,
+                          ),
+                        ),
+                        const Spacer(),
+                        if (active)
+                          Icon(
+                            Icons.check_rounded,
+                            size: 20,
+                            color: colors.primary,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _PagePhysics extends BouncingScrollPhysics {
