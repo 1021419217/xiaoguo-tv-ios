@@ -21,6 +21,7 @@ import '../widgets/focus_ring.dart';
 import '../widgets/motion/motion_widgets.dart';
 import '../widgets/search_field.dart';
 import '../widgets/status_view.dart';
+import '../../haptics.dart';
 
 class SearchPage extends StatefulWidget {
   const SearchPage({
@@ -73,7 +74,7 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   void _forget(String query) {
-    unawaited(HapticFeedback.selectionClick());
+    unawaited(Haptics.tick());
     unawaited(widget.store.forgetSearch(query).catchError((Object _) {}));
   }
 

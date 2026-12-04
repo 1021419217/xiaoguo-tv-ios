@@ -27,6 +27,7 @@ import '../widgets/focus_ring.dart';
 import '../widgets/motion/motion_widgets.dart';
 import '../widgets/status_view.dart';
 import 'download_actions.dart';
+import '../../haptics.dart';
 
 typedef _View = ({
   List<DownloadJob> pending,
@@ -111,7 +112,7 @@ class _DownloadsPageState extends State<DownloadsPage>
     // 与首页滑分类同款：每越过一个分类轻震一次。
     if (index != _vibratedPage) {
       _vibratedPage = index;
-      unawaited(HapticFeedback.selectionClick());
+      unawaited(Haptics.tick());
     }
     setState(() {
       _page = index;
@@ -128,7 +129,7 @@ class _DownloadsPageState extends State<DownloadsPage>
       if (!mounted || target == _page) return;
       if (target != _vibratedPage) {
         _vibratedPage = target;
-        unawaited(HapticFeedback.selectionClick());
+        unawaited(Haptics.tick());
       }
       setState(() => _page = target);
       return;

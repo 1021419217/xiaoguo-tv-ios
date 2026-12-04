@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'core_bridge.dart';
+import 'haptics.dart';
 
 class AppDevice {
   const AppDevice({this.television = false, this.version = ''});
@@ -16,6 +17,7 @@ class AppDevice {
   /// 内置 selectionClick（UISelectionFeedbackGenerator）更柔、更短；
   /// 原生不可用时回退内置。抖音/上游同款"轻一下不打扰"的触感。
   static Future<void> softTick() async {
+    if (!Haptics.enabled) return;
     if (defaultTargetPlatform == TargetPlatform.iOS) {
       try {
         await channel.invokeMethod<void>('softTick');
@@ -24,7 +26,7 @@ class AppDevice {
         // 老包原生没有该方法时静默回退内置反馈。
       }
     }
-    await HapticFeedback.selectionClick();
+    await Haptics.tick();
   }
 
   /// 站点人机验证：用原生 WKWebView 打开站点走一遍 Cloudflare 挑战，

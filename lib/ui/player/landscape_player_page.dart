@@ -17,7 +17,6 @@ import '../theme/motion.dart';
 import '../widgets/seek_bar.dart';
 import '../widgets/motion/motion_widgets.dart';
 import 'cast_page.dart';
-import 'danmaku_overlay.dart';
 import '../widgets/follow_button.dart';
 import '../widgets/loading_halo.dart';
 import 'episode_grid.dart';
@@ -30,6 +29,7 @@ import 'player_surface.dart';
 import 'player_video.dart';
 import 'swipe_controls.dart';
 import 'window_fullscreen.dart';
+import '../../haptics.dart';
 
 enum _Panel { episodes, settings, speed, quality, fit }
 
@@ -267,7 +267,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
     if (!_session.ready || duration <= Duration.zero) return;
     _streak = side;
     _streakTaps = 0;
-    unawaited(HapticFeedback.selectionClick());
+    unawaited(Haptics.tick());
     _armStreak();
   }
 
@@ -275,7 +275,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
     _streakTaps++;
     if (_streakTaps.isEven) {
       _streak += side;
-      unawaited(HapticFeedback.selectionClick());
+      unawaited(Haptics.tick());
     }
     _armStreak();
   }
@@ -307,7 +307,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
     _holdTimer?.cancel();
     if (!_session.ready || _session.paused) return;
     _session.holdBoost();
-    unawaited(HapticFeedback.mediumImpact());
+    unawaited(Haptics.impact());
     setState(() => _holding = true);
   }
 
@@ -478,12 +478,6 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
             handle: widget.handle,
             player: session.player,
             fit: session.videoFit,
-          ),
-          DanmakuOverlay(
-            controller: session.danmaku,
-            video: session.videoSize,
-            fit: session.videoFit,
-            style: session.danmakuStyle,
           ),
           SwipeControls(
             session: session,
@@ -926,7 +920,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
             child: GestureDetector(
               onTap: () {
                 if (!session.ready) return;
-                unawaited(HapticFeedback.selectionClick());
+                unawaited(Haptics.tick());
                 _scheduleHide();
                 session.togglePlayback();
               },

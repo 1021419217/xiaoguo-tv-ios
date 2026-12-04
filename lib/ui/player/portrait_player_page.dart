@@ -17,7 +17,6 @@ import '../theme/motion.dart';
 import '../widgets/follow_button.dart';
 import '../widgets/loading_halo.dart';
 import '../widgets/seek_bar.dart';
-import 'danmaku_overlay.dart';
 import 'episode_grid.dart';
 import 'fade_presence.dart';
 import 'mini_player.dart';
@@ -26,6 +25,7 @@ import 'playback_handle.dart';
 import 'player_surface.dart';
 import 'player_video.dart';
 import 'swipe_controls.dart';
+import '../../haptics.dart';
 
 String _status(Drama drama) =>
     drama.releaseLabel == '状态未知' ? '' : '${drama.releaseLabel} · ';
@@ -330,7 +330,7 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
     _holdTimer?.cancel();
     if (!mounted || !_session.ready || _session.paused) return;
     _session.holdBoost();
-    unawaited(HapticFeedback.mediumImpact());
+    unawaited(Haptics.impact());
     setState(() {
       _holding = true;
       _heldIndex = _session.index;
@@ -392,7 +392,7 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
         _zoom = 1;
       });
     });
-    unawaited(HapticFeedback.selectionClick());
+    unawaited(Haptics.tick());
     _say(target == VideoFit.crop ? '画面比例：裁切，双指捏合恢复' : '画面比例：自动');
   }
 
@@ -525,13 +525,6 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
                 : null,
           ),
           if (current) ...[
-            DanmakuOverlay(
-              key: const ValueKey('danmaku'),
-              controller: session.danmaku,
-              video: session.videoSize,
-              fit: session.videoFit,
-              style: session.danmakuStyle,
-            ),
             SwipeControls(
               key: const ValueKey('gestures'),
               session: session,
@@ -597,7 +590,7 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
                 child: GestureDetector(
                   onTap: () {
                     if (!session.ready) return;
-                    unawaited(HapticFeedback.selectionClick());
+                    unawaited(Haptics.tick());
                     setState(_wake);
                     session.togglePlayback();
                   },

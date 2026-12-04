@@ -8,6 +8,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import '../app_build.dart';
 import '../app_device.dart';
 import '../core_bridge.dart';
+import '../haptics.dart';
 import '../local_store.dart';
 import '../theme_color.dart';
 import 'app_scope.dart';
@@ -226,13 +227,10 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
 
   Widget _application(LocalStore? store) {
     _resetRoutes(store);
-    final formFactor = switch (store?.displayMode) {
-      'television' => FormFactor.television,
-      'phone' => FormFactor.phone,
-      'pad' => FormFactor.pad,
-      'window' => desktopPlatform ? FormFactor.window : FormFactor.pad,
-      _ => widget.television ? FormFactor.television : null,
-    };
+    // 同步全局震动开关到静态门闩，所有 Haptics 调用点统一受控。
+    Haptics.enabled = store?.hapticsEnabled ?? true;
+    // 按用户要求固定手机布局：不再跟随界面模式/设备形态切换。
+    const formFactor = FormFactor.phone;
     final television = formFactor == FormFactor.television;
     if (television != _television) {
       unawaited(AppDevice.setTelevisionMode(television));
@@ -244,11 +242,9 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
           : CoverBlur.off;
     }
     final coverBlur = _coverBlur ?? CoverBlur.off;
-    final systemColor = (store?.followSystemColor ?? true)
-        ? _systemColor
-        : null;
-    final seed =
-        systemColor ?? Color((store?.themeColor ?? ThemeColor.orange).seed);
+    // 按用户要求移除系统取色/预设色板：主题固定用默认暖橙种子色，
+    // 界面保持默认的高斯模糊 + 玻璃态，不再随系统或用户选色变化。
+    final seed = Color(ThemeColor.orange.seed);
     final pureBlack = store?.pureBlack ?? false;
     if ((seed, television, pureBlack) != _themeKey) {
       _themeKey = (seed, television, pureBlack);

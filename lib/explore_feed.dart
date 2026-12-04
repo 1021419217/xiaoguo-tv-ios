@@ -9,6 +9,7 @@ import 'local_store.dart';
 import 'models.dart';
 import 'ranking_models.dart';
 import 'source_catalog.dart';
+import 'haptics.dart';
 
 const recommendTab = CatalogCategory('app:recommend', '推荐');
 
@@ -147,7 +148,7 @@ class ExploreFeed extends ChangeNotifier {
 
   Future<void> refresh() async {
     // 下拉刷新 / 刷新按钮 / 重复点 tab 触发的刷新，统一给一次轻震反馈。
-    unawaited(HapticFeedback.selectionClick());
+    unawaited(Haptics.tick());
     final catalog = _catalog;
     if (catalog == null) return;
     if (catalog.categories.length == 1) {

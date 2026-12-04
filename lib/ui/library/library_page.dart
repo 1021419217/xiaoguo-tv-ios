@@ -10,6 +10,7 @@ import '../downloads/downloads_page.dart';
 import '../follow/follow_page.dart';
 import '../history/history_page.dart';
 import '../widgets/capsule_tabs.dart';
+import '../../haptics.dart';
 
 /// 「追剧」标签页：把追剧、最近观看、下载三块合成一页。
 ///
@@ -48,7 +49,7 @@ class _LibraryPageState extends State<LibraryPage> {
     padding: const EdgeInsets.symmetric(horizontal: 10),
     onChanged: (index) {
       if (index == _index) return;
-      unawaited(HapticFeedback.selectionClick());
+      unawaited(Haptics.tick());
       setState(() => _index = index);
     },
   );

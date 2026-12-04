@@ -14,7 +14,6 @@ import '../../resource_settings.dart';
 import '../../resource_settings_editor.dart';
 import '../../window_on_top.dart';
 import '../app_scope.dart';
-import '../player/danmaku_settings.dart';
 import '../update_prompt.dart';
 import '../users/users_view.dart';
 import '../widgets/form_text_field.dart';
@@ -29,7 +28,6 @@ import '../widgets/glass_dialog.dart';
 enum SettingsGroup {
   appearance('外观', Icons.palette_outlined),
   playback('播放', Icons.play_arrow_rounded),
-  danmaku('弹幕', Icons.subtitles_outlined),
   // 模块入口按用户要求提到「常用」最上方（直接进模块页），这里只留站源管理，
   // 免得同一件事在设置里出现两次。
   modules('站源', Icons.link_rounded),
@@ -93,7 +91,6 @@ class SettingsSection extends StatelessWidget {
             spacing: 12,
             children: switch (group) {
               SettingsGroup.playback => _playback(context),
-              SettingsGroup.danmaku => _danmaku(context),
               SettingsGroup.download => _download(context),
               SettingsGroup.storage => _storage(),
               SettingsGroup.proxy => _proxy(context),
@@ -114,36 +111,6 @@ class SettingsSection extends StatelessWidget {
     ),
     null => null,
   };
-
-  List<Widget> _danmaku(BuildContext context) {
-    final preferences = store.playbackPreferences;
-    void savePreferences(PlaybackPreferences next) =>
-        saveSetting(context, () => store.setPlaybackPreferences(next));
-    return [
-      SettingsCard(
-        children: [
-          SwitchTile(
-            title: '显示弹幕',
-            subtitle: '与播放页的弹幕开关同步',
-            value: preferences.danmaku,
-            onChanged: (value) =>
-                savePreferences(preferences.copyWith(danmaku: value)),
-          ),
-        ],
-      ),
-      SettingsCard(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-            child: DanmakuSettings(
-              preferences: preferences,
-              save: savePreferences,
-            ),
-          ),
-        ],
-      ),
-    ];
-  }
 
   List<Widget> _playback(BuildContext context) {
     final preferences = store.playbackPreferences;

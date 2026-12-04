@@ -254,7 +254,8 @@ class PlaybackSession extends ChangeNotifier {
   int get quality => _quality;
   bool get local => _plan?.local == true;
   List<int> get qualities => _plan?.qualities ?? const [];
-  bool get danmakuSupported => SourceSite.byId(detail.drama.source).danmaku;
+  // 弹幕功能已按用户要求整体移除：恒为 false，播放器内所有弹幕开关入口随之隐藏。
+  bool get danmakuSupported => false;
   bool get danmakuEnabled => _danmakuEnabled;
   PlaybackPreferences get preferences => _preferences;
   DanmakuStyle get danmakuStyle => DanmakuStyle.of(store.playbackPreferences);

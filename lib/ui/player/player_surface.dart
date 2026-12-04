@@ -17,13 +17,13 @@ import '../widgets/loading_halo.dart';
 import '../widgets/contained_slider.dart';
 import '../widgets/motion/motion_widgets.dart';
 import 'cast_page.dart';
-import 'danmaku_overlay.dart';
 import 'fade_presence.dart';
 import 'playback_handle.dart';
 import 'playback_sheets.dart';
 import 'player_status.dart';
 import 'player_video.dart';
 import 'swipe_controls.dart';
+import '../../haptics.dart';
 
 String formatClock(Duration value) {
   final seconds = value.inSeconds;
@@ -240,7 +240,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
     if (!_session.ready || duration <= Duration.zero) return;
     _streak = side;
     _streakTaps = 0;
-    unawaited(HapticFeedback.selectionClick());
+    unawaited(Haptics.tick());
     _armStreak();
   }
 
@@ -248,7 +248,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
     _streakTaps++;
     if (_streakTaps.isEven) {
       _streak += side;
-      unawaited(HapticFeedback.selectionClick());
+      unawaited(Haptics.tick());
     }
     _armStreak();
   }
@@ -279,7 +279,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
   void _pressStart() {
     if (!_session.ready) return;
     _session.holdBoost();
-    unawaited(HapticFeedback.selectionClick());
+    unawaited(Haptics.tick());
     _holding = true;
   }
 
@@ -322,12 +322,6 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
               handle: widget.handle,
               player: _session.player,
               fit: _session.videoFit,
-            ),
-            DanmakuOverlay(
-              controller: _session.danmaku,
-              video: _session.videoSize,
-              fit: _session.videoFit,
-              style: _session.danmakuStyle,
             ),
             if (widget.touch)
               SwipeControls(

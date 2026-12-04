@@ -23,6 +23,7 @@ import '../theme/motion.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/motion/motion_widgets.dart';
 import '../widgets/source_bar.dart';
+import '../../haptics.dart';
 
 enum AppTab {
   explore('发现', Icons.explore_outlined, Icons.explore),
@@ -206,7 +207,7 @@ class _AppShellState extends State<AppShell>
       return navigator.popUntil((route) => route.isFirst);
     }
     // 全剧TV 同款手感：再次点当前 tab 触发回顶 / 刷新时给一次轻震。
-    unawaited(HapticFeedback.selectionClick());
+    unawaited(Haptics.tick());
     if (tab == AppTab.explore) return _explore.currentState?.reselect();
     for (final position in _tabScrolls[tab.index].positions) {
       if (position.pixels <= position.minScrollExtent) continue;
@@ -350,7 +351,7 @@ class _AppShellState extends State<AppShell>
                       child: NavigationBar(
                         selectedIndex: tabs.indexOf(_tab),
                         onDestinationSelected: (index) {
-                          unawaited(HapticFeedback.selectionClick());
+                          unawaited(Haptics.tick());
                           _tap(tabs[index]);
                         },
                         destinations: [

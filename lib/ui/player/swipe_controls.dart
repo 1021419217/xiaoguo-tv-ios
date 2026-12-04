@@ -9,6 +9,7 @@ import '../../app_device.dart';
 import '../../playback_session.dart';
 import 'fade_presence.dart';
 import 'player_surface.dart';
+import '../../haptics.dart';
 
 const _episodeSwipeDistance = 60.0;
 
@@ -82,7 +83,7 @@ class _SwipeControlsState extends State<SwipeControls> {
       final hapticStep = (target / step).round();
       if (_lastHapticStep == null || hapticStep != _lastHapticStep) {
         _lastHapticStep = hapticStep;
-        unawaited(HapticFeedback.selectionClick());
+        unawaited(Haptics.tick());
       }
     }
   }

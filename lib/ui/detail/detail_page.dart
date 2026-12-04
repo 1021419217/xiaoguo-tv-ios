@@ -29,6 +29,7 @@ import '../widgets/motion/motion_widgets.dart';
 import '../widgets/status_view.dart';
 import 'author_page.dart';
 import '../widgets/glass_dialog.dart';
+import '../../haptics.dart';
 
 class _Metrics {
   const _Metrics({
@@ -274,7 +275,7 @@ class _DetailPageState extends State<DetailPage> {
 
   Future<void> _refresh() async {
     // 详情页下拉/按钮刷新给一次轻震反馈。
-    unawaited(HapticFeedback.selectionClick());
+    unawaited(Haptics.tick());
     final details = _details!;
     await details.load();
     if (!mounted || details.error == null || details.episodes.isEmpty) return;

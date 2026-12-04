@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app_scope.dart';
+import '../../haptics.dart';
 
 /// 「左右翻页切换分类」层，对齐上游短剧之家的 TabView(.page) 手感。
 ///
@@ -151,7 +152,7 @@ class _SwipeCategoryLayerState extends State<SwipeCategoryLayer>
             return;
           }
           if (page == widget.index) return;
-          unawaited(HapticFeedback.selectionClick());
+          unawaited(Haptics.tick());
           widget.onIndexChanged(page);
         },
         itemBuilder: (context, page) => widget.itemBuilder!(context, page),
@@ -214,7 +215,7 @@ class _SwipeCategoryLayerState extends State<SwipeCategoryLayer>
     if (widget.itemCount < 2) return;
     final next = widget.index + delta;
     if (next < 0 || next >= widget.itemCount) return;
-    unawaited(HapticFeedback.selectionClick());
+    unawaited(Haptics.tick());
     _anim.forward(from: 0);
     widget.onIndexChanged(next);
     setState(() => _dragX = 0);

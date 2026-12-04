@@ -16,6 +16,7 @@ import 'live_player_page.dart';
 import 'live_repository.dart';
 import 'live_sources.dart';
 import 'live_store.dart';
+import '../haptics.dart';
 
 /// 收藏分类的伪 ID：它不是真实分类，只在分类栏里代表「我的收藏」。
 const _favouritesId = '__favourites';
@@ -599,7 +600,7 @@ class _LivePageState extends State<LivePage> {
       controller: _pager,
       itemCount: _visiblePlatforms.length + 1,
       onPageChanged: (page) {
-        unawaited(HapticFeedback.selectionClick());
+        unawaited(Haptics.tick());
         final id = _idAtPage(page);
         if (id == null) return;
         _selectPlatform(id, fromSwipe: true);

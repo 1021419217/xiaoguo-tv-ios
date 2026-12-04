@@ -183,15 +183,8 @@ class _SettingsPageState extends State<SettingsPage> {
     final store = widget.store;
     final scope = AppScope.of(context);
     return switch (group) {
-      SettingsGroup.appearance => [
-        themeModes[store.themeMode],
-        scope.systemColorAvailable && store.followSystemColor
-            ? '系统取色'
-            : store.themeColor.label,
-        displayModes[platformDisplayMode(store.displayMode)],
-      ].join(' · '),
+      SettingsGroup.appearance => themeModes[store.themeMode] ?? '跟随系统',
       SettingsGroup.playback => '倍速、清晰度、解码与手势',
-      SettingsGroup.danmaku => '字号、颜色、显示区域与屏蔽词',
       SettingsGroup.download =>
         Platform.isAndroid ? '默认画质、同时下载数量、自动导出' : '默认画质、VIP 集、同时下载数量',
       SettingsGroup.storage => '下载目录、清理缓存、删除全部数据',

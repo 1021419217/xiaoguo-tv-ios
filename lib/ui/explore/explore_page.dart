@@ -31,6 +31,7 @@ import '../widgets/swipe_category_layer.dart';
 import '../widgets/status_view.dart';
 import 'source_actions.dart';
 import '../widgets/cover_backdrop.dart';
+import '../../haptics.dart';
 
 class ExplorePage extends StatefulWidget {
   const ExplorePage({super.key, required this.store});
@@ -194,7 +195,7 @@ class ExplorePageState extends State<ExplorePage> {
 
   void _selectTab(String id) {
     if (id != _explore!.tab.id) {
-      unawaited(HapticFeedback.selectionClick());
+      unawaited(Haptics.tick());
       _explore!.select(id);
       return;
     }
@@ -224,7 +225,7 @@ class ExplorePageState extends State<ExplorePage> {
       grid: ChoiceGrid.categories,
     );
     if (value != null) {
-      unawaited(HapticFeedback.selectionClick());
+      unawaited(Haptics.tick());
       explore.select(value);
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => _tabsKey.currentState?.revealSelected(),

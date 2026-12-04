@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'catalog_sort.dart';
 import 'diary_service.dart';
+import 'haptics.dart';
 import 'download_preferences.dart';
 import 'follow_state.dart';
 import 'hongguo_series.dart';
@@ -576,6 +577,8 @@ class LocalStore extends ChangeNotifier {
   bool get televisionKeyboard => _flag('televisionKeyboard', false);
   bool get historyTab => _flag('historyTab', true);
   bool get pureBlack => _flag('pureBlack', false);
+  /// 全局震动开关：控制 App 内所有触觉反馈，默认开启。
+  bool get hapticsEnabled => _flag('hapticsEnabled', true);
   bool get blurCoversButton => _flag('blurCoversButton', false);
   String get blurCoversLaunch => switch (_settings['blurCoversLaunch']) {
     final String mode when coverBlurLaunchModes.containsKey(mode) => mode,
@@ -725,6 +728,10 @@ class LocalStore extends ChangeNotifier {
       _setting('televisionKeyboard', value);
   Future<void> setHistoryTab(bool value) => _setting('historyTab', value);
   Future<void> setPureBlack(bool value) => _setting('pureBlack', value);
+  Future<void> setHapticsEnabled(bool value) {
+    Haptics.enabled = value;
+    return _setting('hapticsEnabled', value);
+  }
   Future<void> setBlurCoversButton(bool value) =>
       _setting('blurCoversButton', value);
   Future<void> setBlurCoversLaunch(String value) =>
