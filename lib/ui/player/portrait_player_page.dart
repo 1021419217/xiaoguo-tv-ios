@@ -702,7 +702,7 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
           key: const ValueKey('progress'),
           left: 16,
           right: 16,
-          bottom: bottom + 112,
+          bottom: bottom + 60,
           height: 34,
           child: _chrome(_progress(context)),
         ),
