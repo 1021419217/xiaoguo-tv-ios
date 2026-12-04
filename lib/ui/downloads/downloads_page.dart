@@ -437,13 +437,13 @@ class _DownloadsPageState extends State<DownloadsPage>
       for (final item in view.downloaded)
         if (selection.contains(item.drama.id)) item,
     ];
-    final ids = [
+    final jobIds = [
       for (final item in items)
         for (final job in item.episodes) job.id,
     ];
-    if (ids.isEmpty) return;
+    if (jobIds.isEmpty) return;
     // 直接执行，removeDownloads 自带「已删除」吐司，不再弹二次确认。
-    await _run(() => removeDownloads(context, ids, done: '已删除'));
+    await _run(() => removeDownloads(context, jobIds, done: '已删除'));
     if (mounted) setState(() => _selection = null);
   }
 
