@@ -429,18 +429,19 @@ class ProgressPoster extends StatelessWidget {
             ],
             if (manageStyle && onDelete != null)
               Positioned(
-                right: 8,
-                top: 8,
+                right: 0,
+                top: 0,
                 child: SizedBox(
-                  width: 44,
-                  height: 44,
+                  width: 42,
+                  height: 42,
                   child: InkWell(
                     onTap: onDelete,
-                    borderRadius: BorderRadius.circular(22),
+                    borderRadius: BorderRadius.circular(21),
                     child: Center(
                       child: Container(
-                        width: 32,
-                        height: 32,
+                        // 和左上角勾选圈同尺寸 26，圆心距边 8，左右对称。
+                        width: 26,
+                        height: 26,
                         decoration: BoxDecoration(
                           color: Colors.black.withValues(alpha: 0.62),
                           shape: BoxShape.circle,
@@ -451,7 +452,7 @@ class ProgressPoster extends StatelessWidget {
                         ),
                         child: const Icon(
                           Icons.close_rounded,
-                          size: 20,
+                          size: 15,
                           color: Colors.white,
                         ),
                       ),

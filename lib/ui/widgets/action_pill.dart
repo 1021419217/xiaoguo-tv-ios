@@ -199,6 +199,9 @@ enum TextPillTone {
 
   /// 弱化操作（清空）：比中性更淡的灰，不靠颜色抢戏。
   quiet,
+
+  /// 纯文字（无底色）：底部居中小簇里的「全选 / 清空」用，只靠明暗区分。
+  plain,
 }
 
 /// 纯文字胶囊：追剧/历史/下载管理态的「管理 / 完成 / 全选 / 删除所选 / 清空」。
@@ -244,6 +247,10 @@ class TextActionPill extends StatelessWidget {
         ink.withValues(alpha: active ? 0.06 : 0.03),
         ink.withValues(alpha: active ? 0.62 : 0.30),
       ),
+      TextPillTone.plain => (
+        Colors.transparent,
+        ink.withValues(alpha: active ? 0.55 : 0.28),
+      ),
     };
     final surface = Material(
       color: background,
@@ -255,7 +262,9 @@ class TextActionPill extends StatelessWidget {
           height: height,
           width: expanded ? double.infinity : null,
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: expanded ? 8 : 14),
+            padding: EdgeInsets.symmetric(
+              horizontal: expanded ? 8 : (tone == TextPillTone.plain ? 10 : 14),
+            ),
             child: Center(
               child: Text(
                 label,

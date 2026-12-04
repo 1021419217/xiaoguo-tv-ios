@@ -222,64 +222,45 @@ class _HistoryPageState extends State<HistoryPage> {
     );
   }
 
-  /// iDuanJu 式底部操作条：全选 / 删除所选 / 清空，三个中性小胶囊。
-  /// 刻意做矮做窄（32 高、两端留白），不要糊成一大块。
+  /// 底部操作聚成中间一小簇（全选 · 删除所选 · 清空），不横贯整屏。
+  /// 只有主操作是白色胶囊，其余纯文字，靠明暗分层。
   Widget _manageBar(_View view) {
-    final colors = Theme.of(context).colorScheme;
     final selection = view.selection!;
     final all = _ids(view);
     final everything = all.isNotEmpty && selection.length == all.length;
-    return Container(
-      margin: EdgeInsets.fromLTRB(
-        24,
-        0,
-        24,
-        MediaQuery.paddingOf(context).bottom + 8,
-      ),
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerHigh.withValues(alpha: 0.94),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: colors.outlineVariant.withValues(alpha: .7)),
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.paddingOf(context).bottom + 18,
       ),
       child: Row(
-        spacing: 5,
+        mainAxisAlignment: MainAxisAlignment.center,
+        spacing: 18,
         children: [
-          Expanded(
-            child: TextActionPill(
-              label: everything ? '取消全选' : '全选',
-              tone: TextPillTone.neutral,
-              height: 32,
-              fontSize: 12.5,
-              expanded: true,
-              onPressed: () =>
-                  setState(() => _selection = everything ? {} : all),
-            ),
+          TextActionPill(
+            label: everything ? '取消全选' : '全选',
+            tone: TextPillTone.plain,
+            height: 34,
+            fontSize: 13.5,
+            onPressed: () =>
+                setState(() => _selection = everything ? {} : all),
           ),
-          Expanded(
-            flex: 2,
-            child: TextActionPill(
-              label: selection.isEmpty
-                  ? '删除所选'
-                  : '删除所选 (${selection.length})',
-              tone: TextPillTone.accent,
-              height: 32,
-              fontSize: 12.5,
-              expanded: true,
-              onPressed: selection.isEmpty
-                  ? null
-                  : () => _remove(selection, clear: false),
-            ),
+          TextActionPill(
+            label: selection.isEmpty
+                ? '删除所选'
+                : '删除所选 (${selection.length})',
+            tone: TextPillTone.accent,
+            height: 34,
+            fontSize: 13,
+            onPressed: selection.isEmpty
+                ? null
+                : () => _remove(selection, clear: false),
           ),
-          Expanded(
-            child: TextActionPill(
-              label: '清空',
-              tone: TextPillTone.quiet,
-              height: 32,
-              fontSize: 12.5,
-              expanded: true,
-              onPressed: all.isEmpty ? null : () => _remove(all, clear: true),
-            ),
+          TextActionPill(
+            label: '清空',
+            tone: TextPillTone.plain,
+            height: 34,
+            fontSize: 13.5,
+            onPressed: all.isEmpty ? null : () => _remove(all, clear: true),
           ),
         ],
       ),

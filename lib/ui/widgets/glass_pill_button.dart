@@ -102,3 +102,75 @@ class GlassPillButton extends StatelessWidget {
     );
   }
 }
+
+/// 圆形玻璃图标钮：和 [GlassPillButton] 同一套材质（模糊 + 对角渐变 + 细描边），
+/// 42×42，用于顶栏的「全部暂停 / 全部继续」这类纯图标操作。
+class GlassIconButton extends StatelessWidget {
+  const GlassIconButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final ink = dark ? Colors.white : theme.colorScheme.onSurface;
+    final glass = dark ? Colors.white : theme.colorScheme.onSurface;
+    final active = onPressed != null;
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        child: Opacity(
+          opacity: active ? 1 : 0.4,
+          child: Material(
+            color: Colors.transparent,
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onPressed,
+              customBorder: const CircleBorder(),
+              splashColor: glass.withValues(alpha: 0.10),
+              child: ClipOval(
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                  child: Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          glass.withValues(alpha: dark ? 0.12 : 0.07),
+                          glass.withValues(alpha: dark ? 0.05 : 0.03),
+                        ],
+                      ),
+                      border: Border.all(
+                        color: glass.withValues(alpha: dark ? 0.16 : 0.12),
+                      ),
+                    ),
+                    child: Icon(
+                      icon,
+                      size: 20,
+                      color: ink.withValues(alpha: 0.92),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
