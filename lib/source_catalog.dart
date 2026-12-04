@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'core_bridge.dart';
 import 'models.dart';
 import 'ranking_models.dart';
@@ -99,10 +101,6 @@ class SourceCatalog {
     int page = 1,
     bool force = false,
   }) async {
-    // 首屏失败/返回空时静默重试：站源接口经常抖一下（token 过期、首次握手
-    // 超时、CF 挑战刚过 cookie 未生效）。以前只重试一次且不间隔，仍会弹
-    // 「这里还没有剧」逼用户手动点刷新——尤其是全新安装、目录缓存为空的
-    // 站源。这里带退避多试几次，绝大多数首屏抖动在用户看到空态前就恢复。
     Future<CatalogPage> once({required bool force}) async {
       final result = await repository.catalog(
         source.id,
@@ -113,36 +111,15 @@ class SourceCatalog {
       return _within(category, result);
     }
 
-    // 翻页不重试：翻页失败重试会重复追加、拖慢体验；只救首屏。
+    // 首屏只发一次、最长 8 秒。之前的「带退避静默重试」在源站不通时会
+    // 4 × 45 秒一路挂到近 3 分钟，启动/换源长时间转圈，比空态更难受。
+    // 现在超时按「暂无内容」处理，界面直接给空态 + 刷新按钮，用户手动点。
     if (page > 1) return once(force: force);
-
-    const attemptDelays = [
-      Duration(milliseconds: 450),
-      Duration(milliseconds: 900),
-      Duration(milliseconds: 1500),
-    ];
-    CatalogPage? last;
-    Object? lastError;
-    // 第 1 次沿用调用方的 force；后续几次强制绕过缓存重抓。
-    for (var attempt = 0; attempt <= attemptDelays.length; attempt++) {
-      if (attempt > 0) {
-        await Future<void>.delayed(attemptDelays[attempt - 1]);
-      }
-      try {
-        final result = await once(force: force || attempt > 0);
-        if (result.items.isNotEmpty) return result;
-        last = result;
-      } catch (error) {
-        // 人机验证错误不要重试：再试只会把同样的挑战再跑一遍，
-        // 原样抛给界面走「去验证」入口（见 lib/verify_repair.dart）。
-        if (_needsVerification(error)) rethrow;
-        lastError = error;
-        last = null;
-      }
+    try {
+      return await once(force: force).timeout(const Duration(seconds: 8));
+    } on TimeoutException {
+      return CatalogPage(const []);
     }
-    // 全部尝试都异常：抛最后一个错误，让界面走错误态而不是空态。
-    if (lastError != null) throw lastError;
-    return last ?? CatalogPage(const []);
   }
 
   Future<CatalogPage> recommendations({

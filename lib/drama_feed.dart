@@ -39,12 +39,11 @@ class DramaFeed extends ChangeNotifier {
         if (generation != _generation) return;
         if (page.items.isNotEmpty) {
           _accept(page, more: false, requested: page.page);
-          if (page.fresh && page.warning.isEmpty) {
-            _loading = false;
-            _notify();
-            return;
-          }
+          // 有内容能显示就立刻收掉加载条，不再等后台网络请求彻底收尾
+          // （否则会出现「内容已经出来了，进度条还在跑七八秒」）。
+          _loading = false;
           _notify();
+          if (page.fresh && page.warning.isEmpty) return;
         }
       } catch (_) {}
     }

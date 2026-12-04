@@ -39,7 +39,10 @@ class ExploreFeed extends ChangeNotifier {
 
   /// 任一分类页正在加载（含切站源时的全量重建、下拉刷新、翻到未加载页）。
   /// 分类栏刷新进度条绑这个，切站源时也能看到缓冲条，与上游一致。
-  bool get anyLoading => _feeds.values.any((feed) => feed.loading);
+  /// 是否「有分类正在加载、且还没有任何内容可看」。
+  /// 只在这种时候才显示加载条，避免内容已出、进度条还在空跑。
+  bool get anyLoading =>
+      _feeds.values.any((feed) => feed.loading && feed.items.isEmpty);
 
   List<CatalogCategory> get tabs {
     final catalog = _catalog;

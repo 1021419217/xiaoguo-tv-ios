@@ -671,7 +671,9 @@ class ExplorePageState extends State<ExplorePage> {
   }
 
   Widget _status(DramaFeed feed, SourceSite? site) {
-    if (feed.loading) {
+    // 只有「一条内容都没有」时才整页显示加载中；已有内容继续展示，
+    // 不被加载态盖住。
+    if (feed.loading && feed.items.isEmpty) {
       return const StatusView.loading(key: ValueKey('loading'));
     }
     if (feed.error.isNotEmpty) {
@@ -855,13 +857,15 @@ class ExplorePageState extends State<ExplorePage> {
               top: 0,
               child: IgnorePointer(
                 child: ExcludeSemantics(
-                  excluding: !feed.loading,
+                  // 只在「还没有内容可看」时显示这条进度条；内容一出立即收起，
+                  // 不再出现「内容已显示、顶部这条还在跑」。
+                  excluding: !(feed.loading && feed.items.isEmpty),
                   child: AnimatedOpacity(
-                    opacity: feed.loading ? 1 : 0,
+                    opacity: feed.loading && feed.items.isEmpty ? 1 : 0,
                     duration: Motion.of(context, Motion.medium),
                     curve: Motion.standard,
                     child: TickerMode(
-                      enabled: feed.loading,
+                      enabled: feed.loading && feed.items.isEmpty,
                       child: const LinearProgressIndicator(minHeight: 2),
                     ),
                   ),
