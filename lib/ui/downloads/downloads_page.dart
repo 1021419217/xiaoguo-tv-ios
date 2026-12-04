@@ -21,6 +21,7 @@ import '../widgets/category_tabs.dart';
 import '../widgets/choice_panel.dart';
 import '../widgets/cover_image.dart';
 import '../widgets/glass_app_bar.dart';
+import '../widgets/glass_pill_button.dart';
 import '../widgets/more_menu.dart';
 import '../widgets/drama_grid.dart';
 import '../widgets/drama_tile.dart';
@@ -358,44 +359,15 @@ class _DownloadsPageState extends State<DownloadsPage>
     },
   );
 
-  /// 右上角恒为一个「更多」按钮：普通态收起批量管理，
-  /// 管理态收起全选、清空、完成。标题固定不跳变。
+  /// iDuanJu 式：右上角「管理 / 完成」，按钮沿用首页「搜索」的毛玻璃胶囊风格。
   Widget _moreButton(_View view) {
-    final all = _allIds(view);
     final selecting = view.selection != null;
-    final selection = view.selection ?? const <String>{};
-    final everything = all.isNotEmpty && selection.length == all.length;
-    return MoreMenuButton(
-      actions: [
-        if (!selecting)
-          moreAction(
-            '批量管理',
-            Icons.checklist_rounded,
-            () => setState(() => _selection = {}),
-            enabled: _editable(view),
-          ),
-        if (selecting)
-          moreAction(
-            everything ? '取消全选' : '全选',
-            Icons.select_all_rounded,
-            () => setState(() => _selection = everything ? {} : all),
-          ),
-        moreAction(
-          '清空',
-          Icons.delete_sweep_outlined,
-          () => _downloadedTab
-              ? _removeSelected(view, ids: all)
-              : _cancel(all),
-          danger: true,
-          enabled: all.isNotEmpty && !_busy,
-        ),
-        if (selecting)
-          moreAction(
-            '完成',
-            Icons.done_rounded,
-            () => setState(() => _selection = null),
-          ),
-      ],
+    return GlassPillButton(
+      label: selecting ? '完成' : '管理',
+      emphasis: selecting,
+      onPressed: _editable(view) || selecting
+          ? () => setState(() => _selection = selecting ? null : <String>{})
+          : null,
     );
   }
 
@@ -454,49 +426,71 @@ class _DownloadsPageState extends State<DownloadsPage>
 
   /// 手机端管理态底栏：左边「已选 N 项」，右边单个主操作按钮。
   /// 全选与清空都收进右上角更多菜单，和追剧、历史页完全一致。
+  /// iDuanJu 式底部操作条：全选 / 主操作 / 清空，三个中性小胶囊。
+  /// 做矮做窄，不要糊成一大块。
   Widget _manageBar(_View view) {
     final colors = Theme.of(context).colorScheme;
     final selection = view.selection!;
+    final all = _allIds(view);
+    final everything = all.isNotEmpty && selection.length == all.length;
     final primaryLabel = _downloadedTab ? '删除所选' : '取消下载';
     return Container(
       margin: EdgeInsets.fromLTRB(
-        16,
+        24,
         0,
-        16,
-        MediaQuery.paddingOf(context).bottom + 12,
+        24,
+        MediaQuery.paddingOf(context).bottom + 8,
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: colors.surfaceContainerHigh.withValues(alpha: 0.92),
+        color: colors.surfaceContainerHigh.withValues(alpha: 0.94),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: colors.outlineVariant.withValues(alpha: .7)),
       ),
       child: Row(
+        spacing: 5,
         children: [
           Expanded(
-            child: Text(
-              selection.isEmpty
-                  ? '未选择'
-                  : '已选 ${selection.length} ${_downloadedTab ? '部' : '集'}',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: colors.onSurface.withValues(alpha: .8),
-              ),
+            child: TextActionPill(
+              label: everything ? '取消全选' : '全选',
+              tone: TextPillTone.neutral,
+              height: 32,
+              fontSize: 12.5,
+              expanded: true,
+              onPressed: () =>
+                  setState(() => _selection = everything ? {} : all),
             ),
           ),
-          TextActionPill(
-            label: selection.isEmpty
-                ? primaryLabel
-                : '$primaryLabel (${selection.length})',
-            tone: TextPillTone.accent,
-            height: 34,
-            fontSize: 13,
-            onPressed: selection.isEmpty || _busy
-                ? null
-                : () => _downloadedTab
-                ? _removeSelected(view)
-                : _cancel(selection),
+          Expanded(
+            flex: 2,
+            child: TextActionPill(
+              label: selection.isEmpty
+                  ? primaryLabel
+                  : '$primaryLabel (${selection.length})',
+              tone: TextPillTone.accent,
+              height: 32,
+              fontSize: 12.5,
+              expanded: true,
+              onPressed: selection.isEmpty || _busy
+                  ? null
+                  : () => _downloadedTab
+                  ? _removeSelected(view)
+                  : _cancel(selection),
+            ),
+          ),
+          Expanded(
+            child: TextActionPill(
+              label: '清空',
+              tone: TextPillTone.quiet,
+              height: 32,
+              fontSize: 12.5,
+              expanded: true,
+              onPressed: all.isEmpty || _busy
+                  ? null
+                  : () => _downloadedTab
+                  ? _removeSelected(view, ids: all)
+                  : _cancel(all),
+            ),
           ),
         ],
       ),
@@ -552,18 +546,8 @@ class _DownloadsPageState extends State<DownloadsPage>
               title: widget.headerChild == null ? '下载管理' : null,
               titleWidget: widget.headerChild,
               actions: [
-                // 只在真的有可暂停 / 可继续的任务时才出现对应圆钮，顶栏不会
-                // 常驻两枚灰着的按钮，也就给中间的胶囊标签留出了位置。
-                if (_pendingTab && view.pending.isNotEmpty) ...[
-                  if (view.pending.any((job) => job.active)) ...[
-                    _pauseAll(view),
-                    const SizedBox(width: 6),
-                  ],
-                  if (view.pending.any((job) => job.resumable)) ...[
-                    _resumeAll(view),
-                    const SizedBox(width: 6),
-                  ],
-                ],
+                // 暂停 / 继续都放在每个任务卡片上，顶栏不再放「全部暂停」——
+                // 那个按钮既占地方，又和卡片上的重复。
                 if (_editable(view)) _moreButton(view),
                 const SizedBox(width: 16),
               ],
@@ -638,10 +622,6 @@ class _DownloadsPageState extends State<DownloadsPage>
                           ),
                     ),
                   ),
-                  if (_pendingTab && view.selection == null) ...[
-                    if (view.pending.any((job) => job.active)) _pauseAll(view),
-                    if (view.pending.any((job) => job.resumable)) _resumeAll(view),
-                  ],
                   if (view.selection != null || _editable(view))
                     _moreButton(view),
                 ],

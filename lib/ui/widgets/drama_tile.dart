@@ -327,7 +327,7 @@ class ProgressPoster extends StatelessWidget {
               ),
             if (badge case final badge? when selected == null)
               Positioned(
-                left: 8,
+                right: 8,
                 top: 8,
                 child: Container(
                   padding: const EdgeInsets.symmetric(
@@ -427,31 +427,31 @@ class ProgressPoster extends StatelessWidget {
                 ),
               ),
             ],
-            if (onDelete != null)
+            if (manageStyle && onDelete != null)
               Positioned(
-                right: 6,
-                top: 6,
+                right: 8,
+                top: 8,
                 child: SizedBox(
-                  width: 36,
-                  height: 36,
+                  width: 44,
+                  height: 44,
                   child: InkWell(
                     onTap: onDelete,
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(22),
                     child: Center(
                       child: Container(
-                        width: 24,
-                        height: 24,
+                        width: 32,
+                        height: 32,
                         decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.68),
+                          color: Colors.black.withValues(alpha: 0.62),
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.25),
+                            color: Colors.white.withValues(alpha: 0.30),
                             width: 0.5,
                           ),
                         ),
                         child: const Icon(
                           Icons.close_rounded,
-                          size: 15,
+                          size: 20,
                           color: Colors.white,
                         ),
                       ),

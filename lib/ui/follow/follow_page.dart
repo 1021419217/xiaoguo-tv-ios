@@ -20,6 +20,7 @@ import '../widgets/drama_grid.dart';
 import '../widgets/drama_tile.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/glass_dialog.dart';
+import '../widgets/glass_pill_button.dart';
 import '../widgets/more_menu.dart';
 import '../widgets/motion/motion_widgets.dart';
 import '../widgets/page_header.dart';
@@ -196,15 +197,13 @@ class _FollowPageState extends State<FollowPage> {
   );
 
   /// iDuanJu 式：右上角「管理 / 完成」切换，批量操作在底部条里。
-  /// 普通态直接点卡片右上角 × 也能一步删。
+  /// 按钮沿用首页「搜索」的毛玻璃胶囊风格；普通态卡片不显示删除按钮。
   Widget _moreButton(_View view) {
     final all = _ids(view);
     final selecting = view.selection != null;
-    return TextActionPill(
+    return GlassPillButton(
       label: selecting ? '完成' : '管理',
-      tone: selecting ? TextPillTone.accent : TextPillTone.neutral,
-      height: 34,
-      fontSize: 13,
+      emphasis: selecting,
       onPressed: all.isEmpty && !selecting
           ? null
           : () {
@@ -217,8 +216,8 @@ class _FollowPageState extends State<FollowPage> {
     );
   }
 
-  /// iDuanJu 式底部操作条：全选 / 取消追剧 / 清空，三个中性小胶囊，
-  /// 不做成一整块大灰板；已选数量直接写在主按钮上。
+  /// iDuanJu 式底部操作条：全选 / 取消追剧 / 清空，三个中性小胶囊。
+  /// 刻意做矮做窄（32 高、两端留白），不要糊成一大块。
   Widget _manageBar(_View view) {
     final colors = Theme.of(context).colorScheme;
     final selection = view.selection!;
@@ -226,26 +225,26 @@ class _FollowPageState extends State<FollowPage> {
     final everything = all.isNotEmpty && selection.length == all.length;
     return Container(
       margin: EdgeInsets.fromLTRB(
-        16,
+        24,
         0,
-        16,
-        MediaQuery.paddingOf(context).bottom + 10,
+        24,
+        MediaQuery.paddingOf(context).bottom + 8,
       ),
-      padding: const EdgeInsets.all(5),
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: colors.surfaceContainerHigh.withValues(alpha: 0.94),
-        borderRadius: BorderRadius.circular(23),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: colors.outlineVariant.withValues(alpha: .7)),
       ),
       child: Row(
-        spacing: 6,
+        spacing: 5,
         children: [
           Expanded(
             child: TextActionPill(
               label: everything ? '取消全选' : '全选',
               tone: TextPillTone.neutral,
-              height: 34,
-              fontSize: 13,
+              height: 32,
+              fontSize: 12.5,
               expanded: true,
               onPressed: () =>
                   setState(() => _selection = everything ? {} : all),
@@ -258,8 +257,8 @@ class _FollowPageState extends State<FollowPage> {
                   ? '取消追剧'
                   : '取消追剧 (${selection.length})',
               tone: TextPillTone.accent,
-              height: 34,
-              fontSize: 13,
+              height: 32,
+              fontSize: 12.5,
               expanded: true,
               onPressed: selection.isEmpty ? null : () => _unfollow(selection),
             ),
@@ -268,8 +267,8 @@ class _FollowPageState extends State<FollowPage> {
             child: TextActionPill(
               label: '清空',
               tone: TextPillTone.quiet,
-              height: 34,
-              fontSize: 13,
+              height: 32,
+              fontSize: 12.5,
               expanded: true,
               onPressed: all.isEmpty ? null : () => _clearFavorites(all),
             ),
