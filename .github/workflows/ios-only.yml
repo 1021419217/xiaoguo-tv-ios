@@ -10,8 +10,8 @@ env:
   GOPROXY: https://proxy.golang.org,direct
   GOSUMDB: sum.golang.org
   PYTHONUTF8: '1'
-  # 与上游 guoapp 完全一致的 Bundle ID：安装即可覆盖官方包并保留数据。
-  PACKAGE_NAME: com.yingshib.xg
+  # 独立 Bundle ID：与上游官方包区分开，两个 App 可同时安装、互不覆盖。
+  PACKAGE_NAME: com.xg.liutv
   # 内置站源模块：Jable 与 SupJav（随包安装，模块页里也能单独卸载/更新）。
   BUNDLED_MODULES: modules
 
