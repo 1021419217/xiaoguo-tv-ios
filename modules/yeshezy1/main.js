@@ -121,15 +121,19 @@ function parseCards(html) {
     var dur = seg.match(/<span class="time">([^<]*)<\/span>/);
     var date = seg.match(/<div class="time">[\s\S]*?<\/i>\s*([^<]+)<\/div>/);
     // 列表角标两种含义：短剧是「共5集」，AV 是「02:04:28」。
-    // durationText 只认时间格式，集数角标放 remark，不能塞进时长字段。
+    // durationText 只认时间格式；集数角标必须解析成 totalEpisode，
+    // 否则列表卡片会显示「1集」（App 只读 totalEpisode，不读 remark）。
     var badge = dur ? clean(dur[1]) : '';
     var duration = /^\d{1,2}:\d{2}(?::\d{2})?$/.test(badge) ? badge : '';
+    var epMatch = badge.match(/^共\s*(\d+)\s*集$/);
+    var episodeCount = epMatch ? parseInt(epMatch[1], 10) : 0;
     out.push({
       sourceId: id,
       title: title,
       cover: cov ? absUrl(cov[1]) : '',
       durationText: duration,
       onlineDate: date ? clean(date[1]) : '',
+      totalEpisode: episodeCount,
       remark: !duration && badge ? badge : ''
     });
   }
@@ -175,6 +179,7 @@ function parseSearchCards(html) {
 }
 
 function toDrama(item) {
+  var ep = parseInt(item.totalEpisode, 10);
   var d = {
     id: host.dramaId(item.sourceId),
     source: host.source,
@@ -182,7 +187,9 @@ function toDrama(item) {
     title: item.title,
     name: item.title,
     cover: item.cover || '',
-    totalEpisode: 1
+    // 多集短剧从角标「共N集」拿到真实集数；拿不到才回退 1。
+    // 写死 1 会让列表卡片永远显示「1集」（App 只读 totalEpisode，不读 remark）。
+    totalEpisode: ep > 1 ? ep : 1
   };
   if (item.durationText) d.durationText = item.durationText;
   if (item.onlineDate) d.onlineDate = item.onlineDate;

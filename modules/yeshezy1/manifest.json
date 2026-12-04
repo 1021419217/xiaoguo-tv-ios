@@ -1,8 +1,8 @@
 {
   "id": "yeshezy1",
   "name": "夜社资源",
-  "version": "1.0.0",
-  "description": "夜社资源（yeshezy1.com）：视频/短剧/日本AV/有声/影视，MacCMS 模板，详情页内联 m3u8 直链，多分集播放。写真/漫画/小说非视频内容不纳入。",
+  "version": "1.0.1",
+  "description": "夜社资源（yeshezy1.com）：视频/短剧/日本AV/有声/影视，MacCMS 模板，详情页内联 m3u8 直链，多分集播放。修复列表/搜索卡片多集条目显示「1集」的问题（角标共N集现在解析为 totalEpisode）。写真/漫画/小说非视频内容不纳入。",
   "runtime": "js",
   "api": 1,
   "adult": true,
