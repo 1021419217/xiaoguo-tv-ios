@@ -309,11 +309,10 @@ class _PlaybackPageState extends State<PlaybackPage> {
       FormFactor.phone => PortraitPlayerPage(
         store: widget.store,
         handle: widget.handle,
-        onFullscreen: _wideVideo
-            ? () => unawaited(
-                AppDevice.setPlayerOrientation(PlayerOrientation.lockedLandscape),
-              )
-            : null,
+        // 全屏按钮常驻：不区分横屏/竖屏视频，短剧也能一键转横屏。
+        onFullscreen: () => unawaited(
+          AppDevice.setPlayerOrientation(PlayerOrientation.lockedLandscape),
+        ),
         onMiniWindow: mini,
       ),
       FormFactor.television => TelevisionPlayerPage(handle: widget.handle),
@@ -341,7 +340,8 @@ class _PlaybackPageState extends State<PlaybackPage> {
         : PortraitPlayerPage(
             store: widget.store,
             handle: widget.handle,
-            onFullscreen: _wideVideo ? () => _padFullscreen.value = true : null,
+            // 全屏按钮常驻，短剧同样可一键横屏。
+            onFullscreen: () => _padFullscreen.value = true,
             onMiniWindow: mini,
           );
   }
