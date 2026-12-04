@@ -187,10 +187,22 @@ class ActionPill extends StatelessWidget {
   }
 }
 
-enum TextPillTone { neutral, dangerSolid, dangerSoft }
+enum TextPillTone {
+  /// 中性灰玻璃（全选）。
+  neutral,
 
-/// 纯文字胶囊：追剧/历史管理态的「管理 / 完成 / 全选 / 删除所选 / 清空」。
-/// 和 iDuanJu 收藏页同一套语言——不带图标，位置和权重都让给文字本身。
+  /// 主操作：深色下白底黑字，和顶栏「完成」、全局 FilledButton 同一套。
+  ///
+  /// 刻意不用种子色 / error 色：界面是近黑灰阶 + 中性白高光，
+  /// 之前用 error（橙种子下呈橙粉）铺整块主按钮，和整体玻璃风格割裂。
+  accent,
+
+  /// 弱化操作（清空）：比中性更淡的灰，不靠颜色抢戏。
+  quiet,
+}
+
+/// 纯文字胶囊：追剧/历史/下载管理态的「管理 / 完成 / 全选 / 删除所选 / 清空」。
+/// 不带图标，位置和权重都让给文字本身；配色走中性玻璃，和整体界面统一。
 class TextActionPill extends StatelessWidget {
   const TextActionPill({
     super.key,
@@ -222,13 +234,15 @@ class TextActionPill extends StatelessWidget {
         ink.withValues(alpha: active ? 0.12 : 0.06),
         ink.withValues(alpha: active ? 1 : 0.42),
       ),
-      TextPillTone.dangerSolid => (
-        colors.error.withValues(alpha: active ? 1 : 0.35),
-        Colors.white,
+      TextPillTone.accent => (
+        ink.withValues(alpha: active ? 0.92 : 0.30),
+        theme.brightness == Brightness.dark
+            ? const Color(0xFF111114)
+            : colors.surface,
       ),
-      TextPillTone.dangerSoft => (
-        colors.error.withValues(alpha: active ? 0.13 : 0.06),
-        colors.error.withValues(alpha: active ? 1 : 0.42),
+      TextPillTone.quiet => (
+        ink.withValues(alpha: active ? 0.06 : 0.03),
+        ink.withValues(alpha: active ? 0.62 : 0.30),
       ),
     };
     final surface = Material(

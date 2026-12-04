@@ -21,6 +21,7 @@ import '../widgets/category_tabs.dart';
 import '../widgets/choice_panel.dart';
 import '../widgets/cover_image.dart';
 import '../widgets/glass_app_bar.dart';
+import '../widgets/more_menu.dart';
 import '../widgets/drama_grid.dart';
 import '../widgets/drama_tile.dart';
 import '../widgets/focus_ring.dart';
@@ -282,16 +283,8 @@ class _DownloadsPageState extends State<DownloadsPage>
   });
 
   Future<void> _cancel(Set<String> ids) async {
-    if (ids.isEmpty ||
-        !await confirmRemoval(
-          context,
-          title: '取消下载 ${ids.length} 集？',
-          message: '已下载的部分会一起删除。',
-          action: '取消下载',
-        ) ||
-        !mounted) {
-      return;
-    }
+    if (ids.isEmpty) return;
+    // 直接执行，removeDownloads 自带「已取消下载」吐司，不再弹二次确认。
     await _run(() => removeDownloads(context, ids.toList(), done: '已取消下载'));
     if (mounted) setState(() => _selection = null);
   }
@@ -365,13 +358,46 @@ class _DownloadsPageState extends State<DownloadsPage>
     },
   );
 
-  /// 顶栏操作统一走 [ActionPill]：和模块页、追剧页同一套胶囊语言，
-  /// 不再混用 Material 默认字按钮（主色文字、无底、高度不一致）。
-  Widget _editButton(_View view) => ActionPill(
-    icon: Icons.check_box_outlined,
-    label: '编辑',
-    onPressed: _editable(view) ? () => setState(() => _selection = {}) : null,
-  );
+  /// 右上角恒为一个「更多」按钮：普通态收起批量管理，
+  /// 管理态收起全选、清空、完成。标题固定不跳变。
+  Widget _moreButton(_View view) {
+    final all = _allIds(view);
+    final selecting = view.selection != null;
+    final selection = view.selection ?? const <String>{};
+    final everything = all.isNotEmpty && selection.length == all.length;
+    return MoreMenuButton(
+      actions: [
+        if (!selecting)
+          moreAction(
+            '批量管理',
+            Icons.checklist_rounded,
+            () => setState(() => _selection = {}),
+            enabled: _editable(view),
+          ),
+        if (selecting)
+          moreAction(
+            everything ? '取消全选' : '全选',
+            Icons.select_all_rounded,
+            () => setState(() => _selection = everything ? {} : all),
+          ),
+        moreAction(
+          '清空',
+          Icons.delete_sweep_outlined,
+          () => _downloadedTab
+              ? _removeSelected(view, ids: all)
+              : _cancel(all),
+          danger: true,
+          enabled: all.isNotEmpty && !_busy,
+        ),
+        if (selecting)
+          moreAction(
+            '完成',
+            Icons.done_rounded,
+            () => setState(() => _selection = null),
+          ),
+      ],
+    );
+  }
 
   Widget _pauseAll(_View view) {
     final active = [
@@ -405,86 +431,72 @@ class _DownloadsPageState extends State<DownloadsPage>
       ? view.pending.isNotEmpty
       : _downloadedTab && view.downloaded.isNotEmpty;
 
-  String _selectedTitle(Set<String> selection) =>
-      '已选择 ${selection.length} ${_downloadedTab ? '部' : '集'}';
-
-  Future<void> _removeSelected(_View view) async {
+  Future<void> _removeSelected(_View view, {Set<String>? ids}) async {
+    final selection = ids ?? view.selection!;
     final items = [
       for (final item in view.downloaded)
-        if (view.selection!.contains(item.drama.id)) item,
+        if (selection.contains(item.drama.id)) item,
     ];
     final ids = [
       for (final item in items)
         for (final job in item.episodes) job.id,
     ];
-    if (ids.isEmpty ||
-        !await confirmRemoval(
-          context,
-          title: '删除 ${items.length} 部剧？',
-          message: '共 ${ids.length} 集，视频文件会一起删除。',
-          action: '删除',
-        ) ||
-        !mounted) {
-      return;
-    }
+    if (ids.isEmpty) return;
+    // 直接执行，removeDownloads 自带「已删除」吐司，不再弹二次确认。
     await _run(() => removeDownloads(context, ids, done: '已删除'));
     if (mounted) setState(() => _selection = null);
   }
 
-  List<Widget> _selectionActions(_View view) => _downloadedTab
-      ? [_removeSelectedButton(view)]
-      : [_cancelButton(view)];
+  /// 当前 tab 的全部 id（已下载按剧、下载中按任务）。
+  Set<String> _allIds(_View view) => _downloadedTab
+      ? {for (final item in view.downloaded) item.drama.id}
+      : {for (final job in view.pending) job.id};
 
-  Widget _removeSelectedButton(_View view) {
+  /// 手机端管理态底栏：左边「已选 N 项」，右边单个主操作按钮。
+  /// 全选与清空都收进右上角更多菜单，和追剧、历史页完全一致。
+  Widget _manageBar(_View view) {
     final colors = Theme.of(context).colorScheme;
     final selection = view.selection!;
-    return FocusRing(
-      radius: 21,
-      child: FilledButton.icon(
-        style: FilledButton.styleFrom(
-          // 走全局 filledButtonTheme（深色=白底黑字），不跟种子色变紫。
-          minimumSize: const Size(0, 42),
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          shape: const StadiumBorder(),
-          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-        ),
-        onPressed: selection.isEmpty || _busy
-            ? null
-            : () => _removeSelected(view),
-        icon: const Icon(Icons.delete_outline_rounded, size: 18),
-        label: const Text('删除'),
+    final primaryLabel = _downloadedTab ? '删除所选' : '取消下载';
+    return Container(
+      margin: EdgeInsets.fromLTRB(
+        16,
+        0,
+        16,
+        MediaQuery.paddingOf(context).bottom + 12,
       ),
-    );
-  }
-
-  Widget _selectAll(_View view) {
-    final all = _downloadedTab
-        ? {for (final item in view.downloaded) item.drama.id}
-        : {for (final job in view.pending) job.id};
-    final everything = view.selection!.length == all.length;
-    return ActionPill(
-      icon: Icons.select_all_rounded,
-      label: everything ? '取消全选' : '全选',
-      onPressed: () => setState(() => _selection = everything ? {} : all),
-    );
-  }
-
-  Widget _cancelButton(_View view) {
-    final colors = Theme.of(context).colorScheme;
-    final selection = view.selection!;
-    return FocusRing(
-      radius: 21,
-      child: FilledButton.icon(
-        style: FilledButton.styleFrom(
-          // 走全局 filledButtonTheme（深色=白底黑字），不跟种子色变紫。
-          minimumSize: const Size(0, 42),
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          shape: const StadiumBorder(),
-          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-        ),
-        onPressed: selection.isEmpty || _busy ? null : () => _cancel(selection),
-        icon: const Icon(Icons.close_rounded, size: 18),
-        label: const Text('取消下载'),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest.withValues(alpha: 0.88),
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              selection.isEmpty
+                  ? '未选择'
+                  : '已选 ${selection.length} ${_downloadedTab ? '部' : '集'}',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: colors.onSurface.withValues(alpha: .8),
+              ),
+            ),
+          ),
+          TextActionPill(
+            label: selection.isEmpty
+                ? primaryLabel
+                : '$primaryLabel (${selection.length})',
+            tone: TextPillTone.accent,
+            onPressed: selection.isEmpty || _busy
+                ? null
+                : () => _downloadedTab
+                ? _removeSelected(view)
+                : _cancel(selection),
+          ),
+        ],
       ),
     );
   }
@@ -549,10 +561,8 @@ class _DownloadsPageState extends State<DownloadsPage>
                     _resumeAll(view),
                     const SizedBox(width: 6),
                   ],
-                  _editButton(view),
                 ],
-                if (_downloadedTab && view.downloaded.isNotEmpty)
-                  _editButton(view),
+                if (_editable(view)) _moreButton(view),
                 const SizedBox(width: 16),
               ],
               bottom: PreferredSize(
@@ -561,13 +571,13 @@ class _DownloadsPageState extends State<DownloadsPage>
               ),
             )
           : glassAppBar(
-              title: _selectedTitle(selection),
-              leading: IconButton(
-                tooltip: '退出编辑',
-                onPressed: () => setState(() => _selection = null),
-                icon: const Icon(Icons.close_rounded),
-              ),
-              actions: [_selectAll(view), const SizedBox(width: 8)],
+              // 管理态标题保持不变，右上角恒为「更多」按钮。
+              title: widget.headerChild == null ? '下载管理' : null,
+              titleWidget: widget.headerChild,
+              actions: [
+                _moreButton(view),
+                const SizedBox(width: 16),
+              ],
             ),
       // SafeArea 已经让出「状态栏 + 顶栏（含标签条）」的高度，
       // 再叠 kToolbarHeight 只会多出一条空白。
@@ -584,18 +594,12 @@ class _DownloadsPageState extends State<DownloadsPage>
               ],
             ),
           ),
-          if (selection != null && selection.isNotEmpty)
+          if (selection != null)
             Positioned(
               left: 0,
               right: 0,
-              bottom: MediaQuery.paddingOf(context).bottom + 80 + 8,
-              child: Center(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 10,
-                  children: _selectionActions(view),
-                ),
-              ),
+              bottom: 0,
+              child: _manageBar(view),
             ),
         ],
       ),
@@ -615,80 +619,29 @@ class _DownloadsPageState extends State<DownloadsPage>
               child: Row(
                 spacing: 8,
                 children: [
-                  ToggleIconSwitcher(
-                    child: view.selection == null
-                        ? widget.headerChild != null
-                              ? const SizedBox(key: ValueKey('back'), width: 8)
-                              : const BackButton(key: ValueKey('back'))
-                        : IconButton(
-                            key: const ValueKey('close'),
-                            tooltip: '退出编辑',
-                            onPressed: () => setState(() => _selection = null),
-                            icon: const Icon(Icons.close_rounded),
-                          ),
-                  ),
+                  if (view.selection == null && widget.headerChild == null)
+                    const BackButton(key: ValueKey('back')),
                   Expanded(
                     child: Semantics(
                       header: true,
-                      child: FadeSwitcher(
-                        duration: Motion.short,
-                        alignment: AlignmentDirectional.centerStart,
-                        child:
-                            view.selection == null && widget.headerChild != null
-                            ? widget.headerChild!
-                            : Text(
-                                view.selection == null
-                                    ? '下载'
-                                    : _selectedTitle(view.selection!),
-                                key: ValueKey(view.selection == null),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 28,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                      ),
+                      child: widget.headerChild ??
+                          const Text(
+                            '下载',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 28,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
                     ),
                   ),
+                  if (_pendingTab && view.selection == null) ...[
+                    if (view.pending.any((job) => job.active)) _pauseAll(view),
+                    if (view.pending.any((job) => job.resumable)) _resumeAll(view),
+                  ],
                   if (view.selection != null || _editable(view))
-                    FadeSwitcher(
-                      duration: Motion.short,
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: view.selection != null
-                          ? Row(
-                              key: const ValueKey('editing'),
-                              mainAxisSize: MainAxisSize.min,
-                              spacing: 8,
-                              children: [
-                                _selectAll(view),
-                                ..._selectionActions(view),
-                                ActionPill(
-                                  icon: Icons.done_rounded,
-                                  label: '完成',
-                                  onPressed: () =>
-                                      setState(() => _selection = null),
-                                ),
-                              ],
-                            )
-                          : _pendingTab && view.pending.isNotEmpty
-                          ? Row(
-                              key: const ValueKey('normal'),
-                              mainAxisSize: MainAxisSize.min,
-                              spacing: 8,
-                              children: [
-                                _pauseAll(view),
-                                _resumeAll(view),
-                                _editButton(view),
-                              ],
-                            )
-                          : _downloadedTab && view.downloaded.isNotEmpty
-                          ? KeyedSubtree(
-                              key: const ValueKey('downloaded'),
-                              child: _editButton(view),
-                            )
-                          : const SizedBox.shrink(key: ValueKey('none')),
-                    ),
+                    _moreButton(view),
                 ],
               ),
             ),

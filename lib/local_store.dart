@@ -832,6 +832,31 @@ class LocalStore extends ChangeNotifier {
     });
   }
 
+  /// 撤销批量取消追剧：把删除前快照的剧与追剧状态原样写回。
+  /// 只补当前确实缺席的 id，避免撤销时又覆盖掉这期间用户的新操作。
+  Future<void> restoreFavorites(
+    Iterable<Drama> dramas, {
+    Map<String, FollowState> states = const {},
+  }) {
+    final epoch = _epoch;
+    return _queue(() async {
+      if (epoch != _epoch) return;
+      final entries = Map.of(_favorites);
+      final restored = Map.of(_followStates);
+      for (final drama in dramas) {
+        if (!allowsSource(drama.source) || entries.containsKey(drama.id)) {
+          continue;
+        }
+        entries[drama.id] = drama;
+        if (states[drama.id] case final state?) restored[drama.id] = state;
+      }
+      if (entries.length == _favorites.length) return;
+      await _saveStates(restored);
+      await _saveFavorites(entries);
+      _notify();
+    });
+  }
+
   Future<void> markUpdatesRead(String id) {
     final epoch = _epoch;
     return _queue(() async {
@@ -923,6 +948,23 @@ class LocalStore extends ChangeNotifier {
       await _saveHistory(
         _history.values.where((entry) => !removed.contains(entry.drama.id)),
       );
+      _notify();
+    });
+  }
+
+  /// 撤销批量删除观看记录：把删除前快照的条目原样写回。
+  /// 只补当前确实缺席的 id，避免覆盖撤销期间产生的新观看记录。
+  Future<void> restoreHistory(Iterable<WatchEntry> entries) {
+    final epoch = _epoch;
+    return _queue(() async {
+      if (epoch != _epoch) return;
+      final restored = Map.of(_history);
+      for (final entry in entries) {
+        if (!allowsSource(entry.drama.source)) continue;
+        restored.putIfAbsent(entry.drama.id, () => entry);
+      }
+      if (restored.length == _history.length) return;
+      await _saveHistory(restored.values);
       _notify();
     });
   }

@@ -14,10 +14,11 @@ import '../widgets/category_tabs.dart';
 import '../widgets/choice_panel.dart';
 import '../widgets/swipe_category_layer.dart';
 import '../shell/app_shell.dart';
-import '../theme/motion.dart';
 import '../widgets/frosted_header.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/glass_dialog.dart';
+import '../widgets/more_menu.dart';
+import '../widgets/undo_toast.dart';
 import '../widgets/drama_grid.dart';
 import '../widgets/drama_tile.dart';
 import '../widgets/focus_ring.dart';
@@ -107,16 +108,30 @@ class _HistoryPageState extends State<HistoryPage> {
     _selection = selection;
   });
 
+  /// 删除前快照观看记录，供撤销原样写回（含观看进度）。
+  List<WatchEntry> _snapshot(Set<String> ids) =>
+      widget.store.history.where((entry) => ids.contains(entry.drama.id)).toList();
+
+  void _undoRestore(List<WatchEntry> entries) {
+    saveSetting(context, () => widget.store.restoreHistory(entries));
+  }
+
+  /// 批量删除 / 单条 ×：直接执行，事后给「已删除 · 撤销」轻提示，不再弹确认。
   Future<void> _remove(Set<String> ids, {required bool clear}) async {
     if (ids.isEmpty) return;
     if (!clear) {
-      // iDuanJu：单条 × 与批量「删除所选」都直接执行，不弹确认。
+      final snapshot = _snapshot(ids);
       await saveSetting(context, () => widget.store.removeHistory(ids));
       if (!mounted) return;
       setState(() {
         _selection = widget.store.history.isEmpty ? null : <String>{};
       });
       _keepFocus(_firstPoster, _searchField);
+      showUndoToast(
+        context,
+        message: '已删除 ${snapshot.length} 条观看记录',
+        undo: () => _undoRestore(snapshot),
+      );
       return;
     }
     final confirmed = await showGlassDialog(
@@ -127,20 +142,32 @@ class _HistoryPageState extends State<HistoryPage> {
       danger: true,
     );
     if (confirmed != true || !mounted) return;
+    final snapshot = _snapshot(ids);
     await saveSetting(context, () => widget.store.removeHistory(ids));
     if (!mounted) return;
     setState(() => _selection = null);
     _keepFocus(_firstPoster, _searchField);
+    showUndoToast(
+      context,
+      message: '已清空 ${snapshot.length} 条观看记录',
+      undo: () => _undoRestore(snapshot),
+    );
   }
 
-  /// 封面右上角 ×：单条删除，保持管理态（iDuanJu 同款）。
+  /// 封面右上角 ×：单条删除，保持管理态，同样可撤销。
   Future<void> _removeOne(String id) async {
+    final snapshot = _snapshot({id});
     await saveSetting(context, () => widget.store.removeHistory({id}));
     if (!mounted) return;
     setState(() {
       final next = <String>{...?_selection}..remove(id);
       _selection = widget.store.history.isEmpty ? null : next;
     });
+    showUndoToast(
+      context,
+      message: '已删除观看记录「${snapshot.firstOrNull?.drama.title ?? ''}」',
+      undo: () => _undoRestore(snapshot),
+    );
   }
 
   @override
@@ -200,66 +227,47 @@ class _HistoryPageState extends State<HistoryPage> {
     }.toList(),
   );
 
-  /// 顶栏操作统一成 [ActionPill]：和追剧、下载、模块页同一套胶囊语言。
-  /// 顶部操作收成图标按钮：原来两个带文字的胶囊挤在一行，占位太多。
-  Widget _editButtonFor(_View view) => TextActionPill(
-    label: view.selection == null ? '管理' : '完成',
-    height: 36,
-    fontSize: 13,
-    onPressed: view.selection == null
-        ? (view.shown.isEmpty ? null : _startEditing)
-        : _finishEditing,
-  );
-
-  List<Widget> _browseActions(_View view) => [_editButtonFor(view)];
-
-  Widget _selectAll(_View view) {
+  /// 右上角恒为一个「更多」按钮，批量操作都收进锚定菜单里，
+  /// 标题固定「观看记录」，不随选择态跳变。
+  Widget _moreButton(_View view) {
     final all = _ids(view);
-    final everything = view.selection!.length == all.length;
-    return ActionPill(
-      icon: Icons.select_all_rounded,
-      label: everything ? '取消全选' : '全选',
-      onPressed: () => setState(() => _selection = everything ? {} : all),
-    );
-  }
-
-  Widget _deleteButton(_View view) {
-    final selection = view.selection!;
-    return FocusRing(
-      radius: 21,
-      child: FilledButton.icon(
-        // 不写 backgroundColor：走全局 filledButtonTheme（深色=白底黑字），
-        // 避免按钮跟着种子色变紫。
-        style: FilledButton.styleFrom(
-          minimumSize: const Size(0, 42),
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          shape: const StadiumBorder(),
-          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-        ),
-        onPressed: selection.isEmpty
-            ? null
-            : () => _remove(selection, clear: false),
-        icon: const Icon(Icons.delete_outline_rounded, size: 18),
-        label: const Text('删除'),
-      ),
-    );
-  }
-
-  List<Widget> _editActions(_View view) => [
-    _selectAll(view),
-    _deleteButton(view),
-    ActionPill(
-      icon: Icons.done_rounded,
-      label: '完成',
-      onPressed: _finishEditing,
-    ),
-  ];
-
-  /// 手机端管理态底栏：全选 / 删除所选(N) / 清空，和 iDuanJu 收藏页同款。
-  Widget _manageBar(_View view) {
-    final all = _ids(view);
-    final selection = view.selection!;
+    final selecting = view.selection != null;
+    final selection = view.selection ?? const <String>{};
     final everything = all.isNotEmpty && selection.length == all.length;
+    return MoreMenuButton(
+      focusNode: _editButton,
+      actions: [
+        if (!selecting)
+          moreAction(
+            '批量管理',
+            Icons.checklist_rounded,
+            _startEditing,
+            enabled: all.isNotEmpty,
+          ),
+        if (selecting)
+          moreAction(
+            everything ? '取消全选' : '全选',
+            Icons.select_all_rounded,
+            () => setState(() => _selection = everything ? {} : all),
+          ),
+        moreAction(
+          '清空记录',
+          Icons.delete_sweep_outlined,
+          () => _remove(all, clear: true),
+          danger: true,
+          enabled: all.isNotEmpty,
+        ),
+        if (selecting)
+          moreAction('完成', Icons.done_rounded, _finishEditing),
+      ],
+    );
+  }
+
+  /// 手机端管理态底栏：左边「已选 N 条」，右边单个主操作按钮。
+  /// 全选与清空都收进右上角更多菜单，底栏只留一个动作。
+  Widget _manageBar(_View view) {
+    final colors = Theme.of(context).colorScheme;
+    final selection = view.selection!;
     return Container(
       margin: EdgeInsets.fromLTRB(
         16,
@@ -267,37 +275,32 @@ class _HistoryPageState extends State<HistoryPage> {
         16,
         MediaQuery.paddingOf(context).bottom + 12,
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
-        color: Theme.of(
-          context,
-        ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.88),
+        color: colors.surfaceContainerHighest.withValues(alpha: 0.88),
         borderRadius: BorderRadius.circular(26),
         border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
       ),
       child: Row(
-        spacing: 8,
         children: [
-          TextActionPill(
-            label: everything ? '取消全选' : '全选',
-            onPressed: () => setState(() => _selection = everything ? {} : all),
-          ),
           Expanded(
-            child: TextActionPill(
-              label: selection.isEmpty
-                  ? '删除所选'
-                  : '删除所选 (${selection.length})',
-              tone: TextPillTone.dangerSolid,
-              expanded: true,
-              onPressed: selection.isEmpty
-                  ? null
-                  : () => _remove(selection, clear: false),
+            child: Text(
+              selection.isEmpty ? '未选择' : '已选 ${selection.length} 条',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: colors.onSurface.withValues(alpha: .8),
+              ),
             ),
           ),
           TextActionPill(
-            label: '清空',
-            tone: TextPillTone.dangerSoft,
-            onPressed: all.isEmpty ? null : () => _remove(all, clear: true),
+            label: selection.isEmpty
+                ? '删除所选'
+                : '删除所选 (${selection.length})',
+            tone: TextPillTone.accent,
+            onPressed: selection.isEmpty
+                ? null
+                : () => _remove(selection, clear: false),
           ),
         ],
       ),
@@ -306,32 +309,22 @@ class _HistoryPageState extends State<HistoryPage> {
 
   Widget _title(_View view, double size) => Semantics(
     header: true,
-    child: FadeSwitcher(
-      duration: Motion.short,
-      alignment: AlignmentDirectional.centerStart,
-      child: Text(
-        key: ValueKey(view.selection == null),
-        view.selection == null ? '观看记录' : '已选择 ${view.selection!.length} 部',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontSize: size, fontWeight: FontWeight.w800),
-      ),
+    child: Text(
+      '观看记录',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(fontSize: size, fontWeight: FontWeight.w800),
     ),
   );
 
-  Widget _trailing(_View view, Widget search, {double spacing = 8}) =>
-      FadeSwitcher(
-        duration: Motion.short,
-        alignment: AlignmentDirectional.centerEnd,
-        child: Row(
-          key: ValueKey(view.selection == null),
-          mainAxisSize: MainAxisSize.min,
-          spacing: spacing,
-          children: view.selection == null
-              ? [search, ..._browseActions(view)]
-              : _editActions(view),
-        ),
-      );
+  Widget _trailing(_View view, Widget search, {double spacing = 8}) => Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: spacing,
+    children: [
+      if (view.selection == null) search,
+      _moreButton(view),
+    ],
+  );
 
   Widget _sourceChip(String id, String label, _View view) => FocusRing(
     radius: 8,
@@ -433,10 +426,10 @@ class _HistoryPageState extends State<HistoryPage> {
       extendBodyBehindAppBar: true,
       appBar: glassAppBar(
         titleSpacing: 16,
-        // 管理态标题不再跳成「已选择 N 部」，右上角只换成「完成」。
+        // 标题固定「观看记录」，右上角恒为「更多」按钮。
         titleWidget: widget.headerChild ?? GlassTitle(title: '观看记录'),
         actions: [
-          _editButtonFor(view),
+          _moreButton(view),
           const SizedBox(width: 20),
         ],
       ),
@@ -491,18 +484,8 @@ class _HistoryPageState extends State<HistoryPage> {
                 child: Row(
                   spacing: 8,
                   children: [
-                    ToggleIconSwitcher(
-                      child: view.selection == null
-                          ? widget.root
-                                ? const SizedBox(key: ValueKey(false), width: 8)
-                                : const BackButton(key: ValueKey(false))
-                          : IconButton(
-                              key: const ValueKey(true),
-                              tooltip: '退出编辑',
-                              onPressed: _finishEditing,
-                              icon: const Icon(Icons.close_rounded),
-                            ),
-                    ),
+                    if (view.selection == null && !widget.root)
+                      const BackButton(),
                     Expanded(child: widget.headerChild ?? _title(view, 28)),
                     _trailing(
                       view,
