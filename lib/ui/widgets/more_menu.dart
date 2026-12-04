@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../app_scope.dart';
 import 'choice_panel.dart';
 import 'focus_ring.dart';
 
@@ -35,7 +34,7 @@ class MoreMenuButton extends StatelessWidget {
     required this.actions,
     this.tooltip = '更多',
     this.focusNode,
-    this.width = 220,
+    this.width = 196,
   });
 
   final List<MoreMenuAction> actions;
@@ -47,78 +46,49 @@ class MoreMenuButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return FocusRing(
-      radius: 20,
+      radius: 17,
       child: IconButton(
         key: const ValueKey('more-menu'),
         tooltip: tooltip,
         focusNode: focusNode,
         onPressed: () => _open(context),
+        iconSize: 19,
+        visualDensity: VisualDensity.compact,
         icon: Icon(Icons.more_horiz_rounded, color: colors.onSurface),
         style: IconButton.styleFrom(
-          minimumSize: const Size.square(40),
-          backgroundColor: colors.surfaceContainerHighest.withValues(alpha: .7),
-          side: BorderSide(color: colors.outlineVariant.withValues(alpha: .5)),
+          minimumSize: const Size.square(34),
+          maximumSize: const Size.square(34),
+          padding: EdgeInsets.zero,
+          backgroundColor: colors.surfaceContainerHigh.withValues(alpha: .9),
+          side: BorderSide(color: colors.outlineVariant.withValues(alpha: .7)),
         ),
       ),
     );
   }
 
+  /// 三端统一：贴着按钮下方、右对齐弹出的小浮层（不再用底部抽屉）。
   Future<void> _open(BuildContext context) async {
-    final form = AppScope.formFactorOf(context);
-    Widget panel(BuildContext context) => _MorePanel(
-      actions: actions,
-      wide: form != FormFactor.phone,
-    );
-    if (form == FormFactor.phone) {
-      await showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        useSafeArea: true,
-        backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
-        builder: panel,
-      );
-      return;
-    }
     await showAnchoredPanel<void>(
       context: context,
       width: width,
-      builder: panel,
+      builder: (context) => _MorePanel(actions: actions),
     );
   }
 }
 
 class _MorePanel extends StatelessWidget {
-  const _MorePanel({required this.actions, required this.wide});
+  const _MorePanel({required this.actions});
 
   final List<MoreMenuAction> actions;
-  final bool wide;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     return Padding(
-      padding: wide
-          ? const EdgeInsets.symmetric(horizontal: 12, vertical: 12)
-          : const EdgeInsets.fromLTRB(16, 0, 16, 20),
+      padding: const EdgeInsets.all(6),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Text(
-              '批量操作',
-              style: TextStyle(
-                fontSize: wide ? 15 : 16,
-                fontWeight: FontWeight.w700,
-                color: colors.onSurface,
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          ...actions.map((action) => _MoreTile(action: action)),
-        ],
+        children: [for (final action in actions) _MoreTile(action: action)],
       ),
     );
   }
@@ -134,11 +104,11 @@ class _MoreTile extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final color = action.danger ? colors.error : colors.onSurface;
     return FocusRing(
-      radius: 12,
+      radius: 10,
       child: Material(
         color: Colors.transparent,
         clipBehavior: Clip.antiAlias,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
         child: InkWell(
           onTap: action.enabled
               ? () {
@@ -147,16 +117,22 @@ class _MoreTile extends StatelessWidget {
                 }
               : null,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
             child: Row(
-              spacing: 14,
+              spacing: 11,
               children: [
-                Icon(action.icon, size: 21, color: color.withValues(alpha: action.enabled ? 1 : .4)),
+                Icon(
+                  action.icon,
+                  size: 18,
+                  color: color.withValues(alpha: action.enabled ? 1 : .4),
+                ),
                 Expanded(
                   child: Text(
                     action.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 15,
+                      fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color: color.withValues(alpha: action.enabled ? 1 : .4),
                     ),

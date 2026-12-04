@@ -465,11 +465,11 @@ class _DownloadsPageState extends State<DownloadsPage>
         16,
         MediaQuery.paddingOf(context).bottom + 12,
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: colors.surfaceContainerHighest.withValues(alpha: 0.88),
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+        color: colors.surfaceContainerHigh.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: .7)),
       ),
       child: Row(
         children: [
@@ -479,7 +479,7 @@ class _DownloadsPageState extends State<DownloadsPage>
                   ? '未选择'
                   : '已选 ${selection.length} ${_downloadedTab ? '部' : '集'}',
               style: TextStyle(
-                fontSize: 14,
+                fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: colors.onSurface.withValues(alpha: .8),
               ),
@@ -490,6 +490,8 @@ class _DownloadsPageState extends State<DownloadsPage>
                 ? primaryLabel
                 : '$primaryLabel (${selection.length})',
             tone: TextPillTone.accent,
+            height: 34,
+            fontSize: 13,
             onPressed: selection.isEmpty || _busy
                 ? null
                 : () => _downloadedTab

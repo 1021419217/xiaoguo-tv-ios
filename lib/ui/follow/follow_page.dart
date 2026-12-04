@@ -139,9 +139,7 @@ class _FollowPageState extends State<FollowPage> {
     final snapshot = _snapshot(ids);
     await saveSetting(context, () => widget.store.removeFavorites(ids));
     if (!mounted) return;
-    setState(() {
-      _selection = widget.store.favorites.isEmpty ? null : <String>{};
-    });
+    setState(() => _selection = null);
     _keepFocus(widget.entryFocus);
     showUndoToast(
       context,
@@ -150,14 +148,14 @@ class _FollowPageState extends State<FollowPage> {
     );
   }
 
-  /// 封面右上角 ×：单条移除，保持管理态，同样可撤销。
+  /// 封面右上角 ×：一步直接取消追剧（不必先进管理态），同样可撤销。
   Future<void> _removeOne(String id) async {
     final snapshot = _snapshot({id});
     await saveSetting(context, () => widget.store.removeFavorites({id}));
     if (!mounted) return;
     setState(() {
-      final next = <String>{...?_selection}..remove(id);
-      _selection = widget.store.favorites.isEmpty ? null : next;
+      // 删完一律退出管理态：底部操作栏收起，撤销提示独占底部，不会叠在一起。
+      _selection = null;
     });
     showUndoToast(
       context,
@@ -282,11 +280,11 @@ class _FollowPageState extends State<FollowPage> {
         16,
         MediaQuery.paddingOf(context).bottom + 12,
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: colors.surfaceContainerHighest.withValues(alpha: 0.88),
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+        color: colors.surfaceContainerHigh.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: .7)),
       ),
       child: Row(
         children: [
@@ -294,7 +292,7 @@ class _FollowPageState extends State<FollowPage> {
             child: Text(
               selection.isEmpty ? '未选择' : '已选 ${selection.length} 部',
               style: TextStyle(
-                fontSize: 14,
+                fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: colors.onSurface.withValues(alpha: .8),
               ),
@@ -305,6 +303,8 @@ class _FollowPageState extends State<FollowPage> {
                 ? '取消追剧'
                 : '取消追剧 (${selection.length})',
             tone: TextPillTone.accent,
+            height: 34,
+            fontSize: 13,
             onPressed: selection.isEmpty ? null : () => _unfollow(selection),
           ),
         ],
@@ -868,7 +868,7 @@ class _FollowPageState extends State<FollowPage> {
           : null,
       selected: selection?.contains(drama.id),
       manageStyle: selection != null,
-      onDelete: selection == null ? null : () => _removeOne(drama.id),
+      onDelete: () => _removeOne(drama.id),
       onTap: selection == null ? () => _open(drama) : () => _toggle(drama.id),
       onMore: selection == null
           ? () => setState(() => _selection = {drama.id})

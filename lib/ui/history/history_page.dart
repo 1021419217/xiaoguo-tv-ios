@@ -123,9 +123,7 @@ class _HistoryPageState extends State<HistoryPage> {
       final snapshot = _snapshot(ids);
       await saveSetting(context, () => widget.store.removeHistory(ids));
       if (!mounted) return;
-      setState(() {
-        _selection = widget.store.history.isEmpty ? null : <String>{};
-      });
+      setState(() => _selection = null);
       _keepFocus(_firstPoster, _searchField);
       showUndoToast(
         context,
@@ -154,14 +152,14 @@ class _HistoryPageState extends State<HistoryPage> {
     );
   }
 
-  /// 封面右上角 ×：单条删除，保持管理态，同样可撤销。
+  /// 封面右上角 ×：一步直接删除（不必先进管理态），同样可撤销。
   Future<void> _removeOne(String id) async {
     final snapshot = _snapshot({id});
     await saveSetting(context, () => widget.store.removeHistory({id}));
     if (!mounted) return;
     setState(() {
-      final next = <String>{...?_selection}..remove(id);
-      _selection = widget.store.history.isEmpty ? null : next;
+      // 删完一律退出管理态：底部操作栏收起，撤销提示独占底部，不会叠在一起。
+      _selection = null;
     });
     showUndoToast(
       context,
@@ -275,11 +273,11 @@ class _HistoryPageState extends State<HistoryPage> {
         16,
         MediaQuery.paddingOf(context).bottom + 12,
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: colors.surfaceContainerHighest.withValues(alpha: 0.88),
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+        color: colors.surfaceContainerHigh.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: .7)),
       ),
       child: Row(
         children: [
@@ -287,7 +285,7 @@ class _HistoryPageState extends State<HistoryPage> {
             child: Text(
               selection.isEmpty ? '未选择' : '已选 ${selection.length} 条',
               style: TextStyle(
-                fontSize: 14,
+                fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: colors.onSurface.withValues(alpha: .8),
               ),
@@ -298,6 +296,8 @@ class _HistoryPageState extends State<HistoryPage> {
                 ? '删除所选'
                 : '删除所选 (${selection.length})',
             tone: TextPillTone.accent,
+            height: 34,
+            fontSize: 13,
             onPressed: selection.isEmpty
                 ? null
                 : () => _remove(selection, clear: false),
@@ -792,7 +792,7 @@ class _HistoryPageState extends State<HistoryPage> {
       heroScope: hero ? 'drama' : null,
       selected: selection?.contains(drama.id),
       manageStyle: selection != null,
-      onDelete: selection == null ? null : () => _removeOne(drama.id),
+      onDelete: () => _removeOne(drama.id),
       onTap: selection == null
           ? () => openPage<void>(
               context,

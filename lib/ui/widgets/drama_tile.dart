@@ -327,7 +327,7 @@ class ProgressPoster extends StatelessWidget {
               ),
             if (badge case final badge? when selected == null)
               Positioned(
-                right: 8,
+                left: 8,
                 top: 8,
                 child: Container(
                   padding: const EdgeInsets.symmetric(
@@ -427,7 +427,7 @@ class ProgressPoster extends StatelessWidget {
                 ),
               ),
             ],
-            if (manageStyle && onDelete != null)
+            if (onDelete != null)
               Positioned(
                 right: 6,
                 top: 6,
