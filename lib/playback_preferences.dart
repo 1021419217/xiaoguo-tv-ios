@@ -3,7 +3,8 @@ import 'dart:ui' show Size;
 
 import 'catalog_sort.dart';
 
-const playbackSpeeds = [.5, .75, 1.0, 1.1, 1.25, 1.5, 2.0, 3.0];
+// 1.1x 档位多余（和 1.0x / 1.25x 太接近），已移除。
+const playbackSpeeds = [.5, .75, 1.0, 1.25, 1.5, 2.0, 3.0];
 const boostSpeeds = [1.5, 2.0, 2.5, 3.0, 4.0];
 
 /// 横向滑动一整屏快进/快退的跨度（毫秒），档位从慢到快。

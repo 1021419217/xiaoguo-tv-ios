@@ -48,7 +48,9 @@ class PlaybackSession extends ChangeNotifier {
        _index = index,
        _epoch = store.profileEpoch {
     final preferences = store.playbackPreferences;
-    _speed = preferences.speed;
+    // 倍速不跨视频记忆：每个视频都从 1.0x 开始。用户明确要求换视频
+    // 不要沿用上一个视频调过的倍速（只有清晰度等偏好才持久化）。
+    _speed = 1;
     _quality = preferences.quality;
     _danmakuEnabled = preferences.danmaku;
     _videoFit = preferences.videoFit;
@@ -279,7 +281,9 @@ class PlaybackSession extends ChangeNotifier {
   bool _current(int ticket) => _usable && ticket == _generation;
 
   PlaybackPreferences get _preferences => store.playbackPreferences.copyWith(
-    speed: _speed,
+    // 写盘时固定存 1.0：倍速不记忆，避免别的偏好保存动作把当前倍速
+    // 顺带持久化下去，下次开新视频又被带回来。
+    speed: 1,
     quality: _quality,
     danmaku: _danmakuEnabled,
     videoFit: _videoFit,
@@ -698,6 +702,9 @@ class PlaybackSession extends ChangeNotifier {
     bool playWhenReady = true,
   }) async {
     if (!_usable || index < 0 || index >= detail.episodes.length) return;
+    // 换到另一个视频（换集 / 换季）时不沿用上一个视频调过的倍速，回到 1.0x。
+    // 同一集重载（切备用线路 recovery、重新 seek）保持当前倍速。
+    if (_openedIndex != index) _speed = 1;
     endBoost();
     _staleAudio = false;
     if (index != _index) _online = false;
@@ -1180,9 +1187,9 @@ class PlaybackSession extends ChangeNotifier {
     if (!_usable) throw StateError('当前用户已变更');
   }
 
+  /// 倍速只在当前视频内生效，刻意不写盘：换视频 / 下次打开都回到 1.0x。
   Future<void> setSpeed(double value) async {
     if (value == _speed) return;
-    await _savePreferences(_preferences.copyWith(speed: value));
     _speed = value;
     _notify();
     if (!_boosting) await _setRate(value);
