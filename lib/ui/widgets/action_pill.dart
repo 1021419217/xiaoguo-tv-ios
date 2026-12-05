@@ -248,22 +248,39 @@ class TextActionPill extends StatelessWidget {
         ink.withValues(alpha: active ? 0.62 : 0.30),
       ),
       TextPillTone.plain => (
-        Colors.transparent,
-        ink.withValues(alpha: active ? 0.55 : 0.28),
+        // 底栏是悬浮在剧照上的：必须自带一层底，否则纯字压在亮色封面上
+        // 完全读不出来（实机反馈「看不清全选跟清空」）。用近黑玻璃底
+        // 而不是纯透明，既保证可读，又不会像实心块那样抢戏。
+        (theme.brightness == Brightness.dark
+                ? const Color(0xFF111116)
+                : Colors.white)
+            .withValues(alpha: active ? 0.82 : 0.58),
+        ink.withValues(alpha: active ? 0.95 : 0.45),
       ),
     };
+    // plain 需要一层细描边把它从背景里「托」出来，其余色调不需要。
+    final border = tone == TextPillTone.plain
+        ? BorderSide(
+            color: ink.withValues(alpha: active ? 0.20 : 0.12),
+          )
+        : BorderSide.none;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(21),
+      side: border,
+    );
     final surface = Material(
       color: background,
-      borderRadius: BorderRadius.circular(21),
+      clipBehavior: Clip.antiAlias,
+      shape: shape,
       child: InkWell(
         onTap: onPressed,
-        borderRadius: BorderRadius.circular(21),
+        customBorder: shape,
         child: SizedBox(
           height: height,
           width: expanded ? double.infinity : null,
           child: Padding(
             padding: EdgeInsets.symmetric(
-              horizontal: expanded ? 8 : (tone == TextPillTone.plain ? 10 : 14),
+              horizontal: expanded ? 8 : 14,
             ),
             child: Center(
               child: Text(
