@@ -437,43 +437,69 @@ class _DownloadsPageState extends State<DownloadsPage>
       padding: EdgeInsets.only(
         bottom: MediaQuery.paddingOf(context).bottom + 18,
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        spacing: 18,
-        children: [
-          TextActionPill(
-            label: everything ? '取消全选' : '全选',
-            tone: TextPillTone.plain,
-            height: 34,
-            fontSize: 13.5,
-            onPressed: () =>
-                setState(() => _selection = everything ? {} : all),
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0C0C10).withValues(alpha: 0.80),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.11),
+              width: 0.5,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.55),
+                blurRadius: 26,
+                spreadRadius: -2,
+                offset: const Offset(0, 10),
+              ),
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.40),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
           ),
-          TextActionPill(
-            label: selection.isEmpty
-                ? primaryLabel
-                : '$primaryLabel (${selection.length})',
-            tone: TextPillTone.accent,
-            height: 34,
-            fontSize: 13,
-            onPressed: selection.isEmpty || _busy
-                ? null
-                : () => _downloadedTab
-                ? _removeSelected(view)
-                : _cancel(selection),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 4,
+            children: [
+              TextActionPill(
+                label: everything ? '取消全选' : '全选',
+                tone: TextPillTone.plain,
+                height: 30,
+                fontSize: 12.5,
+                onPressed: () =>
+                    setState(() => _selection = everything ? {} : all),
+              ),
+              TextActionPill(
+                label: selection.isEmpty
+                    ? primaryLabel
+                    : '$primaryLabel (${selection.length})',
+                tone: TextPillTone.accent,
+                height: 30,
+                fontSize: 12.5,
+                onPressed: selection.isEmpty || _busy
+                    ? null
+                    : () => _downloadedTab
+                    ? _removeSelected(view)
+                    : _cancel(selection),
+              ),
+              TextActionPill(
+                label: '清空',
+                tone: TextPillTone.plain,
+                height: 30,
+                fontSize: 12.5,
+                onPressed: all.isEmpty || _busy
+                    ? null
+                    : () => _downloadedTab
+                    ? _removeSelected(view, ids: all)
+                    : _cancel(all),
+              ),
+            ],
           ),
-          TextActionPill(
-            label: '清空',
-            tone: TextPillTone.plain,
-            height: 34,
-            fontSize: 13.5,
-            onPressed: all.isEmpty || _busy
-                ? null
-                : () => _downloadedTab
-                ? _removeSelected(view, ids: all)
-                : _cancel(all),
-          ),
-        ],
+        ),
       ),
     );
   }
