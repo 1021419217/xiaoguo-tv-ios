@@ -116,6 +116,11 @@ class SettingsSection extends StatelessWidget {
   List<Widget> _playback(BuildContext context) {
     final preferences = store.playbackPreferences;
     final television = AppScope.of(context).television;
+    // 插播广告过滤是核心资源设置（和网络/下载同源），不是播放偏好：
+    // 要从 editor 里取，才能跟原生侧那份 resource-settings.json 保持一致。
+    final admin = store.profile.admin;
+    final resource = editor.settings;
+    final editable = resource != null && !editor.saving;
     void savePreferences(PlaybackPreferences next) =>
         saveSetting(context, () => store.setPlaybackPreferences(next));
     return [
@@ -178,6 +183,20 @@ class SettingsSection extends StatelessWidget {
             value: preferences.preopens(television: television),
             onChanged: (value) =>
                 savePreferences(preferences.copyWith(preopen: value)),
+          ),
+          ?_editorError(),
+          SwitchTile(
+            title: '过滤 HLS 插播广告',
+            subtitle: admin
+                ? '播放和下载时跳过 m3u8 里的插播广告切片；个别视频缺段可关闭，下次打开或新建下载时生效'
+                : adminOnly,
+            value: resource?.filterHlsAds ?? true,
+            onChanged: editable
+                ? (value) => _saveResource(
+                    context,
+                    resource.copyWith(filterHlsAds: value),
+                  )
+                : null,
           ),
         ],
       ),

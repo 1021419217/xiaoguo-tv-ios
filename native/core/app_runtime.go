@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -37,9 +38,16 @@ type Downloader struct {
 	providerRevisions map[string]uint64
 	limiter           *requestLimiter
 	proxyRouter       *proxyRouter
-	directOnce        sync.Once
-	direct            *http.Client
-	diagnostics       *diagnosticLog
+	directOnce         sync.Once
+	direct             *http.Client
+	diagnostics        *diagnosticLog
+	disableHLSAdFilter atomic.Bool
+}
+
+// filterHLSAdsEnabled 流代理/下载重写 m3u8 时是否要过滤插播广告切片。
+// 默认开启（零值 Load()=false 即启用）；设置里关掉后置位，下次打开播放或新建下载生效。
+func (d *Downloader) filterHLSAdsEnabled() bool {
+	return d == nil || !d.disableHLSAdFilter.Load()
 }
 
 func DefaultConfig() Config { return Config{MaxPagesPerSort: 50, PageSize: 30, Retries: 2} }
@@ -318,7 +326,9 @@ func NativeRequest(raw string) (result string) {
 			result = `{"ok":false,"error":"本地核心处理失败，请重试"}`
 		}
 	}()
-	var input nativeInput
+	// 没带 settings 时用默认设置：否则从 JSON 解出来的 FilterHLSAds 是零值 false，
+	// 会把默认开启的广告过滤误关掉。
+	input := nativeInput{Settings: defaultResourceSettings()}
 	if len(raw) > 1<<20 || json.Unmarshal([]byte(raw), &input) != nil {
 		return `{"ok":false,"error":"请求格式无效"}`
 	}

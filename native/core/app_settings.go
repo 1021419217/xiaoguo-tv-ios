@@ -19,12 +19,18 @@ type nativeResourceSettings struct {
 	CatalogConcurrency  int    `json:"catalogConcurrency"`
 	DownloadConcurrency int    `json:"downloadConcurrency"`
 	DownloadBySource    bool   `json:"downloadBySource"`
+	FilterHLSAds        bool   `json:"filterHLSAds"`
 	Warning             string `json:"warning,omitempty"`
 	SystemProxyStatus   string `json:"systemProxyStatus,omitempty"`
 }
 
 func defaultResourceSettings() nativeResourceSettings {
-	return nativeResourceSettings{ProxyMode: "auto", CatalogConcurrency: 3, DownloadConcurrency: 2}
+	return nativeResourceSettings{
+		ProxyMode:           "auto",
+		CatalogConcurrency:  3,
+		DownloadConcurrency: 2,
+		FilterHLSAds:        true,
+	}
 }
 
 func (settings nativeResourceSettings) validate() error {
@@ -85,7 +91,9 @@ func (engine *nativeEngine) loadResourceSettings() {
 	file := filepath.Join(engine.directory, "resource-settings.json")
 	info, err := os.Stat(file)
 	if err == nil {
-		var stored nativeResourceSettings
+		// 从默认值起解：老配置文件没有 filterHlsAds 字段，直接解到零值会把
+		// 默认开启的广告过滤误关掉。
+		stored := defaultResourceSettings()
 		if info.Mode().IsRegular() && info.Size() <= 16384 {
 			if data, readErr := os.ReadFile(file); readErr == nil && json.Unmarshal(data, &stored) == nil && stored.validate() == nil {
 				settings = stored
@@ -132,6 +140,7 @@ func (engine *nativeEngine) applyResourceSettings(settings nativeResourceSetting
 	limiter.concurrency = settings.CatalogConcurrency
 	limiter.notifyLocked()
 	limiter.mu.Unlock()
+	engine.downloader.disableHLSAdFilter.Store(!settings.FilterHLSAds)
 	if engine.downloads != nil {
 		engine.downloads.mu.Lock()
 		engine.downloads.concurrency = settings.DownloadConcurrency

@@ -13,12 +13,13 @@ class ResourceSettings {
     this.catalogConcurrency = 3,
     this.downloadConcurrency = 2,
     this.downloadBySource = false,
+    this.filterHlsAds = true,
     this.warning = '',
     this.systemProxyStatus = '',
   });
   final String proxyMode, proxyUrl, warning, systemProxyStatus;
   final int catalogConcurrency, downloadConcurrency;
-  final bool downloadBySource;
+  final bool downloadBySource, filterHlsAds;
 
   factory ResourceSettings.fromJson(Map<String, dynamic> data) =>
       ResourceSettings(
@@ -27,6 +28,7 @@ class ResourceSettings {
         catalogConcurrency: intValue(data['catalogConcurrency']),
         downloadConcurrency: intValue(data['downloadConcurrency']),
         downloadBySource: data['downloadBySource'] == true,
+        filterHlsAds: data['filterHlsAds'] != false,
         warning: data['warning'] as String? ?? '',
         systemProxyStatus: data['systemProxyStatus'] as String? ?? '',
       );
@@ -37,12 +39,14 @@ class ResourceSettings {
     int? catalogConcurrency,
     int? downloadConcurrency,
     bool? downloadBySource,
+    bool? filterHlsAds,
   }) => ResourceSettings(
     proxyMode: proxyMode ?? this.proxyMode,
     proxyUrl: proxyUrl ?? this.proxyUrl,
     catalogConcurrency: catalogConcurrency ?? this.catalogConcurrency,
     downloadConcurrency: downloadConcurrency ?? this.downloadConcurrency,
     downloadBySource: downloadBySource ?? this.downloadBySource,
+    filterHlsAds: filterHlsAds ?? this.filterHlsAds,
     warning: warning,
     systemProxyStatus: systemProxyStatus,
   );
@@ -53,6 +57,7 @@ class ResourceSettings {
     'catalogConcurrency': catalogConcurrency,
     'downloadConcurrency': downloadConcurrency,
     'downloadBySource': downloadBySource,
+    'filterHlsAds': filterHlsAds,
   };
 }
 
