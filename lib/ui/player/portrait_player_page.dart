@@ -598,35 +598,29 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
                     setState(_wake);
                     session.togglePlayback();
                   },
-                  // 缓冲弧嵌在按钮圆内，与图标叠放：不独立成层，就不会
-                  // 出现「光圈压偏在按钮下方」的错位感。
+                  // 缓冲时圆底与暂停图标一起淡出，只留一圈 56 的光环——与起播等待态
+                  // 的「第 N 集 + 56 光环」同尺寸。以前这里是 72 圆底 + 54 光环 +
+                  // 暂停图标，从等待态切过来会「小圈闪一下、变成带暂停按钮的大圈」。
                   child: SizedBox(
                     width: 92,
                     height: 92,
-                    child: Center(
-                      child: AnimatedContainer(
-                        duration: Motion.of(context, Motion.short),
-                        width: 72,
-                        height: 72,
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: .38),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: .22),
-                          ),
-                        ),
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            // 缓冲弧嵌在按钮圆内（54dp、无辉光）：不再跟按钮
-                            // 抢位置，也不会溢出圆形边框。
-                            if (session.stalled)
-                              const IgnorePointer(
-                                child: LoadingHalo(size: 54, glow: false),
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        AnimatedOpacity(
+                          opacity: session.stalled ? 0 : 1,
+                          duration: Motion.of(context, Motion.short),
+                          child: Container(
+                            width: 72,
+                            height: 72,
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: .38),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: .22),
                               ),
-                            AnimatedOpacity(
-                              opacity: session.stalled ? .38 : 1,
-                              duration: Motion.of(context, Motion.short),
+                            ),
+                            child: Center(
                               child: AnimatedSwitcher(
                                 duration: Motion.of(context, Motion.short),
                                 transitionBuilder: (child, animation) =>
@@ -647,9 +641,13 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
                                 ),
                               ),
                             ),
-                          ],
+                          ),
                         ),
-                      ),
+                        if (session.stalled)
+                          const IgnorePointer(
+                            child: LoadingHalo(size: 56, glow: false),
+                          ),
+                      ],
                     ),
                   ),
                 ),

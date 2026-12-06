@@ -930,56 +930,54 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                 _scheduleHide();
                 session.togglePlayback();
               },
-              // 缓冲弧嵌在按钮圆内（50dp、无辉光），不再独立成层抢位置。
+              // 缓冲时圆底与暂停图标一起淡出，只留 56 光环，与起播等待态同尺寸。
+              // 原来 66 圆底 + 50 光环 + 暂停图标，从等待态切过来会「小圈闪一下变大圈」。
               child: SizedBox(
                 width: 90,
                 height: 90,
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    Container(
-                      width: 66,
-                      height: 66,
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: .38),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: .22),
+                    AnimatedOpacity(
+                      opacity: session.stalled ? 0 : 1,
+                      duration: const Duration(milliseconds: 160),
+                      child: Container(
+                        width: 66,
+                        height: 66,
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: .38),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: .22),
+                          ),
                         ),
-                      ),
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          if (session.stalled)
-                            const IgnorePointer(
-                              child: LoadingHalo(size: 50, glow: false),
-                            ),
-                          AnimatedOpacity(
-                            opacity: session.stalled ? .38 : 1,
+                        child: Center(
+                          child: AnimatedSwitcher(
                             duration: const Duration(milliseconds: 160),
-                            child: AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 160),
-                              transitionBuilder: (child, animation) =>
-                                  ScaleTransition(
-                                    scale: animation,
-                                    child: FadeTransition(
-                                      opacity: animation,
-                                      child: child,
-                                    ),
+                            transitionBuilder: (child, animation) =>
+                                ScaleTransition(
+                                  scale: animation,
+                                  child: FadeTransition(
+                                    opacity: animation,
+                                    child: child,
                                   ),
-                              child: Icon(
-                                session.paused
-                                    ? Icons.play_arrow_rounded
-                                    : Icons.pause_rounded,
-                                key: ValueKey(session.paused),
-                                size: 40,
-                                color: Colors.white.withValues(alpha: .92),
-                              ),
+                                ),
+                            child: Icon(
+                              session.paused
+                                  ? Icons.play_arrow_rounded
+                                  : Icons.pause_rounded,
+                              key: ValueKey(session.paused),
+                              size: 40,
+                              color: Colors.white.withValues(alpha: .92),
                             ),
                           ),
-                        ],
+                        ),
                       ),
                     ),
+                    if (session.stalled)
+                      const IgnorePointer(
+                        child: LoadingHalo(size: 56, glow: false),
+                      ),
                   ],
                 ),
               ),
