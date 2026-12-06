@@ -629,8 +629,10 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
                           opacity: buffering ? 0 : 1,
                           duration: Motion.of(context, Motion.short),
                           child: Container(
-                            width: 72,
-                            height: 72,
+                            // 与加载光环同直径(56)：等待态是空圈，播放态是同一圈里
+                            // 塞入暂停/播放图标，尺寸不变，就不会「小圈突然变大圈」。
+                            width: 56,
+                            height: 56,
                             decoration: BoxDecoration(
                               color: Colors.black.withValues(alpha: .38),
                               shape: BoxShape.circle,
@@ -654,7 +656,7 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
                                       ? Icons.play_arrow_rounded
                                       : Icons.pause_rounded,
                                   key: ValueKey(session.paused),
-                                  size: 44,
+                                  size: 26,
                                   color: Colors.white.withValues(alpha: .92),
                                 ),
                               ),

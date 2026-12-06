@@ -946,8 +946,9 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                       opacity: buffering ? 0 : 1,
                       duration: const Duration(milliseconds: 160),
                       child: Container(
-                        width: 66,
-                        height: 66,
+                        // 与加载光环同直径(56)：等待态空圈、播放态同一圈放图标。
+                        width: 56,
+                        height: 56,
                         decoration: BoxDecoration(
                           color: Colors.black.withValues(alpha: .38),
                           shape: BoxShape.circle,
@@ -971,7 +972,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                                   ? Icons.play_arrow_rounded
                                   : Icons.pause_rounded,
                               key: ValueKey(session.paused),
-                              size: 40,
+                              size: 26,
                               color: Colors.white.withValues(alpha: .92),
                             ),
                           ),
