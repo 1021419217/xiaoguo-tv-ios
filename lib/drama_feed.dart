@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import 'models.dart';
@@ -16,6 +18,13 @@ class DramaFeed extends ChangeNotifier {
   // 用户主动刷新（下拉/刷新按钮）单独标记：这类刷新即便已有内容也要显示
   // 进度条，否则「下拉一下圆圈闪过、界面毫无反应」。与首屏/切源加载区分。
   bool _refreshing = false;
+  // 用户主动刷新的进度条最短可见时间。有的源命中缓存/本地抓取几十毫秒就返回，
+  // _refreshing 只成立几十毫秒，AnimatedOpacity 连淡入都没走完就收回，
+  // 表现就是「这个源刷新完全没有进度条」（换网络站 1~2 秒就能看见）。
+  // 只对 force=true 生效：首屏/切源仍按「有内容就不亮」，不会回到「一直在转」。
+  static const _minProgress = Duration(milliseconds: 700);
+  bool _progressHold = false;
+  Timer? _progressTimer;
   bool _hasMore = false;
   String _error = '';
   int _next = 1;
@@ -29,8 +38,10 @@ class DramaFeed extends ChangeNotifier {
   bool get refreshing => _refreshing;
   /// 进度条是否该显示：
   /// - 首屏/切源：还没内容时才亮，内容一出立即收（避免进度条空跑）；
-  /// - 用户主动刷新：即便已有内容也亮，让「下拉一下」有明确反馈。
-  bool get showProgress => _refreshing || (_loading && _items.isEmpty);
+  /// - 用户主动刷新：即便已有内容也亮，让「下拉一下」有明确反馈；
+  ///   并保底 700ms，源再快也能看见。
+  bool get showProgress =>
+      _progressHold || _refreshing || (_loading && _items.isEmpty);
   bool get hasMore => _hasMore;
   String get error => _error;
   bool get canLoadMore =>
@@ -42,6 +53,7 @@ class DramaFeed extends ChangeNotifier {
     _loadingMore = false;
     // force=true 来自用户下拉/刷新按钮；首屏切源的 reload 是 force=false。
     _refreshing = force;
+    if (force) _holdProgress();
     _error = '';
     _notify();
     if (!force && cached != null) {
@@ -120,6 +132,17 @@ class DramaFeed extends ChangeNotifier {
     _error = page.warning;
   }
 
+  /// 用户主动刷新时把进度条保底亮满 [_minProgress]（见字段注释）。
+  /// 请求本身更慢时由 _refreshing 继续支撑，这里到期不影响。
+  void _holdProgress() {
+    _progressHold = true;
+    _progressTimer?.cancel();
+    _progressTimer = Timer(_minProgress, () {
+      _progressHold = false;
+      _notify();
+    });
+  }
+
   void _notify() {
     if (!_disposed) notifyListeners();
   }
@@ -127,6 +150,7 @@ class DramaFeed extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _progressTimer?.cancel();
     _generation++;
     super.dispose();
   }
