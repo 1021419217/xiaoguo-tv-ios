@@ -853,7 +853,10 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
       child: DecoratedBox(
         // 阴影必须画在 ClipRRect 之外：上一版留在里面，被圆角裁掉，等于没阴影。
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(28),
+          // 爱短剧源码 :291 `.ymDockSurface(Capsule(style: .continuous))` —— 底栏外框是
+          // 纯胶囊，半径 = 高度/2 = 64/2 = 32。之前用 28 是圆角矩形（28 < 32），
+          // 与内部半圆的指示器永远不可能同心，这就是“弧度对不上”的根。
+          borderRadius: BorderRadius.circular(32),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.34),
@@ -869,7 +872,7 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
           ],
         ),
         child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(32),
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
           child: LayoutBuilder(
@@ -944,7 +947,11 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
                             child: pill,
                           ),
                           child: Container(
-                            margin: const EdgeInsets.symmetric(horizontal: 3),
+                            // 爱短剧 :369 选中指示器同样用 `Capsule()`，半径 = 半高。
+                            // 外框 r32 @ h64，内框 r25 @ h50（上下留白 7），左右留白也 7：
+                            // 外框圆心 (32,32)，内框圆心 (7+25, 7+25) = (32,32) ——
+                            // 严格同心，两圈弧处处等距 7pt，与爱短剧完全同构。
+                            margin: const EdgeInsets.symmetric(horizontal: 7),
                             decoration: ShapeDecoration(
                               shape: const StadiumBorder(),
                               color: dark
