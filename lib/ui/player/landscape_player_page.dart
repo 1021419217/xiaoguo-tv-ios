@@ -912,6 +912,8 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
     final session = _session;
     final visible = _visible || _pinned;
     final shown = session.ready && visible;
+    // 同竖屏：首帧出来之前（!started）也归入缓冲态，只显示 56 光环。
+    final buffering = !session.started || session.stalled;
     return Center(
       child: IgnorePointer(
         ignoring: !shown,
@@ -939,7 +941,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                   alignment: Alignment.center,
                   children: [
                     AnimatedOpacity(
-                      opacity: session.stalled ? 0 : 1,
+                      opacity: buffering ? 0 : 1,
                       duration: const Duration(milliseconds: 160),
                       child: Container(
                         width: 66,
@@ -974,7 +976,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                         ),
                       ),
                     ),
-                    if (session.stalled)
+                    if (buffering)
                       const IgnorePointer(
                         child: LoadingHalo(size: 56, glow: false),
                       ),

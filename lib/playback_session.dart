@@ -239,6 +239,12 @@ class PlaybackSession extends ChangeNotifier {
 
   bool get stalled => _stalled;
 
+  /// 播放位置真正推进过（已经出过画面）。
+  /// `ready` 只表示「没有 loading、没有错误」，它成立时首帧往往还没出来，
+  /// 那一瞬间中央键会按「正常播放」渲染成大圈 + 暂停图标，看着就像
+  /// 「小圈闪一下变大圈」。起播阶段应该用这个来判断「真的播起来了没有」。
+  bool get started => _positionAdvanced;
+
   bool get paused => !_playIntent;
   bool get boosting => _boosting;
   bool get boostLocked => _boostLocked;

@@ -484,6 +484,10 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
         ? session.standby
         : null;
     final waiting = player == null || current && session.loading;
+    // 起播阶段（ready 但首帧还没出）：中央键不能按「正常播放」渲染成大圈，
+    // 否则就是用户看到的「小圈闪一下变成带暂停按钮的大圈」。
+    final buffering =
+        !waiting && (!session.ready || session.stalled || !session.started);
     return Listener(
       onPointerSignal: _wheel,
       child: Stack(
@@ -608,7 +612,7 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
                       alignment: Alignment.center,
                       children: [
                         AnimatedOpacity(
-                          opacity: session.stalled ? 0 : 1,
+                          opacity: buffering ? 0 : 1,
                           duration: Motion.of(context, Motion.short),
                           child: Container(
                             width: 72,
@@ -643,7 +647,7 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
                             ),
                           ),
                         ),
-                        if (session.stalled)
+                        if (buffering)
                           const IgnorePointer(
                             child: LoadingHalo(size: 56, glow: false),
                           ),
