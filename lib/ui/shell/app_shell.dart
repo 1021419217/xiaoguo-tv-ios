@@ -945,7 +945,7 @@ Path _crayonPath(_CrayonGlyph glyph, double s) {
     for (final pt in pts.skip(1)) {
       p.lineTo(pt.$1 * s, pt.$2 * s);
     }
-    if (close) p.closeSubpath();
+    if (close) p.close();
   }
 
   switch (glyph) {
@@ -1091,8 +1091,10 @@ class _CrayonTabIconState extends State<_CrayonTabIcon>
   );
 
   // 爱短剧 withAnimation(.easeOut(duration: 0.38)) { drawn = 1 }。
-  late final Animation<double> _drawn =
-      CurvedAnimation(parent: _draw, curve: Curves.easeOut);
+  // Tween(0.08→1) 保证起笔正好是 8%（直接用 CurvedAnimation 会变成 easeOut(0.08)≈0.15）。
+  late final Animation<double> _drawn = Tween<double>(begin: 0.08, end: 1.0).animate(
+    CurvedAnimation(parent: _draw, curve: Curves.easeOut),
+  );
 
   @override
   void didUpdateWidget(covariant _CrayonTabIcon old) {
