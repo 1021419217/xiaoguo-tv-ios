@@ -843,25 +843,23 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
     final index = widget.tabs.indexOf(widget.selected);
     final count = widget.tabs.length;
 
-    // 玻璃胶囊：下沉 22pt ≈ 3.4mm，更贴屏幕底边；Transform 不改布局尺寸，
-    // 顶栏/列表仍按 Scaffold 原高度留位。
-    return Transform.translate(
-      offset: const Offset(0, 22),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(28),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final itemWidth = count == 0 ? 0.0 : constraints.maxWidth / count;
-                return Container(
-                  height: 64,
-                  decoration: BoxDecoration(
-                    color: dark
-                        ? const Color(0xF20A0A0C)
-                        : Colors.white.withValues(alpha: 0.82),
+    // 玻璃胶囊：不再额外下沉。Scaffold.bottomNavigationBar 自带 SafeArea，
+    // 胶囊 64pt 高度已含图标与文字；之前叠加 22pt 下沉导致底部被屏幕裁切（只显示一半）。
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(28),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final itemWidth = count == 0 ? 0.0 : constraints.maxWidth / count;
+              return Container(
+                height: 64,
+                decoration: BoxDecoration(
+                  color: dark
+                      ? const Color(0x990A0A0C)
+                      : Colors.white.withValues(alpha: 0.80),
                     borderRadius: BorderRadius.circular(28),
                     border: Border.all(
                       color: dark
@@ -923,9 +921,8 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
                       ),
                     ],
                   ),
-                );
-              },
-            ),
+              );
+            },
           ),
         ),
       ),
