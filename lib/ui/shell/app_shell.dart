@@ -850,33 +850,82 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
     // 故 13.5 + 24 - 8 ≈ 29.5pt，回到旧版同款间距（贴近但不压住小白条）。
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-      child: ClipRRect(
+      child: DecoratedBox(
+        // 阴影必须画在 ClipRRect 之外：上一版留在里面，被圆角裁掉，等于没阴影。
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.34),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
+            ),
+            // 贴地短阴影：压住下沿，玻璃才有厚度而不是飘在画面上。
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.16),
+              blurRadius: 3,
+              offset: const Offset(0, 1),
+            ),
+          ],
+        ),
+        child: ClipRRect(
         borderRadius: BorderRadius.circular(28),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final itemWidth = count == 0 ? 0.0 : constraints.maxWidth / count;
               return Container(
                 height: 64,
-                decoration: BoxDecoration(
-                  // 爱短剧 YMDockSurface：超薄毛玻璃(.ultraThinMaterial)提亮 + 低透明度灰。
-                  // Flutter 无原生 material，用上层 blur + 半透明白提亮模拟：深色下从
-                  // 原来 60% 近黑(实测亮度19)提到约 80，透出背后画面，不再黑乎乎。
-                  color: dark
-                      ? Colors.white.withValues(alpha: 0.13)
-                      : const Color(0xFFFBF9F5).withValues(alpha: 0.84),
-                    borderRadius: BorderRadius.circular(28),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.30),
-                        blurRadius: 14,
-                        offset: const Offset(0, 6),
+                child: Stack(
+                  children: [
+                    // ① 压暗层：暖调深色(0x1C1815) 38%。
+                    // 上一版直接铺 13% 纯白，等于给背后画面蒙一层白雾 → 泛白、发灰、
+                    // 像脏玻璃。iOS 玻璃的做法相反：先压暗，让原画面的色彩透出来。
+                    Positioned.fill(
+                      child: ColoredBox(
+                        color: dark
+                            ? const Color(0xFF1C1815).withValues(alpha: 0.38)
+                            : const Color(0xFFFBF9F5).withValues(alpha: 0.90),
                       ),
-                    ],
-                  ),
-                  child: Stack(
-                    children: [
+                    ),
+                    // ② 受光层：只有顶部有光，45% 处衰减到 0，底部再轻微压暗。
+                    // 均匀铺白就是发灰的根源；玻璃的亮只在边缘。
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: dark
+                                ? [
+                                    Colors.white.withValues(alpha: 0.09),
+                                    Colors.white.withValues(alpha: 0.0),
+                                    Colors.black.withValues(alpha: 0.07),
+                                  ]
+                                : [
+                                    Colors.white.withValues(alpha: 0.50),
+                                    Colors.white.withValues(alpha: 0.0),
+                                  ],
+                            stops: dark
+                                ? const [0.0, 0.45, 1.0]
+                                : const [0.0, 1.0],
+                          ),
+                        ),
+                      ),
+                    ),
+                    // ③ 顶部内高光 0.8pt：玻璃被天光照到的那条极细亮线，替代上一版
+                    // 被嫌丑的虚线描边（虚线太抢眼、还显脏）。这是"高级感"的关键一笔。
+                    if (dark)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        top: 0,
+                        child: Container(
+                          height: 0.8,
+                          color: Colors.white.withValues(alpha: 0.16),
+                        ),
+                      ),
                       // 滑动胶囊指示器：matchedGeometryEffect 的 Flutter 等价实现，
                       // 用 LayoutBuilder 的真实像素宽度精确定位，避免按比例位移带来的偏差。
                       AnimatedPositioned(
@@ -919,66 +968,16 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
                             ),
                         ],
                       ),
-                      // 爱短剧 YMDockSurface 的虚线描边：white 0.13 / dash [6,4] / 1pt。
-                      // 覆盖在最上层但不拦截点击，让玻璃边缘更精致、不那么死黑。
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: CustomPaint(
-                            painter: _CapsuleDashPainter(
-                              color: dark
-                                  ? Colors.white.withValues(alpha: 0.13)
-                                  : Colors.black.withValues(alpha: 0.09),
-                            ),
-                          ),
-                        ),
-                      ),
                     ],
                   ),
               );
             },
           ),
         ),
+        ),
       ),
     );
   }
-}
-
-/// 爱短剧 YMDockSurface 的胶囊虚线描边：沿 StadiumBorder 周长按 dash [6,4] 画段。
-/// 用 PathMetrics.getTangentForOffset 取每段起止点，只依赖 dart:ui 稳定 API。
-class _CapsuleDashPainter extends CustomPainter {
-  const _CapsuleDashPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rrect = RRect.fromRectAndRadius(
-      Offset.zero & size,
-      Radius.circular(size.height / 2),
-    );
-    final path = Path()..addRRect(rrect);
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0;
-    const dash = 6.0;
-    const gap = 4.0;
-    for (final metric in path.computeMetrics()) {
-      var offset = 0.0;
-      while (offset < metric.length) {
-        final end = (offset + dash).clamp(0.0, metric.length);
-        final startT = metric.getTangentForOffset(offset);
-        final endT = metric.getTangentForOffset(end);
-        if (startT != null && endT != null) {
-          canvas.drawLine(startT.position, endT.position, paint);
-        }
-        offset += dash + gap;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _CapsuleDashPainter old) => old.color != color;
 }
 
 /// 爱短剧 YMTabGlyph 手绘蜡笔字形（1:1 搬运）：归一化 0..1 坐标后按 size 缩放。
