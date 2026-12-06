@@ -451,7 +451,8 @@ class _ModulesPageState extends State<ModulesPage>
   );
 
   Widget _list(List<Widget> children) => ListView.separated(
-    padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+    // 底栏中线以下是遮罩（56pt），底部留白必须大于它，否则最后一条下沿被切。
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 64),
     itemCount: children.length,
     itemBuilder: (_, index) => children[index],
     separatorBuilder: (_, _) => const SizedBox(height: 6),
@@ -573,7 +574,7 @@ class _ModulesPageState extends State<ModulesPage>
                 children: topCards,
               ),
             ),
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 64),
             buildDefaultDragHandles: false,
             itemCount: modules.length,
             onReorder: _reorder,

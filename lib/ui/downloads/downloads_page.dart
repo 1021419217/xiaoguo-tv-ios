@@ -874,7 +874,8 @@ class _DownloadsPageState extends State<DownloadsPage>
                       );
                     },
                   ),
-                  SliverPadding(padding: const EdgeInsets.only(bottom: 32)),
+                  // 底栏中线以下是遮罩（56pt），32 会在中线处切掉最后一条下沿。
+                  SliverPadding(padding: const EdgeInsets.only(bottom: 64)),
                 ],
               );
             }

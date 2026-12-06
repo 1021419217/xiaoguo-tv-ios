@@ -724,9 +724,11 @@ class _HistoryPageState extends State<HistoryPage> {
           SliverPadding(
             padding: EdgeInsets.only(
               // 管理态底栏更高，多留一截避免最后一行被压住。
+              // 非管理态要给底栏中线遮罩让位（遮罩 56pt），32 会在中线处
+              // 切掉最后一条的下沿，故提到 64 留 8pt 余量。
               bottom: v.selection != null
                   ? 108
-                  : (AppScope.of(context).television ? 27 : 32),
+                  : (AppScope.of(context).television ? 27 : 64),
             ),
           ),
           ],

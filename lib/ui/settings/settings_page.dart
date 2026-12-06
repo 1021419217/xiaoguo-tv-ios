@@ -40,7 +40,7 @@ void openUsers(BuildContext context, LocalStore store) => openPage<void>(
       : Scaffold(
           appBar: AppBar(title: Text(SettingsGroup.users.label)),
           body: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 64),
             children: [
               UsersView(
                 store: store,
@@ -103,7 +103,8 @@ class _ProxySettingsPageState extends State<_ProxySettingsPage> {
       child: Padding(
         padding: const EdgeInsets.only(top: kToolbarHeight),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          // 底栏中线以下是遮罩（56pt），所以底部留白要大于它。
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 64),
           children: [
             SettingsSection(
               group: SettingsGroup.proxy,
