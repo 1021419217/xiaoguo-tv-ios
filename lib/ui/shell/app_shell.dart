@@ -848,7 +848,22 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
     // 底部留 24pt：旧版「通栏 NavigationBar + 22pt 下沉」实测文字底到小白条约
     // 30pt；新胶囊内文字底距胶囊底约 13.5pt、小白条顶距屏幕底约 8pt，
     // 故 13.5 + 24 - 8 ≈ 29.5pt，回到旧版同款间距（贴近但不压住小白条）。
-    return Padding(
+    return Stack(
+      children: [
+        // 底栏中线以下铺实色遮罩（对齐爱短剧）：内容滚到这里就被盖住，
+        // 不再从胶囊下半部透出来，玻璃背后只剩干净的软件底色。
+        // 高度 = 胶囊底距屏幕底 24 + 半个胶囊高 32 = 56，正好落在胶囊中线。
+        // 盖在页面内容之上、胶囊之下，所以胶囊上半部仍能透出滚动的封面。
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: 56,
+          child: IgnorePointer(
+            child: ColoredBox(color: colors.surface),
+          ),
+        ),
+        Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
       child: DecoratedBox(
         // 阴影必须画在 ClipRRect 之外：上一版留在里面，被圆角裁掉，等于没阴影。
@@ -996,6 +1011,8 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
         ),
         ),
       ),
+      ),
+      ],
     );
   }
 }
