@@ -917,16 +917,29 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
                         ),
                       ),
                     ),
-                    // ③ 顶部内高光 0.8pt：玻璃被天光照到的那条极细亮线，替代上一版
-                    // 被嫌丑的虚线描边（虚线太抢眼、还显脏）。这是"高级感"的关键一笔。
+                    // ③ 顶部内高光：玻璃被光照到的边缘反光，但改成横向渐隐的柔光。
+                    // 原来是整条 0.8pt 白色 0.16 的硬线：首页背后是明亮海报时刚好，
+                    // 可切到纯黑背景（历史页）时胶囊主体几乎全黑，只剩这条硬线，
+                    // 看着就是一道突兀的白光横条——硬线的亮度不随背景变化，属设计缺陷。
+                    // 现在两端 20% 内淡出到 0、峰值降到 0.09，黑背景下自然消隐。
                     if (dark)
                       Positioned(
                         left: 0,
                         right: 0,
                         top: 0,
                         child: Container(
-                          height: 0.8,
-                          color: Colors.white.withValues(alpha: 0.16),
+                          height: 1,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                Colors.white.withValues(alpha: 0.0),
+                                Colors.white.withValues(alpha: 0.09),
+                                Colors.white.withValues(alpha: 0.09),
+                                Colors.white.withValues(alpha: 0.0),
+                              ],
+                              stops: const [0.0, 0.2, 0.8, 1.0],
+                            ),
+                          ),
                         ),
                       ),
                       // 滑动胶囊指示器：matchedGeometryEffect 的 Flutter 等价实现，
