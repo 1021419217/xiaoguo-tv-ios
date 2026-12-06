@@ -857,15 +857,15 @@ class ExplorePageState extends State<ExplorePage> {
               top: 0,
               child: IgnorePointer(
                 child: ExcludeSemantics(
-                  // 只在「还没有内容可看」时显示这条进度条；内容一出立即收起，
-                  // 不再出现「内容已显示、顶部这条还在跑」。
-                  excluding: !(feed.loading && feed.items.isEmpty),
+                  // 首屏没内容时亮、内容一出立即收；用户主动下拉刷新
+                  // 即便已有内容也亮，让「下拉一下」有明确反馈（showProgress）。
+                  excluding: !feed.showProgress,
                   child: AnimatedOpacity(
-                    opacity: feed.loading && feed.items.isEmpty ? 1 : 0,
+                    opacity: feed.showProgress ? 1 : 0,
                     duration: Motion.of(context, Motion.medium),
                     curve: Motion.standard,
                     child: TickerMode(
-                      enabled: feed.loading && feed.items.isEmpty,
+                      enabled: feed.showProgress,
                       child: const LinearProgressIndicator(minHeight: 2),
                     ),
                   ),

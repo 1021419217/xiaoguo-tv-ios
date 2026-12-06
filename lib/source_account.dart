@@ -7,6 +7,18 @@ bool sourceAccountAvailable(String source) {
   return site.available && site.account;
 }
 
+/// 站点验证凭据的登录态摘要，供「站源账号」卡片显示。不含 cookie 值本身。
+class SourceLoginStatus {
+  const SourceLoginStatus({this.loggedIn = false, this.userName = ''});
+  factory SourceLoginStatus.fromJson(Map<String, dynamic> json) =>
+      SourceLoginStatus(
+        loggedIn: json['loggedIn'] == true,
+        userName: (json['userName'] as String? ?? '').trim(),
+      );
+  final bool loggedIn;
+  final String userName;
+}
+
 bool validAccountRegisterUrl(String raw) {
   final uri = Uri.tryParse(raw.trim());
   return uri != null &&

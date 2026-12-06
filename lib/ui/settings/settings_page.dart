@@ -17,6 +17,7 @@ import '../widgets/group_card.dart';
 import 'appearance_settings.dart';
 import 'settings_rows.dart';
 import 'settings_sections.dart';
+import 'sources_view.dart';
 
 typedef _Subpage = ({String title, WidgetBuilder body});
 
@@ -154,6 +155,7 @@ class _SettingsPageState extends State<SettingsPage> {
     traversalEdgeBehavior: TraversalEdgeBehavior.parentScope,
   );
   final _groupFocus = [for (final _ in SettingsGroup.values) FocusNode()];
+  final _accountFocus = FocusNode(debugLabel: 'settings-source-accounts');
   late var _group = widget.initialGroup;
   _Subpage? _subpage;
   FocusNode? _opener;
@@ -176,6 +178,7 @@ class _SettingsPageState extends State<SettingsPage> {
     for (final node in _groupFocus) {
       node.dispose();
     }
+    _accountFocus.dispose();
     super.dispose();
   }
 
@@ -394,6 +397,13 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                   ),
                   SettingsTile(
+                    icon: Icons.manage_accounts_outlined,
+                    iconColor: _tileColors[3],
+                    title: '站源账号',
+                    subtitle: '登录需要账号的站源（通用登录）',
+                    onTap: _openSourceAccounts,
+                  ),
+                  SettingsTile(
                     icon: SettingsGroup.diagnostics.icon,
                     iconColor: _tileColors[2],
                     title: SettingsGroup.diagnostics.label,
@@ -463,6 +473,33 @@ class _SettingsPageState extends State<SettingsPage> {
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
           children: [_section(group)],
         ),
+      ),
+    ),
+  );
+
+  /// 站源账号：通用登录入口。模块声明 account 能力后才会在里面列出登录按钮；
+  /// 没有此类站源时给出空态说明，避免用户以为改动没生效。
+  void _openSourceAccounts() => openPage<void>(
+    context,
+    (pageContext) => Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        surfaceTintColor: Colors.transparent,
+        flexibleSpace: const FrostedHeader(fill: true),
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 12),
+          child: BarButton(
+            icon: Icons.arrow_back_rounded,
+            tooltip: '返回',
+            onPressed: () => Navigator.pop(pageContext),
+          ),
+        ),
+        title: const GlassTitle(title: '站源账号'),
+      ),
+      body: SafeArea(
+        top: true,
+        bottom: false,
+        child: SourceAccountsView(store: widget.store),
       ),
     ),
   );
@@ -579,6 +616,18 @@ class _SettingsPageState extends State<SettingsPage> {
           onFocus: television ? () => _select(group) : null,
         ),
       ),
+    Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: _GroupItem(
+        key: const ValueKey('settings-source-accounts'),
+        label: '站源账号',
+        selected: false,
+        focusNode: _accountFocus,
+        autofocus: false,
+        onTap: _openSourceAccounts,
+        onFocus: null,
+      ),
+    ),
   ];
 
   Widget _detail(bool television) {

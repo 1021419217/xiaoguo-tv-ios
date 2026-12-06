@@ -99,6 +99,13 @@ abstract class AppRepository {
     required int startMs,
     required int durationMs,
   }) async => throw AppFailure('当前环境不支持弹幕');
+  /// 读取站点的登录态（不返回 cookie 值本身）与模块保存的用户名。
+  Future<SourceLoginStatus> challengeStatus(
+    String source,
+    String host,
+  ) async => const SourceLoginStatus();
+  /// 清除站点的验证凭据与模块缓存的用户名（账号卡片「退出」）。
+  Future<bool> clearChallenge(String source, String host) async => false;
   /// 保存 WebView 解站点验证拿到的 cookie 与真实 UA。
   Future<bool> saveChallenge(
     String host,
@@ -948,6 +955,28 @@ class NativeRepository extends AppRepository {
         SourceSite.fromJson(Map<String, dynamic>.from(row as Map)),
     ]);
     access?.sourcesChanged();
+  }
+
+  @override
+  Future<SourceLoginStatus> challengeStatus(String source, String host) async {
+    if (host.isEmpty) return const SourceLoginStatus();
+    final result = await _call({
+      'action': 'challengeStatus',
+      'source': source,
+      'host': host,
+    });
+    return SourceLoginStatus.fromJson(result);
+  }
+
+  @override
+  Future<bool> clearChallenge(String source, String host) async {
+    if (host.isEmpty) return false;
+    final result = await _call({
+      'action': 'clearChallenge',
+      'source': source,
+      'host': host,
+    });
+    return result['cleared'] == true;
   }
 
   @override

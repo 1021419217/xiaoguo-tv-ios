@@ -463,6 +463,25 @@ func nativeDispatch(input nativeInput) (any, error) {
 		return map[string]any{"saved": true}, nil
 	case "challenge":
 		return map[string]any{"cookie": ChallengeCookie(input.Host), "ua": ChallengeUserAgent(input.Host)}, nil
+	case "challengeStatus":
+		// 给「站源账号」卡片用：只回登录态和用户名，不回 cookie 值本身。
+		loggedIn := strings.TrimSpace(ChallengeCookie(input.Host)) != ""
+		name := ""
+		if data, err := engine.downloader.LoadState(
+			moduleStatePrefix + input.Source + "-accountName",
+		); err == nil {
+			name = strings.TrimSpace(string(data))
+		}
+		return map[string]any{"loggedIn": loggedIn, "userName": name}, nil
+	case "clearChallenge":
+		// 站源账号「退出」：清 cookie/UA 与模块缓存的用户名。
+		SetChallenge(input.Host, "", "")
+		_ = engine.downloader.SaveState(
+			moduleStatePrefix+input.Source+"-accountName", []byte{},
+		)
+		ClearWebPages()
+		_ = engine.downloader.SaveState(challengeCookieState, dumpChallengeCookies())
+		return map[string]any{"cleared": true}, nil
 	case "setWebPage":
 		// 验证过的 WebView 抓回的页面，模块取页时命中即用，绕开对不上的 TLS 指纹。
 		SetWebPage(input.PageURL, input.Body)

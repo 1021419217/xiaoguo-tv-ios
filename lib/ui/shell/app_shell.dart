@@ -75,14 +75,17 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell>
     with SingleTickerProviderStateMixin {
-  /// 底部 tab 切换过渡（全剧TV 同款）：easeOutCubic、方向性滑入 + 淡入 +
-  /// 轻微缩放，避免 IndexedStack 直接换页像卡了一下。
-  /// 初始停在完成态，切换时 forward(from: 0) 重播 320ms。
+  /// 底部 tab 切换过渡（爱短剧同款动效）：
+  /// ① 页面层 18pt 方向性滑入 + 淡入 + 轻微缩放；
+  /// ② 一层短促的暗色「阴影遮罩」从 0.28 扫到 0，制造柔和的压暗过渡；
+  /// ③ 曲线 cubic-bezier(0.32, 0.72, 0, 1)，420ms（见 DesignKit.continuityCapsule）。
+  /// 初始停在完成态，切换时 forward(from: 0) 重播；减少动画/电视端降为 150ms。
   late final AnimationController _tabAnim = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 320),
+    duration: const Duration(milliseconds: 420),
     value: 1.0,
   );
+  static const Cubic _tabCurve = Cubic(0.32, 0.72, 0, 1);
   int _tabDirection = 1;
 
   final _heroes = [
@@ -181,21 +184,38 @@ class _AppShellState extends State<AppShell>
     setState(() => _tab = tab);
   }
 
-  /// 只包裹绘制层（全剧TV 同款）：IndexedStack 仍保留各 tab 独立的
-  /// Navigator 栈与页面状态，动画期间新页从反侧滑入 22px、淡入并轻微
-  /// 放大回原尺寸，底栏与顶栏不动。
+  /// 只包裹绘制层：IndexedStack 仍保留各 tab 独立的 Navigator 栈与页面状态，
+  /// 动画期间新页从反侧滑入 18px（爱短剧同款）、淡入并轻微放大回原尺寸。
+  /// 另外叠一层短促的暗色遮罩，随切换从 0.28 淡出到 0，制造柔和的压暗过渡，
+  /// 也就是爱短剧切底栏时那层「阴影遮罩」的观感。底栏与顶栏不动。
   Widget _animatedPages(Widget child) => AnimatedBuilder(
     animation: _tabAnim,
     child: child,
     builder: (context, pages) {
-      final t = Curves.easeOutCubic.transform(_tabAnim.value);
-      final slide = (1 - t) * 22.0 * _tabDirection;
-      return Transform.translate(
-        offset: Offset(slide, 0),
-        child: Transform.scale(
-          scale: 0.99 + 0.01 * t,
-          child: Opacity(opacity: 0.6 + 0.4 * t, child: pages),
-        ),
+      final raw = _tabAnim.value;
+      final reduced = Motion.reduced(context);
+      final t = reduced ? 1.0 : _tabCurve.transform(raw);
+      final slide = (1 - t) * 18.0 * _tabDirection;
+      final veil = reduced ? 0.0 : (1 - raw) * 0.28;
+      return Stack(
+        fit: StackFit.passthrough,
+        children: [
+          Transform.translate(
+            offset: Offset(slide, 0),
+            child: Transform.scale(
+              scale: 0.99 + 0.01 * t,
+              child: Opacity(opacity: 0.6 + 0.4 * t, child: pages),
+            ),
+          ),
+          if (veil > 0.002)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: ColoredBox(
+                  color: Color(0xFF000000).withValues(alpha: veil),
+                ),
+              ),
+            ),
+        ],
       );
     },
   );
@@ -338,38 +358,15 @@ class _AppShellState extends State<AppShell>
         FormFactor.phone => Scaffold(
           body: pages,
           extendBody: true,
-          bottomNavigationBar: covered
-              ? null
-              : Transform.translate(
-                  // 底栏整体下沉 22pt ≈ 3.4mm（用户要求 3–4mm），更贴屏幕底边。
-                  // Transform 不改布局尺寸，Scaffold 仍按原高度留位，
-                  // 只把绘制与点击区域一起下移，顶栏/列表不受影响。
-                  offset: const Offset(0, 22),
-                  child: ClipRect(
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-                      child: NavigationBar(
-                        selectedIndex: tabs.indexOf(_tab),
-                        onDestinationSelected: (index) {
-                          unawaited(Haptics.tick());
-                          _tap(tabs[index]);
-                        },
-                        destinations: [
-                          for (final tab in tabs)
-                            NavigationDestination(
-                              key: ValueKey('nav-${tab.name}'),
-                              icon: _badged(tab, Icon(tab.icon)),
-                              selectedIcon: _badged(
-                                tab,
-                                Icon(tab.selectedIcon),
-                              ),
-                              label: tab.label,
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+          bottomNavigationBar: covered ? null : _GlassBottomBar(
+            tabs: tabs,
+            selected: _tab,
+            badged: _badged,
+            onTap: (tab) {
+              unawaited(Haptics.tick());
+              _tap(tab);
+            },
+          ),
         ),
         FormFactor.pad || FormFactor.window => _wide(pages),
         FormFactor.television => Scaffold(
@@ -759,6 +756,274 @@ class _FollowStandaloneState extends State<_FollowStandalone> {
     onExitUp: _focus.requestFocus,
     standalone: true,
   );
+}
+
+/// 爱短剧同款玻璃胶囊底栏。
+/// 相比 Material NavigationBar 额外提供三段动效：
+/// ① 选中胶囊在各项间滑动 + 点击瞬间挤压（x1.15 / y0.85，140ms 撑开 + 420ms 回弹）；
+/// ② 图标选中放大到 1.04，用弹簧曲线回弹（spring 0.30 / damping 0.68）；
+/// ③ 按下整项缩小到 0.94 + 透明度 0.85。
+/// 角标、无障碍、减少动画、电视降频全部沿用项目既有体系。
+class _GlassBottomBar extends StatefulWidget {
+  const _GlassBottomBar({
+    required this.tabs,
+    required this.selected,
+    required this.badged,
+    required this.onTap,
+  });
+
+  final List<AppTab> tabs;
+  final AppTab selected;
+  final Widget Function(AppTab tab, Widget icon) badged;
+  final ValueChanged<AppTab> onTap;
+
+  @override
+  State<_GlassBottomBar> createState() => _GlassBottomBarState();
+}
+
+class _GlassBottomBarState extends State<_GlassBottomBar>
+    with SingleTickerProviderStateMixin {
+  static const _capsuleCurve = Cubic(0.32, 0.72, 0, 1);
+  /// 弹簧回弹近似 spring(response: 0.30, dampingFraction: 0.68)。
+  static const _iconCurve = Curves.easeOutBack;
+
+  /// 胶囊挤压：token 防连点，140ms 撑开 → 420ms 回弹。
+  late final AnimationController _stretch = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 560),
+  );
+  late final Animation<double> _stretchX = TweenSequence<double>([
+    TweenSequenceItem(
+      tween: Tween(begin: 1.0, end: 1.15).chain(
+        CurveTween(curve: const Interval(0, 0.25, curve: Curves.easeOut)),
+      ),
+      weight: 25,
+    ),
+    TweenSequenceItem(
+      tween: Tween(begin: 1.15, end: 1.0).chain(
+        CurveTween(curve: const Interval(0, 1, curve: _capsuleCurve)),
+      ),
+      weight: 75,
+    ),
+  ]).animate(_stretch);
+  late final Animation<double> _stretchY = TweenSequence<double>([
+    TweenSequenceItem(
+      tween: Tween(begin: 1.0, end: 0.85).chain(
+        CurveTween(curve: const Interval(0, 0.25, curve: Curves.easeOut)),
+      ),
+      weight: 25,
+    ),
+    TweenSequenceItem(
+      tween: Tween(begin: 0.85, end: 1.0).chain(
+        CurveTween(curve: const Interval(0, 1, curve: _capsuleCurve)),
+      ),
+      weight: 75,
+    ),
+  ]).animate(_stretch);
+
+  @override
+  void dispose() {
+    _stretch.dispose();
+    super.dispose();
+  }
+
+  void _pick(AppTab tab) {
+    if (tab != widget.selected && !Motion.reduced(context)) {
+      _stretch.forward(from: 0);
+    }
+    widget.onTap(tab);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final reduced = Motion.reduced(context);
+    final index = widget.tabs.indexOf(widget.selected);
+    final count = widget.tabs.length;
+
+    // 玻璃胶囊：下沉 22pt ≈ 3.4mm，更贴屏幕底边；Transform 不改布局尺寸，
+    // 顶栏/列表仍按 Scaffold 原高度留位。
+    return Transform.translate(
+      offset: const Offset(0, 22),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(28),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final itemWidth = count == 0 ? 0.0 : constraints.maxWidth / count;
+                return Container(
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: dark
+                        ? const Color(0xF20A0A0C)
+                        : Colors.white.withValues(alpha: 0.82),
+                    borderRadius: BorderRadius.circular(28),
+                    border: Border.all(
+                      color: dark
+                          ? Colors.white.withValues(alpha: 0.10)
+                          : Colors.black.withValues(alpha: 0.06),
+                      width: 0.8,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.24),
+                        blurRadius: 18,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: Stack(
+                    children: [
+                      // 滑动胶囊指示器：matchedGeometryEffect 的 Flutter 等价实现，
+                      // 用 LayoutBuilder 的真实像素宽度精确定位，避免按比例位移带来的偏差。
+                      AnimatedPositioned(
+                        left: index * itemWidth,
+                        top: 7,
+                        bottom: 7,
+                        width: itemWidth,
+                        duration:
+                            Motion.of(context, const Duration(milliseconds: 420)),
+                        curve: _capsuleCurve,
+                        child: AnimatedBuilder(
+                          animation: _stretch,
+                          builder: (context, pill) => Transform.scale(
+                            scaleX: _stretchX.value,
+                            scaleY: _stretchY.value,
+                            child: pill,
+                          ),
+                          child: Container(
+                            margin: const EdgeInsets.symmetric(horizontal: 3),
+                            decoration: ShapeDecoration(
+                              shape: const StadiumBorder(),
+                              color: dark
+                                  ? Colors.white.withValues(alpha: 0.14)
+                                  : Colors.black.withValues(alpha: 0.08),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          for (final tab in widget.tabs)
+                            Expanded(
+                              child: _GlassBottomItem(
+                                tab: tab,
+                                selected: tab == widget.selected,
+                                badged: widget.badged,
+                                reduced: reduced,
+                                onTap: () => _pick(tab),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GlassBottomItem extends StatefulWidget {
+  const _GlassBottomItem({
+    required this.tab,
+    required this.selected,
+    required this.badged,
+    required this.reduced,
+    required this.onTap,
+  });
+
+  final AppTab tab;
+  final bool selected;
+  final Widget Function(AppTab tab, Widget icon) badged;
+  final bool reduced;
+  final VoidCallback onTap;
+
+  @override
+  State<_GlassBottomItem> createState() => _GlassBottomItemState();
+}
+
+class _GlassBottomItemState extends State<_GlassBottomItem> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final selected = widget.selected;
+    final color = selected ? colors.onSurface : colors.onSurfaceVariant;
+    final label = theme.textTheme.labelSmall?.copyWith(
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          color: color,
+        ) ??
+        TextStyle(color: color, fontSize: 11);
+
+    final icon = widget.badged(
+      widget.tab,
+      AnimatedScale(
+        scale: selected ? 1.04 : 1.0,
+        duration: Motion.of(context, const Duration(milliseconds: 300)),
+        curve: _GlassBottomBarState._iconCurve,
+        child: ToggleIconSwitcher(
+          child: Icon(
+            selected ? widget.tab.selectedIcon : widget.tab.icon,
+            key: ValueKey(selected),
+            color: color,
+            size: 22,
+          ),
+        ),
+      ),
+    );
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: GestureDetector(
+        key: ValueKey('nav-${widget.tab.name}'),
+        behavior: HitTestBehavior.opaque,
+        onTapDown: widget.reduced ? null : (_) => setState(() => _pressed = true),
+        onTapUp: widget.reduced
+            ? null
+            : (_) => setState(() => _pressed = false),
+        onTapCancel: widget.reduced
+            ? null
+            : () => setState(() => _pressed = false),
+        onTap: widget.onTap,
+        child: AnimatedScale(
+          scale: _pressed ? 0.94 : 1.0,
+          duration: Motion.of(context, const Duration(milliseconds: 160)),
+          curve: Curves.easeOut,
+          child: AnimatedOpacity(
+            opacity: _pressed ? 0.85 : 1.0,
+            duration: Motion.of(context, const Duration(milliseconds: 160)),
+            curve: Curves.easeOut,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: 2,
+              children: [
+                icon,
+                AnimatedDefaultTextStyle(
+                  duration: Motion.of(context, Motion.short),
+                  curve: Motion.standard,
+                  style: label,
+                  child: Text(widget.tab.label),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _DownloadBadge extends StatelessWidget {

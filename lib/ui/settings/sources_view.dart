@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../app_device.dart';
 import '../../local_store.dart';
 import '../../models.dart';
+import '../../verify_repair.dart';
 import '../app_scope.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/group_card.dart';
@@ -318,6 +320,131 @@ class _LatencyBadge extends StatelessWidget {
   }
 }
 
+/// 91porn 账号卡片：它的登录态是 WebView 过验证后的整站 cookie，
+/// 走的是 challengeCredential 而非通用 account 接口，所以单独做成一张卡。
+/// 逻辑参考 iDuanJu「我的」页：显示用户名 + 登录状态，能登录/退出。
+class _ChallengeAccountCard extends StatefulWidget {
+  const _ChallengeAccountCard({required this.admin});
+  final bool admin;
+
+  @override
+  State<_ChallengeAccountCard> createState() => _ChallengeAccountCardState();
+}
+
+class _ChallengeAccountCardState extends State<_ChallengeAccountCard> {
+  static const _source = 'p91';
+  static const _host = 'www.91porn.com';
+
+  SourceLoginStatus _status = const SourceLoginStatus();
+  bool _busy = false;
+  bool _checked = false;
+
+  AppRepository get _repository => AppScope.of(context).repository;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
+  }
+
+  Future<void> _refresh() async {
+    final status = await _repository.challengeStatus(_source, _host).catchError(
+      (_) => const SourceLoginStatus(),
+    );
+    if (mounted) setState(() { _status = status; _checked = true; });
+  }
+
+  Future<void> _login() async {
+    if (!widget.admin) return;
+    setState(() => _busy = true);
+    try {
+      // 只有首页是年龄确认、不触发 Cloudflare，和发现页一致用被拦下的 URL。
+      final blocked = await _repository.blockedUrl(_host);
+      final verifyUrl = blocked.isNotEmpty ? blocked : 'https://$_host/';
+      final solved = await AppDevice.solveChallenge(verifyUrl, _host);
+      if (solved == null) {
+        if (mounted) _say('没有拿到通行 cookie，可以再点一次「去登录」');
+        return;
+      }
+      final saved = await _repository.saveChallenge(
+        _host,
+        solved.cookie,
+        userAgent: solved.userAgent,
+      );
+      if (!saved && mounted) {
+        _say('验证结果没能写入，请再试一次');
+        return;
+      }
+      // 让模块下一次请求能命中刚验证过的页面，避免登录完仍旧 403。
+      await primeVerifyPages(_repository, [verifyUrl], _host);
+      await _refresh();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _logout() async {
+    if (!widget.admin) return;
+    setState(() => _busy = true);
+    try {
+      await _repository.clearChallenge(_source, _host);
+      await _refresh();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _say(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(text), behavior: SnackBarBehavior.floating),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final loggedIn = _status.loggedIn;
+    final name = _status.userName;
+    return SettingsCard(
+      children: [
+        ListTile(
+          leading: CircleAvatar(
+            backgroundColor: colors.primary.withValues(alpha: 0.14),
+            child: Icon(Icons.person_rounded, color: colors.primary, size: 22),
+          ),
+          title: Text(
+            loggedIn && name.isNotEmpty ? name : '91Porn',
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+          ),
+          subtitle: Text(
+            !_checked
+                ? '正在读取登录状态…'
+                : loggedIn
+                ? '登录状态有效，可访问最新视频'
+                : '未登录 · 仅可浏览 7 天前的视频',
+            style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+          ),
+          trailing: _busy
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : FocusRing(
+                  radius: 20,
+                  child: FilledButton.tonalIcon(
+                    onPressed: widget.admin ? (loggedIn ? _logout : _login) : null,
+                    icon: Icon(loggedIn ? Icons.logout_rounded : Icons.login_rounded, size: 17),
+                    label: Text(loggedIn ? '退出' : '登录'),
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
 class SourceAccountsView extends StatelessWidget {
   const SourceAccountsView({super.key, required this.store});
   final LocalStore store;
@@ -330,6 +457,8 @@ class SourceAccountsView extends StatelessWidget {
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
+          _ChallengeAccountCard(admin: admin),
+          const SizedBox(height: 12),
           if (!admin) ...[
             const _Note('需要管理员才能登录或退出站源账号'),
             const SizedBox(height: 12),
@@ -346,7 +475,11 @@ class SourceAccountsView extends StatelessWidget {
                 ],
               ),
             if (!SourceSite.values.any((s) => s.account))
-              const _Note('没有已安装且需要登录的站源'),
+              const _Note(
+                '通用登录已就绪。当前已安装的站源都不需要账号登录，'
+                '所以这里暂时是空的；以后安装了需要登录的站源，'
+                '登录入口会自动出现在这里和对应模块的卡片上。',
+              ),
           ],
         ],
       );

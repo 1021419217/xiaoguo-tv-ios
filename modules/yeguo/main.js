@@ -1,8 +1,8 @@
-const baseUrl = "https://attract.vgbyziuz.cc";
+const baseUrl = "https://analyze.mwfygywc.cc";
 const transitUrl = "https://ygdj15.com";
-const backupSites = ["https://as.vgbyziuz.cc", "https://anyway.vgbyziuz.cc", "https://analyze.buxefaex.cc", "https://analyze.ukbitjmg.cc"];
-const aliases = ["yeguo", "ygdj7.com", "www.ygdj7.com", "ygdj15.com", "www.ygdj15.com", "analyze.buxefaex.cc", "attract.vgbyziuz.cc", "delta.ygrwdsgt.cc", "yeguodj.com", "www.yeguodj.com", "attract.ukbitjmg.cc", "analyze.ukbitjmg.cc"];
-const activeSuffixes = [".buxefaex.cc", ".fzchosdi.cc", ".lwblvxvy.cc", ".vgbyziuz.cc", ".ukbitjmg.cc"];
+const backupSites = ["https://analyze.mwfygywc.cc", "https://831a26.mwfygywc.cc", "https://74c461.mwfygywc.cc", "https://analyze.ztjhlfwt.cc", "https://23150f.ztjhlfwt.cc", "https://analyze.ukbitjmg.cc"];
+const aliases = ["yeguo", "ygdj7.com", "www.ygdj7.com", "ygdj15.com", "www.ygdj15.com", "analyze.mwfygywc.cc", "analyze.ztjhlfwt.cc", "analyze.buxefaex.cc", "attract.vgbyziuz.cc", "delta.ygrwdsgt.cc", "yeguodj.com", "www.yeguodj.com", "attract.ukbitjmg.cc", "analyze.ukbitjmg.cc"];
+const activeSuffixes = [".mwfygywc.cc", ".ztjhlfwt.cc", ".ukbitjmg.cc", ".buxefaex.cc", ".fzchosdi.cc", ".lwblvxvy.cc", ".vgbyziuz.cc"];
 const userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6 Mobile/15E148 Safari/604.1";
 const filterFields = ["theme", "setting", "background", "time", "recommend"];
 const accessTtlMs = 60 * 60 * 1000;
@@ -391,7 +391,10 @@ function transitSeedWords(text) {
 }
 
 function transitSites(body) {
-  const text = transitDecodedText(body);
+  // 2026-12-05 站点改用 JS 里写死、且带转义斜杠的形式：
+  //   var lineAry = ["https:\/\/831a26.mwfygywc.cc", ...]
+  // 不把 \\/ 还原成 / 的话，域名正则一个都匹配不到，换线后模块只能靠静态 baseUrl。
+  const text = transitDecodedText(body).replace(/\\\//g, "/");
   const sites = [];
   const add = (site) => {
     site = validSite(site);
@@ -850,6 +853,69 @@ function dramaFromRow(row, site) {
   return drama;
 }
 
+// 列表接口 /api/theater/exploreList 不返回集数（只有「完结/连载中」角标），
+// 但详情 /api/playlet/detail 有 episode_count。列表卡片要显示「N集」只能按条补详情。
+// 代价是每页最多 N 次请求，因此做 12 小时缓存；失败不阻断列表，保持 0 即可。
+function fillEpisodeCounts(rows) {
+  if (!Array.isArray(rows)) {
+    return;
+  }
+  let failures = 0;
+  for (const row of rows) {
+    // 连续 3 条补不到就停：网络/接口异常时不要把整页拖成几十秒
+    if (failures >= 3) {
+      return;
+    }
+    if (!isRecord(row)) {
+      continue;
+    }
+    const id = mapString(row, "video_id");
+    if (!numericIdPattern.test(id)) {
+      continue;
+    }
+    let count = webInteger(row.episode_count, 100000);
+    if (count.valid && count.value > 0) {
+      continue;
+    }
+    // 搜索结果里 episodes 本身就是集数（number），不用再补
+    const inline = webInteger(row.episodes, 100000);
+    if (inline.valid && inline.value > 0) {
+      continue;
+    }
+    const cacheKey = "epcount:" + id;
+    let cached = null;
+    try {
+      cached = host.cacheGet(cacheKey);
+    } catch (error) {
+      cached = null;
+    }
+    const hit = webInteger(cached, 100000);
+    if (hit.valid) {
+      if (hit.value > 0) {
+        row.episode_count = hit.value;
+      }
+      continue;
+    }
+    let value = 0;
+    try {
+      const detail = call("/api/playlet/detail", { video_id: id, id: id, episode_id: "0", related_limit: "0" });
+      const detailCount = webInteger(detail.episode_count, 100000);
+      const list = Array.isArray(detail.episodes) ? detail.episodes.length : 0;
+      value = detailCount.valid && detailCount.value > 0 ? detailCount.value : list;
+    } catch (error) {
+      value = 0;
+      failures += 1;
+    }
+    if (value > 0) {
+      row.episode_count = value;
+      failures = 0;
+    }
+    try {
+      host.cacheSet(cacheKey, String(value), 12 * 60 * 60 * 1000);
+    } catch (error) { /* 忽略 */ }
+  }
+}
+
 function fetchCatalogPage(page, category, query) {
   if (page < 1 || page > 1000000 || byteLength(query) > 1024 || (category !== "" && !validCategory(category))) {
     throw new Error("野果目录查询参数无效");
@@ -869,6 +935,8 @@ function fetchCatalogPage(page, category, query) {
   if (!Array.isArray(rows) || rows.length > 500) {
     throw new Error("野果目录格式无效");
   }
+  // 补集数：列表接口没有，按详情逐条取（带缓存，失败不影响列表）
+  fillEpisodeCounts(rows);
   const actualPage = webInteger(firstPresent(data, "page", "page_num", "pageNum", "current_page", "currentPage"), 1000000);
   if (actualPage.valid && actualPage.value !== page) {
     throw new Error("野果分页信息无效，请重试");

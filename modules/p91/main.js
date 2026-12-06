@@ -327,6 +327,24 @@ function cookieNames() {
 
 // 只在「解析失败 / 没播放地址」时输出，用来一次性看清页面到底是什么：
 // 长度、title / og:title / h1 各自解析到什么、有没有限制语、有几条源、
+// 从已登录的页面里解析欢迎用户名（如「欢迎，lj411303」），存进模块 state，
+// 供 App「设置 → 站源账号」的 91 账号卡片显示。只在拿到真用户名时写，
+// 且用户名变化才落盘，避免每次列表请求都触发一次 SaveState。
+function rememberAccountName(html) {
+  const text = clean(html || '').replace(/\s+/g, ' ');
+  const m = text.match(/(?:欢迎|歡迎)[，,：:\s]*([^\s，,：:]{1,24})/) ||
+            text.match(/(?:welcome|hi)[，,：:\s]+([^\s，,：:]{1,24})/i);
+  if (!m) return;
+  const name = m[1].trim();
+  // 排除「欢迎来到 91porn」「欢迎回来」这类不是用户名的词。
+  if (!name || /^(来到|光临|回来|back|guest|游客|you|to|the)/i.test(name)) return;
+  if (/porn|91|视频/i.test(name) && name.length > 12) return;
+  try {
+    const old = String(host.loadState('accountName') || '');
+    if (old !== name) host.saveState('accountName', name);
+  } catch (e) { /* state 不可用时静默 */ }
+}
+
 // 有没有 vbG 令牌（/vlk.php 换地址要用），以及正文前 120 字。
 // 不带完整 HTML，避免日志被刷爆，也不会泄露 cookie。
 function describePage(html) {
@@ -855,7 +873,9 @@ module.exports = {
 
   catalogPage(page, category) {
     if (!this.validCategory(category)) throw new Error('没有分类 ' + category);
-    const items = parseCards(get(listPath(category, page))).map(toDrama);
+    const html = get(listPath(category, page));
+    try { rememberAccountName(html); } catch (e) { /* 不影响列表 */ }
+    const items = parseCards(html).map(toDrama);
     return { items: items, hasMore: items.length >= 20 };
   },
 

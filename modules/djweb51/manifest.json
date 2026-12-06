@@ -1,0 +1,23 @@
+{
+  "id": "djweb51",
+  "name": "51短剧",
+  "version": "1.0.2",
+  "description": "51短剧（51djweb.com）：AI成人短剧/51原创/AI漫剧/AI换脸/AI魔改/专题/热播榜 + 首页18个热门标签（都市/古风/奇幻/现代/职场/逆袭/校园/绿帽/熟女/母子/乱伦/系统/仙侠/后宫/大男主/性转/脑洞/御姐），搜索、多分集播放。详情页内联 videoInitialData 提供全部分集；51原创/AI换脸/AI魔改没有 tracking 字段，集数从 body data-history 的 total 读取。播放走 /api/videos/{id}/play 现取带 auth_key 的 m3u8 直链。",
+  "runtime": "js",
+  "api": 1,
+  "adult": true,
+  "hosts": [
+    "51djweb.com",
+    "*.51djweb.com",
+    "hls.ohjzmm.cn",
+    "mts.hhjd.mobi"
+  ],
+  "capabilities": [
+    "search"
+  ],
+  "allowEmptyCatalog": false,
+  "baseUrl": "https://51djweb.com",
+  "aliases": [
+    "51djweb.com"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "shandian",
+  "name": "闪电资源",
+  "version": "1.0.0",
+  "description": "闪电源单站模块（sdzyapi.com）：完整保留闪电 53 个实分类（含 4K电影、写真热舞），MacCMS 采集接口直连，多线路 m3u8 探测择优。闪电官方不提供关键词搜索，故本模块不开放搜索。字段按规范映射：演员/导演/标签/更新时间/集数均取接口真实值，拿不到的不硬造。",
+  "runtime": "js",
+  "api": 1,
+  "adult": false,
+  "hosts": [
+    "sdzyapi.com",
+    "*.sdzyapi.com",
+    "shandianpic.vip",
+    "*.shandianpic.vip",
+    "*.qqqrst.com"
+  ],
+  "capabilities": [],
+  "allowEmptyCatalog": false,
+  "baseUrl": "https://sdzyapi.com"
+}

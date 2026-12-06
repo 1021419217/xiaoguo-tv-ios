@@ -13,6 +13,9 @@ class DramaFeed extends ChangeNotifier {
   List<Drama> _items = const [];
   bool _loading = false;
   bool _loadingMore = false;
+  // 用户主动刷新（下拉/刷新按钮）单独标记：这类刷新即便已有内容也要显示
+  // 进度条，否则「下拉一下圆圈闪过、界面毫无反应」。与首屏/切源加载区分。
+  bool _refreshing = false;
   bool _hasMore = false;
   String _error = '';
   int _next = 1;
@@ -22,6 +25,12 @@ class DramaFeed extends ChangeNotifier {
   List<Drama> get items => _items;
   bool get loading => _loading;
   bool get loadingMore => _loadingMore;
+  /// 是否处于用户主动刷新中（下拉/刷新按钮触发）。
+  bool get refreshing => _refreshing;
+  /// 进度条是否该显示：
+  /// - 首屏/切源：还没内容时才亮，内容一出立即收（避免进度条空跑）；
+  /// - 用户主动刷新：即便已有内容也亮，让「下拉一下」有明确反馈。
+  bool get showProgress => _refreshing || (_loading && _items.isEmpty);
   bool get hasMore => _hasMore;
   String get error => _error;
   bool get canLoadMore =>
@@ -31,6 +40,8 @@ class DramaFeed extends ChangeNotifier {
     final generation = ++_generation;
     _loading = true;
     _loadingMore = false;
+    // force=true 来自用户下拉/刷新按钮；首屏切源的 reload 是 force=false。
+    _refreshing = force;
     _error = '';
     _notify();
     if (!force && cached != null) {
@@ -88,6 +99,7 @@ class DramaFeed extends ChangeNotifier {
       }
     }
     _loading = _loadingMore = false;
+    _refreshing = false;
     _notify();
   }
 

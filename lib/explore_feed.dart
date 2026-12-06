@@ -31,6 +31,9 @@ class ExploreFeed extends ChangeNotifier {
   final _feeds = <String, DramaFeed>{};
   final _rankings = <String, Map<String, int>>{};
   bool _disposed = false;
+  // 用户主动下拉/点刷新进行中：分类栏进度条靠它亮，且只认这一次前台刷新，
+  // 不被后台分批刷新其他分类的 _refreshOtherFeeds 拖长。
+  bool _userRefreshing = false;
 
   SourceSite? get source => _catalog?.source;
   DramaFeed? get feed => _feed;
@@ -39,9 +42,11 @@ class ExploreFeed extends ChangeNotifier {
 
   /// 任一分类页正在加载（含切站源时的全量重建、下拉刷新、翻到未加载页）。
   /// 分类栏刷新进度条绑这个，切站源时也能看到缓冲条，与上游一致。
-  /// 是否「有分类正在加载、且还没有任何内容可看」。
-  /// 只在这种时候才显示加载条，避免内容已出、进度条还在空跑。
+  /// 是否该显示分类栏加载条：
+  /// - 首屏/切源：还没内容时才亮，内容一出立即收，避免进度条空跑；
+  /// - 用户下拉刷新：只认这一次前台刷新，即便有内容也亮。
   bool get anyLoading =>
+      _userRefreshing ||
       _feeds.values.any((feed) => feed.loading && feed.items.isEmpty);
 
   List<CatalogCategory> get tabs {
@@ -154,14 +159,23 @@ class ExploreFeed extends ChangeNotifier {
     unawaited(Haptics.tick());
     final catalog = _catalog;
     if (catalog == null) return;
-    if (catalog.categories.length == 1) {
-      unawaited(_loadCategories(catalog, force: true));
+    // 标记用户主动刷新：分类栏进度条即便「已有内容」也要亮，
+    // 否则 91porn 这类有内容的源下拉一下只剩圆圈闪、进度条完全不出。
+    _userRefreshing = true;
+    _notify();
+    try {
+      if (catalog.categories.length == 1) {
+        unawaited(_loadCategories(catalog, force: true));
+      }
+      final current = _feed;
+      // 一次刷新覆盖所有已加载分类：过去只刷当前 tab，切到子分类仍是
+      // 15 分钟前的旧内容，逼着用户每个分类各自再刷一遍。
+      unawaited(_refreshOtherFeeds(catalog, current));
+      await current?.reload(force: true);
+    } finally {
+      _userRefreshing = false;
+      _notify();
     }
-    final current = _feed;
-    // 一次刷新覆盖所有已加载分类：过去只刷当前 tab，切到子分类仍是
-    // 15 分钟前的旧内容，逼着用户每个分类各自再刷一遍。
-    unawaited(_refreshOtherFeeds(catalog, current));
-    await current?.reload(force: true);
   }
 
   /// 后台分批强制刷新当前之外的分类，避免分类过多时瞬间打爆上游；
