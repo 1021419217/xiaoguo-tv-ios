@@ -860,21 +860,18 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
               return Container(
                 height: 64,
                 decoration: BoxDecoration(
+                  // 爱短剧 YMDockSurface：超薄毛玻璃(.ultraThinMaterial)提亮 + 低透明度灰。
+                  // Flutter 无原生 material，用上层 blur + 半透明白提亮模拟：深色下从
+                  // 原来 60% 近黑(实测亮度19)提到约 80，透出背后画面，不再黑乎乎。
                   color: dark
-                      ? const Color(0x990A0A0C)
-                      : Colors.white.withValues(alpha: 0.80),
+                      ? Colors.white.withValues(alpha: 0.13)
+                      : const Color(0xFFFBF9F5).withValues(alpha: 0.84),
                     borderRadius: BorderRadius.circular(28),
-                    border: Border.all(
-                      color: dark
-                          ? Colors.white.withValues(alpha: 0.10)
-                          : Colors.black.withValues(alpha: 0.06),
-                      width: 0.8,
-                    ),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.24),
-                        blurRadius: 18,
-                        offset: const Offset(0, 8),
+                        color: Colors.black.withValues(alpha: 0.30),
+                        blurRadius: 14,
+                        offset: const Offset(0, 6),
                       ),
                     ],
                   ),
@@ -922,6 +919,19 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
                             ),
                         ],
                       ),
+                      // 爱短剧 YMDockSurface 的虚线描边：white 0.13 / dash [6,4] / 1pt。
+                      // 覆盖在最上层但不拦截点击，让玻璃边缘更精致、不那么死黑。
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: CustomPaint(
+                            painter: _CapsuleDashPainter(
+                              color: dark
+                                  ? Colors.white.withValues(alpha: 0.13)
+                                  : Colors.black.withValues(alpha: 0.09),
+                            ),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
               );
@@ -931,6 +941,44 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
       ),
     );
   }
+}
+
+/// 爱短剧 YMDockSurface 的胶囊虚线描边：沿 StadiumBorder 周长按 dash [6,4] 画段。
+/// 用 PathMetrics.getTangentForOffset 取每段起止点，只依赖 dart:ui 稳定 API。
+class _CapsuleDashPainter extends CustomPainter {
+  const _CapsuleDashPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rrect = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(size.height / 2),
+    );
+    final path = Path()..addRRect(rrect);
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+    const dash = 6.0;
+    const gap = 4.0;
+    for (final metric in path.computeMetrics()) {
+      var offset = 0.0;
+      while (offset < metric.length) {
+        final end = (offset + dash).clamp(0.0, metric.length);
+        final startT = metric.getTangentForOffset(offset);
+        final endT = metric.getTangentForOffset(end);
+        if (startT != null && endT != null) {
+          canvas.drawLine(startT.position, endT.position, paint);
+        }
+        offset += dash + gap;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CapsuleDashPainter old) => old.color != color;
 }
 
 /// 爱短剧 YMTabGlyph 手绘蜡笔字形（1:1 搬运）：归一化 0..1 坐标后按 size 缩放。
