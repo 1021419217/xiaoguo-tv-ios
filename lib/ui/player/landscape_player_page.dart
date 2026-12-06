@@ -912,8 +912,10 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
     final session = _session;
     final visible = _visible || _pinned;
     final shown = session.ready && visible;
-    // 同竖屏：首帧出来之前（!started）也归入缓冲态，只显示 56 光环。
-    final buffering = !session.started || session.stalled;
+    // 同竖屏：首帧出来之前归入缓冲态，只显示 56 光环；已出画面但还没播稳
+    // （未 started）不再显示，避免 mpv 起播 buffering 让光环多转 1~2 秒。
+    final buffering =
+        !session.painted || (session.stalled && session.started);
     return Center(
       child: IgnorePointer(
         ignoring: !shown,

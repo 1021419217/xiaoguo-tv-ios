@@ -552,10 +552,13 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
 
   Widget _controls(BuildContext context) {
     final session = _session;
-    // 起播阶段（ready 了但首帧还没出来）与缓冲卡顿统一算作「还在等」：
-    // 这时中央键只画 56 光环，不画圆底和暂停图标，尺寸与「第 N 集 + 56 光环」
-    // 的等待态一致，避免「小圈闪一下变成带暂停按钮的大圈」。
-    final buffering = session.stalled || !session.started;
+    // 起播阶段与缓冲卡顿统一算作「还在等」：中央键只画 56 光环。
+    // - 首帧没出（!painted）：光环。painted 比 started 早得多，画面一出就收。
+    // - 已出画面但还没真正播稳（未 started）：不再显示——mpv 起播时 buffering
+    //   常为 true、500ms 后会置 stalled，若不排除这段，光环会在出画后多转 1~2 秒。
+    // - 真正播放中卡顿（started 且 stalled）：光环。
+    final buffering =
+        !session.painted || (session.stalled && session.started);
     final live = MediaQuery.paddingOf(context);
     final padding = _bars = EdgeInsets.only(
       top: math.max(_bars.top, live.top),

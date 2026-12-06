@@ -106,6 +106,7 @@ class PlaybackSession extends ChangeNotifier {
       stream.completed.listen(_completed),
       stream.position.listen((position) {
         if (!_closed && _openedIndex == _index && position > Duration.zero) {
+          _painted = true;
           _resumePosition = position.inMilliseconds / 1000;
           // 进度真正往前走了（超过开场定位点 1 秒）才算定位成功，
           // 之后卡住就按「播放中途卡顿」处理，保留位置恢复。
@@ -129,6 +130,7 @@ class PlaybackSession extends ChangeNotifier {
         final size = videoDisplaySize(parameters);
         if (size == null || _closed) return;
         _videoSize = size;
+        _painted = true;
         _notify();
         unawaited(_logVideoOutput(parameters));
       }),
@@ -201,6 +203,9 @@ class PlaybackSession extends ChangeNotifier {
   bool _engaged;
   bool _staleAudio = false;
   bool _stalled = false;
+  // 首帧是否已经出来（位置推进或有画面参数都算）。比 _positionAdvanced
+  // （要求超过开场定位点 1 秒）早得多，用来及时收起起播光环。
+  bool _painted = false;
   String _loadingMessage = '正在准备播放';
   String? _error;
   String? _saveWarning;
@@ -244,6 +249,10 @@ class PlaybackSession extends ChangeNotifier {
   /// 那一瞬间中央键会按「正常播放」渲染成大圈 + 暂停图标，看着就像
   /// 「小圈闪一下变大圈」。起播阶段应该用这个来判断「真的播起来了没有」。
   bool get started => _positionAdvanced;
+
+  /// 已经出过画面（首帧渲染）。[started] 要等位置超过开场定位点 1 秒才成立，
+  /// 那时候画面早就出来了，光环还会多转 1~2 秒——收起光环要用这个。
+  bool get painted => _painted;
 
   bool get paused => !_playIntent;
   bool get boosting => _boosting;
@@ -745,6 +754,7 @@ class PlaybackSession extends ChangeNotifier {
     _resumePosition = position;
     _openedAt = position;
     _positionAdvanced = false;
+    _painted = false;
     _index = index;
     _loading = true;
     _error = null;
