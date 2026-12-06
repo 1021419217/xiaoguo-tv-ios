@@ -124,17 +124,21 @@ class SourceSite {
   }
 
   static void _arrange() {
-    final fallback = <String, int>{
-      for (var index = 0; index < _installed.length; index++)
-        _installed[index].id: _order.length + index,
+    // 用户手动排过的按 sourceOrder 排在前面；其余一律按 id 字母序兜底。
+    // 原来兜底用的是「模块注册/加载顺序」，那个顺序随每次启动的注册次序变化，
+    // 于是没排过的源每次位置都不一样——表现就是「源排序一直在变」。
+    // 现在换成字母序，任何加载次序下都固定、可预测，也和模块页的兜底一致。
+    final rank = <String, int>{
+      for (var index = 0; index < _order.length; index++) _order[index]: index,
     };
     _all = List.unmodifiable(
       [..._installed]..sort((a, b) {
-        final left = _order.indexOf(a.id);
-        final right = _order.indexOf(b.id);
-        return (left < 0 ? fallback[a.id]! : left).compareTo(
-          right < 0 ? fallback[b.id]! : right,
-        );
+        final left = rank[a.id];
+        final right = rank[b.id];
+        if (left != null && right != null) return left.compareTo(right);
+        if (left != null) return -1;
+        if (right != null) return 1;
+        return a.id.compareTo(b.id);
       }),
     );
     _available = List.unmodifiable(_all.where((site) => site.available));

@@ -88,7 +88,8 @@ class SettingsSection extends StatelessWidget {
         ? AppearanceSettings(store: store)
         : Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 12,
+            // 同组内多张卡片之间：12 → 8，配合行高收紧一起压缩纵向空间。
+            spacing: 8,
             children: switch (group) {
               SettingsGroup.playback => _playback(context),
               SettingsGroup.download => _download(context),

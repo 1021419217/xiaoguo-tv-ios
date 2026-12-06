@@ -70,7 +70,9 @@ class SettingsTile extends StatelessWidget {
     return TileFocus(
       builder: (focusNode) => ListTile(
         focusNode: focusNode,
-        minTileHeight: subtitle == null ? 60 : 72,
+        // 原来是硬编码 60/72，比 M3 默认还高，一屏放不下几项、看着松散。
+        // 收到 48/64：普通行 60→48，带副标题 72→64。
+        minTileHeight: subtitle == null ? 48 : 64,
         contentPadding: const EdgeInsets.fromLTRB(16, 4, 12, 4),
         horizontalTitleGap: 14,
         leading: icon == null

@@ -201,11 +201,18 @@ class _SettingsPageState extends State<SettingsPage> {
     };
   }
 
-  Widget _section(SettingsGroup group) => SettingsSection(
-    group: group,
-    store: widget.store,
-    editor: _editor!,
-    open: _open,
+  Widget _section(SettingsGroup group) => Theme(
+    // 设置页行距收紧：SettingsTile 的 minTileHeight 已改成 48/64，
+    // 这里再给 SwitchListTile 这类没写死高度的行补上 dense，一起变矮。
+    data: Theme.of(context).copyWith(
+      listTileTheme: const ListTileThemeData(dense: true),
+    ),
+    child: SettingsSection(
+      group: group,
+      store: widget.store,
+      editor: _editor!,
+      open: _open,
+    ),
   );
 
   void _open(String title, WidgetBuilder body) {

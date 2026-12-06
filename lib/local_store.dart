@@ -368,6 +368,8 @@ class LocalStore extends ChangeNotifier {
       SourceSite.isAvailable(source) &&
       profile.allows(source) &&
       sourceEnabled(source);
+  // 顺序由 SourceSite 统一维护（sourceOrder 优先 + id 字母序兜底，见 models.dart 的
+  // _arrange），这里保持内置遍历顺序即可，不要再排第二遍。
   List<SourceSite> get sources => [
     for (final site in SourceSite.values)
       if (allowsSource(site.id) && !isSourceDeleted(site.id)) site,
