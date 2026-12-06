@@ -157,21 +157,32 @@ class ExploreFeed extends ChangeNotifier {
   Future<void> refresh() async {
     // 下拉刷新 / 刷新按钮 / 重复点 tab 触发的刷新，统一给一次轻震反馈。
     unawaited(Haptics.tick());
-    final catalog = _catalog;
-    if (catalog == null) return;
-    // 标记用户主动刷新：分类栏进度条即便「已有内容」也要亮，
-    // 否则 91porn 这类有内容的源下拉一下只剩圆圈闪、进度条完全不出。
+    // 先点亮标记再判断 catalog：源还没就绪（catalog 为 null）时也要有一段
+    // 进度条反馈。以前这句写在 true 之前，catalog 为 null 就直接 return，
+    // 下拉「完全没有任何反应」——比空转更让人以为卡死了。
     _userRefreshing = true;
     _notify();
     try {
+      final catalog = _catalog;
+      if (catalog == null) return;
       if (catalog.categories.length == 1) {
         unawaited(_loadCategories(catalog, force: true));
       }
       final current = _feed;
-      // 一次刷新覆盖所有已加载分类：过去只刷当前 tab，切到子分类仍是
-      // 15 分钟前的旧内容，逼着用户每个分类各自再刷一遍。
-      unawaited(_refreshOtherFeeds(catalog, current));
+      // 先刷当前正在看的分类，再后台补其他分类。以前两件事同时并发，
+      // 同一站点的请求会互相 cancel（repository 的后发取消先发），
+      // 当前页请求被打断 → 进度条一闪就没、内容还没刷新。
+      final watch = Stopwatch()..start();
       await current?.reload(force: true);
+      // 保底 900ms（只补不足的部分，不额外拖延）：源命中缓存几十毫秒就返回时，
+      // 进度条也要完整走一段，否则肉眼等于「下拉没进度条」。
+      final left = const Duration(milliseconds: 900) - watch.elapsed;
+      if (left > Duration.zero) await Future<void>.delayed(left);
+      if (!_disposed && catalog == _catalog) {
+        // 一次刷新覆盖所有已加载分类：过去只刷当前 tab，切到子分类仍是
+        // 15 分钟前的旧内容，逼着用户每个分类各自再刷一遍。
+        unawaited(_refreshOtherFeeds(catalog, current));
+      }
     } finally {
       _userRefreshing = false;
       _notify();

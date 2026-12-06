@@ -22,7 +22,8 @@ class DramaFeed extends ChangeNotifier {
   // _refreshing 只成立几十毫秒，AnimatedOpacity 连淡入都没走完就收回，
   // 表现就是「这个源刷新完全没有进度条」（换网络站 1~2 秒就能看见）。
   // 只对 force=true 生效：首屏/切源仍按「有内容就不亮」，不会回到「一直在转」。
-  static const _minProgress = Duration(milliseconds: 700);
+  // 900 与 ExploreFeed.refresh 的保底一致，分类栏和内容区两条进度条同步走完。
+  static const _minProgress = Duration(milliseconds: 900);
   bool _progressHold = false;
   Timer? _progressTimer;
   bool _hasMore = false;
