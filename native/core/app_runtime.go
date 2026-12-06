@@ -484,6 +484,9 @@ func nativeDispatch(input nativeInput) (any, error) {
 		return map[string]any{"url": url}, nil
 	case "storage":
 		return engine.storage()
+	case "installId":
+		id, err := engine.installID()
+		return map[string]string{"id": id}, err
 	case "cache":
 		return map[string]int64{"bytes": engine.cacheBytes()}, nil
 	case "clearCache":

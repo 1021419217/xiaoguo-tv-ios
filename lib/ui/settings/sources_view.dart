@@ -8,7 +8,7 @@ import '../app_scope.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/group_card.dart';
 import 'settings_rows.dart';
-import 'sorani_account_view.dart';
+import 'source_account_view.dart';
 import '../widgets/glass_dialog.dart';
 
 /// 站源管理：开关、拖动排序、删除、测速。
@@ -334,10 +334,20 @@ class SourceAccountsView extends StatelessWidget {
             const _Note('需要管理员才能登录或退出站源账号'),
             const SizedBox(height: 12),
           ],
-          if (soraniAccountAvailable())
-            SettingsCard(children: [SoraniAccountButton(admin: admin)])
-          else
-            const _Note('没有已安装且需要登录的站源'),
+          ...[
+            for (final site in SourceSite.values.where((s) => s.account))
+              SettingsCard(
+                children: [
+                  SourceAccountButton(
+                    source: site.id,
+                    sourceName: site.name,
+                    admin: admin,
+                  ),
+                ],
+              ),
+            if (!SourceSite.values.any((s) => s.account))
+              const _Note('没有已安装且需要登录的站源'),
+          ],
         ],
       );
     },

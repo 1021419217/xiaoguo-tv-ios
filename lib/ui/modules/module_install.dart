@@ -33,6 +33,19 @@ Future<String?> applyModuleInstall(
       return '${module.name} 已安装，但$failure；下次打开应用时会再次注册';
     }
   }
+  if (site.account) {
+    try {
+      final account = await repository.sourceAccount(id);
+      if (account.guest && !account.loggedIn) {
+        final result = await repository.ensureGuestSourceAccount(id);
+        if (!result.loggedIn) {
+          throw AppFailure('游客账号注册未完成');
+        }
+      }
+    } catch (failure) {
+      return '${module.name} 已安装，但$failure；稍后可在模块页手动登录';
+    }
+  }
   return null;
 }
 

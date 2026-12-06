@@ -11,7 +11,8 @@ import '../../models.dart';
 import '../../playback_preferences.dart';
 import '../../playback_session.dart';
 import '../app_scope.dart';
-import '../settings/sorani_account_view.dart';
+import '../../source_account.dart';
+import '../settings/source_account_view.dart';
 import '../theme/motion.dart';
 import '../widgets/loading_halo.dart';
 import '../widgets/contained_slider.dart';
@@ -1379,11 +1380,16 @@ class _PlaybackFailureState extends State<PlaybackFailure> {
                 runSpacing: 8,
                 alignment: WrapAlignment.center,
                 children: [
-                  if (session.loginRequired)
+                  if (session.loginRequired &&
+                      sourceAccountAvailable(session.detail.drama.source))
                     FilledButton(
                       focusNode: widget.retryFocus,
                       onPressed: () async {
-                        if (await showSoraniLogin(context) != null) {
+                        if (await showSourceAccountLogin(
+                              context,
+                              source: session.detail.drama.source,
+                            ) !=
+                            null) {
                           await session.retry();
                         }
                       },

@@ -13,13 +13,21 @@ import (
 
 type moduleTestHost struct {
 	Host
-	requests []HTTPRequest
-	state    map[string][]byte
+	requests        []HTTPRequest
+	state           map[string][]byte
+	resolveRedirect func(context.Context, string) (string, error)
 }
 
 func (host *moduleTestHost) Fetch(_ context.Context, request HTTPRequest) (HTTPResponse, error) {
 	host.requests = append(host.requests, request)
-	return HTTPResponse{Status: 200, Header: map[string][]string{"X-Test": {"yes"}}, Body: []byte("pong " + string(request.Body))}, nil
+	return HTTPResponse{Status: 200, Header: map[string][]string{"X-Test": {"yes"}}, Body: []byte("pong " + string(request.Body)), URL: request.URL}, nil
+}
+
+func (host *moduleTestHost) ResolveRedirect(ctx context.Context, raw string) (string, error) {
+	if host.resolveRedirect != nil {
+		return host.resolveRedirect(ctx, raw)
+	}
+	return raw, nil
 }
 
 func (host *moduleTestHost) LoadState(name string) ([]byte, error) { return host.state[name], nil }

@@ -15,7 +15,8 @@ import '../app_scope.dart';
 import '../settings/settings_rows.dart';
 import 'module_export.dart';
 import 'module_install.dart';
-import '../settings/sorani_account_view.dart';
+import '../../source_account.dart';
+import '../settings/source_account_view.dart';
 import '../widgets/action_pill.dart';
 import '../widgets/bar_button.dart';
 import '../widgets/category_tabs.dart';
@@ -1116,8 +1117,13 @@ class _InstalledCard extends StatelessWidget {
           label: '导出',
           onPressed: onExport,
         ),
-        if (module.id == 'sorani' && soraniAccountAvailable())
-          SoraniAccountButton(admin: admin, style: _cardButton(colors)),
+        if (sourceAccountAvailable(module.id))
+          SourceAccountButton(
+            source: module.id,
+            sourceName: module.name,
+            admin: admin,
+            style: _cardButton(colors),
+          ),
       ],
       actions: [
         if (update != null)
