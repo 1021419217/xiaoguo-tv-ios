@@ -261,11 +261,42 @@ func (stream *nativeStreamServer) nativeAsset(token string, session *nativeStrea
 	return stream.address + "/" + token + "/" + id
 }
 
+// isAdSegmentURL 判断分片是否来自广告域名。TikTok 的 SSAI 会把广告段插进正片的
+// 播放列表，域名形如 p19-ad-site-sign-sg.tiktokcdn.com，路径含 /ad-site-i18n-*。
+// 这些地址经常直接 connect 失败，留在列表里只会让播放器反复重试、卡住起播。
+// 只认明确的 ad-site 标记，避免误伤正常分片。
+func isAdSegmentURL(reference string) bool {
+	parsed, err := url.Parse(reference)
+	if err != nil {
+		return false
+	}
+	if strings.Contains(strings.ToLower(parsed.Host), "ad-site") {
+		return true
+	}
+	return strings.Contains(strings.ToLower(parsed.Path), "/ad-site")
+}
+
 func (stream *nativeStreamServer) nativeRewrite(token string, session *nativeStreamSession, body, base string) (string, error) {
 	var output []string
 	nextPlaylist := false
 	for _, line := range strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n") {
 		text := strings.TrimSpace(line)
+		// TikTok SSAI 广告分片（host 带 ad-site）多数连不上：播放器每 5 秒重试一次，
+		// 等不到就 position_stalled、从头重播——用户看到的就是「转很久才播」。
+		// 这类分片对正片没有价值，连同时长行/档位行一起从播放列表摘掉。
+		if text != "" && !strings.HasPrefix(text, "#") && isAdSegmentURL(text) {
+			for len(output) > 0 {
+				last := strings.TrimSpace(output[len(output)-1])
+				if strings.HasPrefix(last, "#EXTINF") ||
+					strings.HasPrefix(last, "#EXT-X-STREAM-INF") ||
+					strings.HasPrefix(last, "#EXT-X-BYTERANGE") {
+					output = output[:len(output)-1]
+					continue
+				}
+				break
+			}
+			continue
+		}
 		rewrite := func(reference string, key bool, contentType string) string {
 			if strings.HasPrefix(reference, "data:") {
 				return reference

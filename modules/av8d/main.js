@@ -304,8 +304,10 @@ function playlistLevels(master, referer) {
     } catch (_) {
       url = '';
     }
-    // 只保留 720p 及以下，剔除会卡死的 1080p
-    if (url !== '' && quality > 0 && quality <= 720) {
+    // 只保留 720p 及以下，剔除会卡死的 1080p。
+    // 再排除 TikTok SSAI 的广告档（ad-site 域名）：那些地址连不上，
+    // 被选进备选只会让起播一直重试、卡在 position_stalled。
+    if (url !== '' && quality > 0 && quality <= 720 && url.indexOf('ad-site') < 0) {
       levels.push({ url: url, quality: quality });
     }
     quality = 0;
