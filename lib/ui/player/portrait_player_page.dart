@@ -509,21 +509,32 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
             duration: Motion.medium,
             child: waiting
                 ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 16,
-                      children: [
-                        Text(
-                          '第 ${session.detail.episodes[index].number} 集',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 22,
-                            fontWeight: FontWeight.w800,
+                    // 光环必须严格居中：中央键里的缓冲光环就是在正中心，
+                    // 之前这里用 Column 把集数放在圈上方，圈被顶到中线以下，
+                    // 切到缓冲态时会「圈突然上移居中」。
+                    child: SizedBox(
+                      width: 200,
+                      height: 180,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          // 切集加载圈统一成中央键同款光晕，别再冒出系统白色小圈。
+                          if (current)
+                            const LoadingHalo(size: 56, glow: false),
+                          // 集数放在圈下方，不参与垂直居中，圈的坐标才不会跟着文字走。
+                          Positioned(
+                            top: 132,
+                            child: Text(
+                              '第 ${session.detail.episodes[index].number} 集',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
                           ),
-                        ),
-                        // 切集加载圈统一成中央键同款光晕，别再冒出系统白色小圈。
-                        if (current) const LoadingHalo(size: 56, glow: false),
-                      ],
+                        ],
+                      ),
                     ),
                   )
                 : null,
