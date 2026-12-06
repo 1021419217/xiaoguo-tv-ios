@@ -854,7 +854,12 @@ class ExplorePageState extends State<ExplorePage> {
             Positioned(
               left: 0,
               right: 0,
-              top: 0,
+              // 必须从顶栏下沿开始，不能是 0：手机端顶栏（闪电资源行 + 分类栏）
+              // 是浮层，绘制在页面内容之上，进度条放 y=0 会被整个压在磨砂顶栏背后，
+              // 整段生命周期都看不见——这正是「刷新完全没有进度条」的原因。
+              // 下拉圆圈当年同样栽在这里，已用 PullRefresh.edgeOffset 修好；
+              // 进度条漏改了，现在对齐同一基准。
+              top: topInset,
               child: IgnorePointer(
                 child: ExcludeSemantics(
                   // 首屏没内容时亮、内容一出立即收；用户主动下拉刷新
