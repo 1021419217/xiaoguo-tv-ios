@@ -484,10 +484,6 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
         ? session.standby
         : null;
     final waiting = player == null || current && session.loading;
-    // 起播阶段（ready 但首帧还没出）：中央键不能按「正常播放」渲染成大圈，
-    // 否则就是用户看到的「小圈闪一下变成带暂停按钮的大圈」。
-    final buffering =
-        !waiting && (!session.ready || session.stalled || !session.started);
     return Listener(
       onPointerSignal: _wheel,
       child: Stack(
@@ -556,6 +552,10 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
 
   Widget _controls(BuildContext context) {
     final session = _session;
+    // 起播阶段（ready 了但首帧还没出来）与缓冲卡顿统一算作「还在等」：
+    // 这时中央键只画 56 光环，不画圆底和暂停图标，尺寸与「第 N 集 + 56 光环」
+    // 的等待态一致，避免「小圈闪一下变成带暂停按钮的大圈」。
+    final buffering = session.stalled || !session.started;
     final live = MediaQuery.paddingOf(context);
     final padding = _bars = EdgeInsets.only(
       top: math.max(_bars.top, live.top),
