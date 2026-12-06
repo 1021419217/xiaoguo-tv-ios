@@ -843,10 +843,13 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
     final index = widget.tabs.indexOf(widget.selected);
     final count = widget.tabs.length;
 
-    // 玻璃胶囊：不再额外下沉。Scaffold.bottomNavigationBar 自带 SafeArea，
-    // 胶囊 64pt 高度已含图标与文字；之前叠加 22pt 下沉导致底部被屏幕裁切（只显示一半）。
+    // 玻璃胶囊：不再叠加 22pt 下沉（会把 64pt 胶囊底部顶出屏幕、只显示一半）。
+    // 自定义 Container 不自带 safe area，Scaffold.bottomNavigationBar 也不补。
+    // 底部留 24pt：旧版「通栏 NavigationBar + 22pt 下沉」实测文字底到小白条约
+    // 30pt；新胶囊内文字底距胶囊底约 13.5pt、小白条顶距屏幕底约 8pt，
+    // 故 13.5 + 24 - 8 ≈ 29.5pt，回到旧版同款间距（贴近但不压住小白条）。
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(28),
         child: BackdropFilter(
@@ -930,6 +933,216 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
   }
 }
 
+/// 爱短剧 YMTabGlyph 手绘蜡笔字形（1:1 搬运）：归一化 0..1 坐标后按 size 缩放。
+/// 描边风格 + 选中时 trim 描绘动画由 [_CrayonIconPainter] / [_CrayonTabIcon] 负责。
+enum _CrayonGlyph { discover, tvbox, history, tune, profile }
+
+Path _crayonPath(_CrayonGlyph glyph, double s) {
+  Path p = Path();
+  // 所有点位按 0..1 书写，末尾统一乘 s。
+  void seg(List<(double, double)> pts, [bool close = false]) {
+    p.moveTo(pts.first.$1 * s, pts.first.$2 * s);
+    for (final pt in pts.skip(1)) {
+      p.lineTo(pt.$1 * s, pt.$2 * s);
+    }
+    if (close) p.closeSubpath();
+  }
+
+  switch (glyph) {
+    case _CrayonGlyph.discover:
+      // 四宫格圆角方块（爱短剧 discover）。
+      const r = 0.08;
+      for (final (x, y) in [(0.16, 0.16), (0.56, 0.16), (0.16, 0.56), (0.56, 0.56)]) {
+        p.addRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(x * s, y * s, 0.28 * s, 0.28 * s),
+            Radius.circular(r * s),
+          ),
+        );
+      }
+      break;
+    case _CrayonGlyph.tvbox:
+      // 兔子耳朵天线 + 圆角电视 + 播放三角（爱短剧 tvbox）。
+      seg([(0.34, 0.14), (0.50, 0.30)]);
+      seg([(0.66, 0.14), (0.50, 0.30)]);
+      p.addRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(0.14 * s, 0.30 * s, 0.72 * s, 0.54 * s),
+          Radius.circular(0.14 * s),
+        ),
+      );
+      seg([(0.44, 0.47), (0.62, 0.57), (0.44, 0.67)], true);
+      break;
+    case _CrayonGlyph.history:
+      // 蜡笔时钟：表盘 + 时针分针 + 回转小箭头。
+      p.addOval(Rect.fromLTWH(0.14 * s, 0.14 * s, 0.72 * s, 0.72 * s));
+      seg([(0.50, 0.30), (0.50, 0.52), (0.68, 0.62)]);
+      seg([(0.30, 0.30), (0.38, 0.22), (0.50, 0.30)]);
+      break;
+    case _CrayonGlyph.tune:
+      // 滑块设置（对应小果 Icons.tune_rounded）：三条横线 + 滑珠。
+      for (final (y, x) in [(0.28, 0.62), (0.50, 0.36), (0.72, 0.70)]) {
+        seg([(0.12, y), (0.88, y)]);
+        p.addOval(Rect.fromLTWH((x - 0.07) * s, (y - 0.07) * s, 0.14 * s, 0.14 * s));
+      }
+      break;
+    case _CrayonGlyph.profile:
+      p.addOval(Rect.fromLTWH(0.32 * s, 0.13 * s, 0.36 * s, 0.36 * s));
+      p.moveTo(0.16 * s, 0.87 * s);
+      p.quadraticBezierTo(0.50 * s, 0.49 * s, 0.84 * s, 0.87 * s);
+      break;
+  }
+  return p;
+}
+
+/// 蜡笔双笔描边绘制器：底层浅色偏移 0.65/0.7，上层主色。
+/// [progress] 为 trim 描绘进度（0..1），选中时从 0.08 画到 1。
+class _CrayonIconPainter extends CustomPainter {
+  const _CrayonIconPainter({
+    required this.glyph,
+    required this.progress,
+    required this.active,
+    required this.color,
+  });
+
+  final _CrayonGlyph glyph;
+  final double progress;
+  final bool active;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = _crayonPath(glyph, size.width);
+    final lw = active ? 1.85 : 1.55;
+    final metrics = path.computeMetrics();
+    double total = 0;
+    for (final m in metrics) {
+      total += m.length;
+    }
+    final target = total * progress;
+
+    // trim(from: 0, to: progress)：按子路径顺序截取前 target 长度。
+    final trimmed = Path();
+    double consumed = 0;
+    for (final m in path.computeMetrics()) {
+      if (consumed >= target) break;
+      final take = (target - consumed).clamp(0.0, m.length);
+      trimmed.addPath(m.extractPath(0, take), Offset.zero);
+      consumed += take;
+    }
+
+    final base = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    canvas.save();
+    canvas.translate(0.65, 0.7);
+    canvas.drawPath(
+      trimmed,
+      base
+        ..color = color.withValues(alpha: 0.32)
+        ..strokeWidth = lw * 0.82,
+    );
+    canvas.restore();
+    canvas.drawPath(
+      trimmed,
+      base
+        ..color = color
+        ..strokeWidth = lw,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _CrayonIconPainter old) =>
+      old.progress != progress ||
+      old.active != active ||
+      old.color != color ||
+      old.glyph != glyph;
+}
+
+/// 爱短剧 YMTabIcon：选中切换时重新描绘（trim 0.08→1，380ms easeOut）
+/// + scale 1→1.04 弹簧回弹（spring 0.30 / 0.68）。
+class _CrayonTabIcon extends StatefulWidget {
+  const _CrayonTabIcon({
+    required this.glyph,
+    required this.active,
+    required this.color,
+    required this.reduced,
+    this.size = 21,
+  });
+
+  final _CrayonGlyph glyph;
+  final bool active;
+  final Color color;
+  final bool reduced;
+  final double size;
+
+  @override
+  State<_CrayonTabIcon> createState() => _CrayonTabIconState();
+}
+
+class _CrayonTabIconState extends State<_CrayonTabIcon>
+    with SingleTickerProviderStateMixin {
+  // 初值为 1（完成态）：App 冷启动不重画，只有 active 真正翻转时才描绘。
+  late final AnimationController _draw = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 380),
+    value: 1.0,
+  );
+
+  // 爱短剧 withAnimation(.easeOut(duration: 0.38)) { drawn = 1 }。
+  late final Animation<double> _drawn =
+      CurvedAnimation(parent: _draw, curve: Curves.easeOut);
+
+  @override
+  void didUpdateWidget(covariant _CrayonTabIcon old) {
+    super.didUpdateWidget(old);
+    if (widget.active == old.active) return;
+    if (widget.active) {
+      if (widget.reduced) {
+        _draw.value = 1;
+      } else {
+        _draw.value = 0.08;
+        unawaited(_draw.forward());
+      }
+    } else {
+      _draw.value = 1;
+    }
+  }
+
+  @override
+  void dispose() {
+    _draw.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedScale(
+        scale: widget.active ? 1.04 : 1.0,
+        duration: Motion.of(context, const Duration(milliseconds: 300)),
+        curve: _GlassBottomBarState._iconCurve,
+        child: AnimatedBuilder(
+          animation: _drawn,
+          builder: (context, _) => CustomPaint(
+            size: Size.square(widget.size),
+            painter: _CrayonIconPainter(
+              glyph: widget.glyph,
+              progress: _drawn.value,
+              active: widget.active,
+              color: widget.color,
+            ),
+          ),
+        ),
+      );
+}
+
+_CrayonGlyph _glyphFor(AppTab tab) => switch (tab) {
+      AppTab.explore => _CrayonGlyph.discover,
+      AppTab.live => _CrayonGlyph.tvbox,
+      AppTab.history => _CrayonGlyph.history,
+      AppTab.settings => _CrayonGlyph.tune,
+    };
+
 class _GlassBottomItem extends StatefulWidget {
   const _GlassBottomItem({
     required this.tab,
@@ -964,20 +1177,14 @@ class _GlassBottomItemState extends State<_GlassBottomItem> {
         ) ??
         TextStyle(color: color, fontSize: 11);
 
+    // 爱短剧 YMTabIcon 手绘蜡笔字形：选中时重新描绘 + 1.04 弹簧放大。
     final icon = widget.badged(
       widget.tab,
-      AnimatedScale(
-        scale: selected ? 1.04 : 1.0,
-        duration: Motion.of(context, const Duration(milliseconds: 300)),
-        curve: _GlassBottomBarState._iconCurve,
-        child: ToggleIconSwitcher(
-          child: Icon(
-            selected ? widget.tab.selectedIcon : widget.tab.icon,
-            key: ValueKey(selected),
-            color: color,
-            size: 22,
-          ),
-        ),
+      _CrayonTabIcon(
+        glyph: _glyphFor(widget.tab),
+        active: selected,
+        color: color,
+        reduced: widget.reduced,
       ),
     );
 
