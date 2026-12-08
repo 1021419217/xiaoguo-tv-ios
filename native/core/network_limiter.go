@@ -38,22 +38,29 @@ func catalogResponseBlockReason(response *http.Response, body []byte) string {
 	}
 	page := strings.ToLower(string(body))
 	reason := ""
-	if strings.Contains(page, "cloudflare") && (strings.Contains(page, "sorry, you have been blocked") || strings.Contains(page, "you are unable to access")) {
+	// 429 优先判为「限流」：Cloudflare 在限流时返回 HTTP 429 + 挑战页
+	// （Cf-Mitigated: challenge、标题 Just a moment...）。旧逻辑会把它统一说成
+	// 「站点要求浏览器验证」，把真正原因（请求太频繁）盖掉，用户以为是站点
+	// 无故刁难。文案里保留「浏览器验证」字样，是为了 UI 的 needsBrowserVerify
+	// 仍能识别、照旧给出验证入口（429 时完成验证通常也能放行）。
+	if response.StatusCode == http.StatusTooManyRequests {
+		reason = "请求过于频繁（被站点限流），可完成浏览器验证"
+	} else if strings.Contains(page, "cloudflare") && (strings.Contains(page, "sorry, you have been blocked") || strings.Contains(page, "you are unable to access")) {
 		reason = "Cloudflare 拒绝了当前请求"
 	} else if catalogLooksChallenged(response, page) {
-		// 这里的特征必须与 web_page_cache.go 的 looksLikeChallengeBody 完全一致。
-		// 小黄书（xchina）搜索页返回的挑战页只有 challenge-platform、没有
-		// _cf_chl_opt / just a moment，旧版只认后者 → reason 为空 → 错误文案
-		// 里没有「浏览器验证」→ UI 的 needsBrowserVerify 判不出来 → 搜索页
-		// 不弹「去验证」，只有点进详情才弹。统一判定后各页一致。
 		reason = "站点要求浏览器验证，当前请求无法通过"
 	}
 	return reason
 }
 
-// catalogLooksChallenged 判断一份响应是否为 Cloudflare 人机验证页。
-// 特征与 looksLikeChallengeBody 保持同步，避免「缓存层认出挑战、错误文案
-// 却认不出」导致部分页面不弹验证入口。
+// catalogLooksChallenged 判断一份响应是否为 Cloudflare 人机验证页（用于报错/限流判定）。
+//
+// 注意：这里**不能**照搬 web_page_cache.go 的 looksLikeChallengeBody。那个函数是
+// 「要不要把 URL 加入待抓队列」的宽松预判（注释写了「尺度宁可宽一点」），宽松无害；
+// 但本函数决定的是「直接给用户报错」，宽松就会把正常页误报成验证页。
+// 具体差异：challenge-platform 在正常页面尾部也会出现（Cloudflare 自动注入的
+// /cdn-cgi/challenge-platform/scripts/jsd/main.js），绝不能单独当判据 —— 这是
+// 之前放宽后最大的误伤隐患。这里只认「挑战页强特征」。
 func catalogLooksChallenged(response *http.Response, lowerBody string) bool {
 	if strings.EqualFold(response.Header.Get("Cf-Mitigated"), "challenge") {
 		return true
@@ -63,13 +70,16 @@ func catalogLooksChallenged(response *http.Response, lowerBody string) bool {
 	}
 	for _, mark := range []string{
 		"just a moment", "cf-chl-opt", "cf_chl_opt", "attention required",
-		"challenge-platform", "challenge-form", "challenge-running",
-		"challenge-stage", "checking your browser", "verifying you are human",
-		"请稍候", "請稍候",
+		"challenge-form", "challenge-running", "challenge-stage",
+		"checking your browser", "verifying you are human",
 	} {
 		if strings.Contains(lowerBody, mark) {
 			return true
 		}
+	}
+	// 「请稍候/請稍候」正常页面的加载提示里也可能出现，必须同时带 cf- 标记才算挑战。
+	if (strings.Contains(lowerBody, "请稍候") || strings.Contains(lowerBody, "請稍候")) && strings.Contains(lowerBody, "cf-") {
+		return true
 	}
 	return false
 }

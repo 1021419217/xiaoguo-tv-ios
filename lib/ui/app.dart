@@ -346,94 +346,62 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
   }
 }
 
-class _BootScreen extends StatefulWidget {
+/// 启动等待画面：**完全静态**，画面与 iOS 系统启动图（LaunchImage）一致
+/// （黑底 + 小果影视 / XIAO GUO + 左下斜线）。
+///
+/// 之前这里做了「文字淡入放大 + 斜线扫过」的二段动效，导致一打开先看到系统
+/// 启动图、紧接着又闪一下进动画，观感很差。现在改成和启动图同一画面、纯静态，
+/// 从系统启动图到本地数据初始化完成，画面始终不动，然后直接进主界面
+/// （与微信 / 抖音的启动观感一致）。出错时才在下方追加提示与重试按钮。
+class _BootScreen extends StatelessWidget {
   const _BootScreen({this.error, this.onRetry});
   final String? error;
   final VoidCallback? onRetry;
-
-  @override
-  State<_BootScreen> createState() => _BootScreenState();
-}
-
-class _BootScreenState extends State<_BootScreen>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1400),
-  )..forward();
-
-  late final Animation<double> _fade = CurvedAnimation(
-    parent: _controller,
-    curve: const Interval(0.15, 0.75, curve: Curves.easeOut),
-  );
-
-  late final Animation<double> _scale =
-      Tween<double>(begin: 0.92, end: 1).animate(
-        CurvedAnimation(
-          parent: _controller,
-          curve: const Interval(0.15, 0.85, curve: Curves.easeOut),
-        ),
-      );
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: const Color(0xFF0C0C0E),
     body: Stack(
       children: [
-        Positioned.fill(
-          child: CustomPaint(painter: _BootLines(_controller)),
-        ),
-        Center(
+        const Positioned.fill(child: CustomPaint(painter: _BootLines())),
+        Align(
+          // 与启动图里文字的位置对齐（约屏幕高度 47%，略高于正中）。
+          alignment: const Alignment(0, -0.06),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              FadeTransition(
-                opacity: _fade,
-                child: ScaleTransition(
-                  scale: _scale,
-                  child: Text(
-                    appName,
-                    style: const TextStyle(
-                      fontSize: 34,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 4,
-                      color: Color(0xFFECE7DE),
-                    ),
-                  ),
+              const Text(
+                appName,
+                style: TextStyle(
+                  fontSize: 34,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 4,
+                  color: Color(0xFFECE7DE),
                 ),
               ),
               const SizedBox(height: 10),
-              FadeTransition(
-                opacity: _fade,
-                child: const Text(
-                  'XIAO GUO',
-                  style: TextStyle(
-                    fontSize: 11,
-                    letterSpacing: 6,
-                    color: Color(0xFF8C867C),
-                  ),
+              const Text(
+                'XIAO GUO',
+                style: TextStyle(
+                  fontSize: 11,
+                  letterSpacing: 6,
+                  color: Color(0xFF8C867C),
                 ),
               ),
-              if (widget.error != null) ...[
+              if (error != null) ...[
                 const SizedBox(height: 28),
                 Text(
-                  widget.error!,
+                  error!,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 13,
                     color: Color(0xFF8A857D),
                   ),
                 ),
-                if (widget.onRetry != null) ...[
+                if (onRetry != null) ...[
                   const SizedBox(height: 16),
                   FilledButton(
-                    onPressed: widget.onRetry,
+                    onPressed: onRetry,
                     child: const Text('重新打开'),
                   ),
                 ],
@@ -446,36 +414,30 @@ class _BootScreenState extends State<_BootScreen>
   );
 }
 
-/// 斜向光带：随启动进度从一侧扫过，营造速度感。
+/// 左下角静态斜线装饰：位置与启动图一致，不做任何动画。
 class _BootLines extends CustomPainter {
-  _BootLines(this.animation) : super(repaint: animation);
-  final Animation<double> animation;
+  const _BootLines();
 
   @override
   void paint(Canvas canvas, Size size) {
-    final progress = animation.value;
-    final center = Offset(size.width / 2, size.height * 0.46);
     final paint = Paint()
       ..strokeWidth = 1.2
       ..strokeCap = StrokeCap.round;
+    final baseX = size.width * 0.13;
+    final baseY = size.height * 0.50;
+    final spanX = size.width * 0.36;
+    final spanY = size.height * 0.13;
+    final gap = size.height * 0.018;
     for (var i = 0; i < 7; i++) {
-      final offset = (i - 3) * 22.0;
-      final weight = 70 - (i - 3).abs() * 14;
+      final weight = 70 - (i - 3).abs() * 12;
       if (weight <= 0) continue;
-      paint.color = const Color(0xFF96969E).withValues(
-        alpha: (weight / 255) * progress,
-      );
-      final start = Offset(center.dx - 150, center.dy + offset + 90);
-      final end = Offset(center.dx + 150, center.dy + offset - 90);
-      final drawn = Offset(
-        start.dx + (end.dx - start.dx) * progress,
-        start.dy + (end.dy - start.dy) * progress,
-      );
-      canvas.drawLine(start, drawn, paint);
+      paint.color = const Color(0xFF96969E).withValues(alpha: weight / 255);
+      final start = Offset(baseX, baseY + i * gap);
+      final end = Offset(baseX + spanX, baseY + i * gap + spanY);
+      canvas.drawLine(start, end, paint);
     }
   }
 
   @override
-  bool shouldRepaint(_BootLines oldDelegate) =>
-      oldDelegate.animation != animation;
+  bool shouldRepaint(_BootLines oldDelegate) => false;
 }

@@ -6,6 +6,7 @@ import 'core_bridge.dart';
 import 'follow_state.dart';
 import 'local_store.dart';
 import 'models.dart';
+import 'verify_repair.dart';
 
 const episodeGroupSize = 30;
 
@@ -81,16 +82,30 @@ class DramaDetails extends ChangeNotifier {
       try {
         detail = await repository.detail(_drama);
       } catch (first) {
-        // 需要人机验证时不重试：再试只会再放一次挑战，
-        // 交给详情页「去验证」入口（2.8.4+82 加的流程）。
         final text = first.toString();
-        if (text.contains('验证') ||
+        final verifyRelated =
+            text.contains('验证') ||
             text.contains('challenge') ||
             text.contains('Challenge') ||
-            text.contains('Cloudflare')) {
-          rethrow;
+            text.contains('Cloudflare');
+        if (verifyRelated) {
+          // 验证类错误先「静默补抓」：用上次验证过的那台 WebView 把被拦页面
+          // 重新抓回来写进页缓存，再重试一次。cookie 还在就会直接成功，不用
+          // 再弹「去验证」——这是 iDuanJu「验证一次管很多天」的做法在同步
+          // FFI 架构下的等价实现。只有补抓也拿不到内容时才交给人工验证。
+          final baseUrl = verifyBaseUrl(
+            SourceSite.byId(_drama.source),
+            text,
+          );
+          final host = Uri.tryParse(baseUrl)?.host ?? '';
+          final repaired =
+              host.isNotEmpty && await silentRepair(repository, host);
+          if (!repaired) rethrow;
+          detail = await repository.detail(_drama);
+        } else {
+          // 非验证类失败（接口抖动、首次握手超时）直接再试一次。
+          detail = await repository.detail(_drama);
         }
-        detail = await repository.detail(_drama);
       }
       if (!_current(generation)) return;
       _drama = repository.catalogUpdates.current(_drama).merge(detail.drama);

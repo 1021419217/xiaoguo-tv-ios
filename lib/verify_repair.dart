@@ -16,6 +16,9 @@ Future<int> primeVerifyPages(
     final pageHost = Uri.tryParse(url)?.host ?? host;
     final html = await AppDevice.webFetch(url, pageHost);
     if (html == null || html.isEmpty) continue;
+    // 抓回来的还是挑战页就不写缓存：说明那台 WebView 的通行 cookie 已失效，
+    // 写进去只会让模块命中一份坏页。留给用户手动验证。
+    if (_looksLikeChallenge(html)) continue;
     if (await repository.setWebPage(url, html)) primed++;
   }
   return primed;
@@ -33,6 +36,38 @@ Future<bool> primePendingAfterFailure(
   final pending = await repository.pendingWebPages();
   if (pending.isEmpty) return false;
   return await primeVerifyPages(repository, pending, host) > 0;
+}
+
+/// 静默补抓：**不弹验证、不打扰用户**，直接用上次验证过的那台 WebView
+/// 把被拦截的页面重新抓回来写进页缓存，调用方重试即可命中缓存。
+///
+/// 这是「验证一次能管很多天」的关键。站点过了验证、cookie 也存下来了，但
+/// Go 客户端的 TLS 指纹和真 WebKit 对不上，站点照样 403 —— 以前只能再弹一次
+/// 「去验证」。iDuanJu 的做法是全程都用那台验证过的 WebView 发请求，所以永
+/// 远不会再被拦；这里在同步 FFI 架构下的等价做法就是：失败后用同一台 WebView
+/// 补抓页面，让模块下次取页直接命中缓存。
+///
+/// 用 peek（只读）而不是 take：不能把待抓队列里留给「人工验证」的那批抢走。
+Future<bool> silentRepair(AppRepository repository, String host) async {
+  final pending = await repository.peekPendingWebPages();
+  if (pending.isEmpty) return false;
+  return await primeVerifyPages(repository, pending, host) > 0;
+}
+
+/// 粗判一段 HTML 是不是 Cloudflare 挑战页（只在页面前 8000 字内找，
+/// 正常页面尾部注入的 challenge-platform 脚本不算）。
+bool _looksLikeChallenge(String html) {
+  final head = html.length > 8000 ? html.substring(0, 8000) : html;
+  final lower = head.toLowerCase();
+  return lower.contains('just a moment') ||
+      lower.contains('cf_chl_opt') ||
+      lower.contains('cf-chl-opt') ||
+      lower.contains('attention required') ||
+      lower.contains('challenge-platform') ||
+      lower.contains('challenge-form') ||
+      lower.contains('challenge-running') ||
+      lower.contains('checking your browser') ||
+      lower.contains('verifying you are human');
 }
 
 // 自动静默验证（autoVerifyIfNeeded）已按用户要求移除：
