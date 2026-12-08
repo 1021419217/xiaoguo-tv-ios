@@ -54,15 +54,13 @@ Future<void> main() async {
   }
   if (Platform.isWindows || Platform.isMacOS) await restoreWindowOnTop();
   MediaKit.ensureInitialized();
-  final device = await AppDevice.detect();
-  final rendering = Platform.isAndroid
-      ? ', 渲染: ${await AppDevice.compatibleRendering() ? 'skia' : 'impeller'}'
-      : '';
-  DiaryService.add(
-    '[App] 应用启动，版本: ${device.version}, '
-    '平台: ${Platform.operatingSystem}$rendering',
-  );
-  runApp(AppBootstrap(device: device));
+  // 尽早 runApp：系统启动图消失到 Flutter 首帧之间不能有空档。
+  // 以前这里 `await AppDevice.detect()`（要过一次 method channel）排在 runApp
+  // 之前，启动图收掉后先黑一瞬才出画面，看起来就是「闪一下」。
+  // 设备信息本来就会在 _initialize 里由 _refreshDevice() 再检测一次，
+  // 这里直接用默认值起界面，静态启动页立刻铺上，观感和微信/抖音一致。
+  runApp(const AppBootstrap());
+  DiaryService.add('[App] 应用启动，平台: ${Platform.operatingSystem}');
 }
 
 class AppBootstrap extends StatefulWidget {

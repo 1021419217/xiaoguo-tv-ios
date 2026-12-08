@@ -48,10 +48,26 @@ Future<bool> primePendingAfterFailure(
 /// 补抓页面，让模块下次取页直接命中缓存。
 ///
 /// 用 peek（只读）而不是 take：不能把待抓队列里留给「人工验证」的那批抢走。
+///
+/// 两道保险，避免拖慢界面：一次最多补 3 个页面（串行 webFetch 每个要几秒）；
+/// 一次没补到内容就冷却 60 秒，别让 cookie 真失效时每次打开详情都白跑一遍。
+DateTime? _silentFailAt;
+
 Future<bool> silentRepair(AppRepository repository, String host) async {
+  final now = DateTime.now();
+  final failedAt = _silentFailAt;
+  if (failedAt != null && now.difference(failedAt).inSeconds < 60) {
+    return false;
+  }
   final pending = await repository.peekPendingWebPages();
   if (pending.isEmpty) return false;
-  return await primeVerifyPages(repository, pending, host) > 0;
+  final primed = await primeVerifyPages(repository, pending.take(3), host);
+  if (primed == 0) {
+    _silentFailAt = DateTime.now();
+    return false;
+  }
+  _silentFailAt = null;
+  return true;
 }
 
 /// 粗判一段 HTML 是不是 Cloudflare 挑战页（只在页面前 8000 字内找，
