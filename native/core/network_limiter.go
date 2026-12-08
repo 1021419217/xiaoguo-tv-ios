@@ -40,10 +40,38 @@ func catalogResponseBlockReason(response *http.Response, body []byte) string {
 	reason := ""
 	if strings.Contains(page, "cloudflare") && (strings.Contains(page, "sorry, you have been blocked") || strings.Contains(page, "you are unable to access")) {
 		reason = "Cloudflare 拒绝了当前请求"
-	} else if strings.EqualFold(response.Header.Get("Cf-Mitigated"), "challenge") || strings.Contains(page, "_cf_chl_opt") || strings.Contains(page, "<title>just a moment") && strings.Contains(page, "cloudflare") {
+	} else if catalogLooksChallenged(response, page) {
+		// 这里的特征必须与 web_page_cache.go 的 looksLikeChallengeBody 完全一致。
+		// 小黄书（xchina）搜索页返回的挑战页只有 challenge-platform、没有
+		// _cf_chl_opt / just a moment，旧版只认后者 → reason 为空 → 错误文案
+		// 里没有「浏览器验证」→ UI 的 needsBrowserVerify 判不出来 → 搜索页
+		// 不弹「去验证」，只有点进详情才弹。统一判定后各页一致。
 		reason = "站点要求浏览器验证，当前请求无法通过"
 	}
 	return reason
+}
+
+// catalogLooksChallenged 判断一份响应是否为 Cloudflare 人机验证页。
+// 特征与 looksLikeChallengeBody 保持同步，避免「缓存层认出挑战、错误文案
+// 却认不出」导致部分页面不弹验证入口。
+func catalogLooksChallenged(response *http.Response, lowerBody string) bool {
+	if strings.EqualFold(response.Header.Get("Cf-Mitigated"), "challenge") {
+		return true
+	}
+	if len(lowerBody) > 8000 {
+		lowerBody = lowerBody[:8000]
+	}
+	for _, mark := range []string{
+		"just a moment", "cf-chl-opt", "cf_chl_opt", "attention required",
+		"challenge-platform", "challenge-form", "challenge-running",
+		"challenge-stage", "checking your browser", "verifying you are human",
+		"请稍候", "請稍候",
+	} {
+		if strings.Contains(lowerBody, mark) {
+			return true
+		}
+	}
+	return false
 }
 
 func (d *Downloader) catalogResponseError(request *http.Request, response *http.Response, body []byte) error {

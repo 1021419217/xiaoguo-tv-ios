@@ -366,6 +366,53 @@ final class ChallengeWebView: NSObject, WKNavigationDelegate {
     config.mediaTypesRequiringUserActionForPlayback = .all
     config.allowsInlineMediaPlayback = true
     config.preferences.javaScriptCanOpenWindowsAutomatically = false
+    // 光靠 mediaTypesRequiringUserActionForPlayback 挡不住：用户在验证页点了
+    // 勾选框就有了手势，广告脚本随后的 video.play() 变成「合法」，无 playsinline
+    // 时直接进系统全屏播放器，浮在所有界面之上，验证完 park 页面也收不回来。
+    // 在文档起始把媒体元素的 play()/load() 置空、webkitEnterFullscreen 置空，
+    // 从源头掐断自动播放与全屏。三处建 WebView 都走 harden，统一生效。
+    // 不影响 Cloudflare 勾选验证（它是图片点击，不依赖 <video>）。
+    let noAutoPlay = WKUserScript(
+      source: """
+      (function () {
+        function neutralize(v) {
+          try {
+            v.removeAttribute('autoplay');
+            v.autoplay = false;
+            v.muted = true;
+            v.pause();
+            v.setAttribute('playsinline', '');
+            v.setAttribute('webkit-playsinline', '');
+          } catch (e) {}
+        }
+        function patch(proto) {
+          if (!proto) return;
+          ['play', 'load', 'webkitEnterFullscreen', 'webkitEnterFullScreen',
+           'requestFullscreen'].forEach(function (m) {
+            if (typeof proto[m] === 'function') {
+              proto[m] = function () {
+                neutralize(this);
+                return m === 'play' ? Promise.resolve() : undefined;
+              };
+            }
+          });
+        }
+        patch(window.HTMLMediaElement && HTMLMediaElement.prototype);
+        patch(window.HTMLVideoElement && HTMLVideoElement.prototype);
+        document.addEventListener('DOMContentLoaded', function () {
+          Array.prototype.forEach.call(
+            document.querySelectorAll('video,audio'), neutralize);
+        }, true);
+        setInterval(function () {
+          Array.prototype.forEach.call(
+            document.querySelectorAll('video[autoplay],audio[autoplay]'), neutralize);
+        }, 500);
+      })();
+      """,
+      injectionTime: .atDocumentStart,
+      forMainFrameOnly: false
+    )
+    config.userContentController.addUserScript(noAutoPlay)
   }
 
   /// 把 WebView 停到空白页：页面脚本与广告随之停止，WebView 本体（cookie 会话、
