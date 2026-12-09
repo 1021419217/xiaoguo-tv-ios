@@ -77,6 +77,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _playback.setForeground(playerVisible(state));
+    if (state == AppLifecycleState.resumed) {
+      _playback.refreshSurfaceAfterResume();
+    }
   }
 
   bool get _canDownload =>

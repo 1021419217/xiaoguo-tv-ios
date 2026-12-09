@@ -152,8 +152,10 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) =>
-      _session.setForeground(playerVisible(state));
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _session.setForeground(playerVisible(state));
+    if (state == AppLifecycleState.resumed) _session.refreshSurfaceAfterResume();
+  }
 
   void _bind() {
     final player = _session.player;
