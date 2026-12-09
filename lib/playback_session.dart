@@ -690,15 +690,15 @@ class PlaybackSession extends ChangeNotifier {
     return next;
   }
 
-  Future<void> _configure(Player target, PlaybackPlan plan) async {
-    final platform = target.platform;
-    if (platform is! NativePlayer) return;
-    final hwdec = switch (store.playbackPreferences.televisionDecoder) {
+  /// 当前解码偏好对应的 mpv hwdec 值。_configure 首次起播和回前台恢复共用，
+  /// 避免两处逻辑漂移。
+  String? _targetHwdec() {
+    return switch (store.playbackPreferences.televisionDecoder) {
       TelevisionDecoder.software => 'no',
       TelevisionDecoder.hardware when Platform.isAndroid => 'mediacodec-copy',
       // iOS 上「智能」也显式钉死 videotoolbox-copy，不让 mpv 自动选直出：
       // 诊断日志实测——直出 videotoolbox 的会话在切后台被系统回收，回前台
-      // mpv 自动重选会退化成软解（hwdec 空 / yuv420p），软解重建卡 6+ 秒，
+      // mpv 自动重选会退化成软解（hwdec 空 / yuv420p），软解重建要几秒，
       // 画面和进度条同步停住（音频独立先响）。videotoolbox-copy 把帧拷到
       // 内存、不依赖持久硬件 surface，实测回前台不卡。
       TelevisionDecoder.optimized when Platform.isIOS => 'videotoolbox-copy',
@@ -709,6 +709,34 @@ class PlaybackSession extends ChangeNotifier {
       _ when Platform.isMacOS => 'auto-safe',
       _ => null,
     };
+  }
+
+  /// iOS 回前台点播放时补设 hwdec。
+  ///
+  /// 现场日志：首次起播 hwdec=videotoolbox-copy，但切后台回来 mpv 重新初始化
+  /// 视频输出那一下把硬解偏好丢了，退化成软解（hwdec 空 / yuv420p），重建要
+  /// 几百毫秒到几秒，这期间画面和进度条卡住、音频先响。_configure 只在开播放器
+  /// 时下发一次，回前台不会重下，所以这里在 play 之前显式补一次。
+  Future<void> _restoreHwdecOnResume() async {
+    if (!Platform.isIOS || _closed) return;
+    final hwdec = _targetHwdec();
+    if (hwdec == null || hwdec == 'no') return;
+    final platform = player.platform;
+    if (platform is! NativePlayer) return;
+    try {
+      // 先归零再设回目标，制造值变化强制 mpv 重新初始化解码器：切后台后
+      // hwdec-current 会退化成软解，若用户属性仍是目标值，直接重设同值会被
+      // mpv 当成 no-op 忽略。在 play 之前（暂停态）完成，用户无感。
+      await platform.setProperty('hwdec', 'no');
+      await platform.setProperty('hwdec', hwdec);
+      DiaryService.add('[Diag] 回前台补设 hwdec=$hwdec');
+    } catch (_) {}
+  }
+
+  Future<void> _configure(Player target, PlaybackPlan plan) async {
+    final platform = target.platform;
+    if (platform is! NativePlayer) return;
+    final hwdec = _targetHwdec();
     if (hwdec != null) await platform.setProperty('hwdec', hwdec);
     if (Platform.isAndroid) {
       await platform.setProperty('hwdec-codecs', 'all');
@@ -1090,18 +1118,27 @@ class PlaybackSession extends ChangeNotifier {
     if (!_usable || !ready) return;
     DiaryService.add('[Diag] 点播放/暂停 pos=${player.state.position.inMilliseconds} playing=${player.state.playing}');
     endBoost();
-    _playIntent = !player.state.playing;
+    final resuming = !player.state.playing;
+    _playIntent = resuming;
     _health.reset();
     if (_playIntent && player.state.completed) {
       unawaited(play(_index));
       return;
     }
-    if (_playIntent && _staleAudio) {
-      _staleAudio = false;
-      unawaited(player.seek(player.state.position).then((_) => player.play()));
-    } else {
-      unawaited(player.playOrPause());
+    Future<void> doPlay() async {
+      // 回前台点播放：先补设 hwdec 再 play，让 mpv 这次 video-reconfig 直接
+      // 走硬解 copy，不再退化成软解重建（现场日志确认的残留卡顿点）。
+      if (resuming) await _restoreHwdecOnResume();
+      if (!_playIntent) return;
+      if (_staleAudio) {
+        _staleAudio = false;
+        await player.seek(player.state.position);
+        if (_playIntent) await player.play();
+      } else {
+        await player.playOrPause();
+      }
     }
+    unawaited(doPlay().catchError((Object _) {}));
     if (!_playIntent) unawaited(saveProgress());
     _syncDanmaku();
   }
