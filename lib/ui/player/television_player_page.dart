@@ -112,7 +112,6 @@ class _TelevisionPlayerPageState extends State<TelevisionPlayerPage>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _session.setForeground(state == AppLifecycleState.resumed);
-    if (state == AppLifecycleState.resumed) _session.refreshSurfaceAfterResume();
   }
 
   void _changed() {

@@ -112,7 +112,6 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _session.setForeground(playerVisible(state));
-    if (state == AppLifecycleState.resumed) _session.refreshSurfaceAfterResume();
   }
 
   void _bind() {

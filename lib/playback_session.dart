@@ -5,6 +5,7 @@ import 'dart:ui' show Size;
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 
+import 'background_keep_alive.dart';
 import 'core_bridge.dart';
 import 'danmaku_controller.dart';
 import 'danmaku_style.dart';
@@ -202,8 +203,6 @@ class PlaybackSession extends ChangeNotifier {
   bool _boostLocked = false;
   bool _engaged;
   bool _staleAudio = false;
-  // iOS 回前台强制重出画面的节流时间戳，见 refreshSurfaceAfterResume()。
-  DateTime? _lastSurfaceRefreshAt;
   bool _stalled = false;
   // 首帧是否已经出来（位置推进或有画面参数都算）。比 _positionAdvanced
   // （要求超过开场定位点 1 秒）早得多，用来及时收起起播光环。
@@ -1321,40 +1320,15 @@ class PlaybackSession extends ChangeNotifier {
       _playIntent = false;
       unawaited(player.pause());
       unawaited(saveProgress());
-    } else if (_pendingError) {
-      _queueRecovery('foreground_pending_error');
+      // 切后台后 mpv 暂停、没有活跃音频通道，iOS 几秒后会冻结整个进程和
+      // Flutter 引擎；回到前台引擎恢复要几秒，期间画面纹理和 position 流都
+      // 不更新（音频恢复快，所以「只有声音、画面和进度条卡几秒后同步恢复」）。
+      // 申请静音保活，让进程留在后台运行，回前台再释放。
+      if (Platform.isIOS) BackgroundKeepAlive.syncPlayback(true);
+    } else {
+      if (Platform.isIOS) BackgroundKeepAlive.syncPlayback(false);
+      if (_pendingError) _queueRecovery('foreground_pending_error');
     }
-  }
-
-  /// iOS 从别的 App 回到前台时的画面修复，由播放页在真正 resumed 时调用。
-  ///
-  /// 现象：切出去看消息再回来，音频正常但画面定格在几秒前，mpv 靠自己「丢帧
-  /// 追赶」要好几秒才追平；手动快进一下画面立刻回来。
-  ///
-  /// 原因：iOS 挂起了 mpv 的视频渲染（纹理停在最后一帧），但音频播放头照常
-  /// 往前走，于是画面对不上播放头，要等它慢慢丢帧追赶。
-  ///
-  /// 修法：用一个真实的位置跳变强制 mpv 立刻重新解码出帧——seek 往回 150ms
-  /// （30fps 下差 4~5 帧，绝不像上一版 -1ms 那样被当成原地不动而忽略），画面
-  /// 瞬间跳到播放头附近恢复显示，音频只重放约 0.15 秒，几乎无感；不改播放/
-  /// 暂停状态（在播继续播、暂停就停在那一帧）。节流 1 秒，避免来回切时反复。
-  /// 只对 iOS 生效，Android / 桌面没有这个问题。
-  void refreshSurfaceAfterResume() {
-    if (!Platform.isIOS || _closed || !ready) return;
-    // 只在「本应在播」时刷新：音频还在走、画面却卡住的场景 _playIntent 为
-    // true；用户主动暂停后切出去，回来就停在那一帧，不该乱跳。
-    if (!_playIntent) return;
-    final now = DateTime.now();
-    final last = _lastSurfaceRefreshAt;
-    if (last != null && now.difference(last) < const Duration(seconds: 1)) {
-      return;
-    }
-    final position = player.state.position;
-    if (position <= const Duration(milliseconds: 800)) return;
-    _lastSurfaceRefreshAt = now;
-    DiaryService.add('[Play] iOS 回到前台，seek 重出画面');
-    final target = position - const Duration(milliseconds: 150);
-    unawaited(player.seek(target).catchError((Object _) {}));
   }
 
   Future<void> saveProgress({bool quiet = false}) async {
@@ -1394,6 +1368,10 @@ class PlaybackSession extends ChangeNotifier {
   @override
   void dispose() {
     unawaited(saveProgress());
+    // 若在后台保活期间被销毁（如直接划掉 App），必须释放，否则静音通道常驻。
+    if (Platform.isIOS && !_foreground) {
+      BackgroundKeepAlive.syncPlayback(false);
+    }
     _closed = true;
     _generation++;
     store.removeListener(_accessChanged);
