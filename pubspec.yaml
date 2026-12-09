@@ -4,7 +4,7 @@ publish_to: none
 # 出包版本规则：版本末位 +1、构件号 +1。
 # 末位只可能是 0-10，到 10 必须进位：2.7.9 → 2.7.10 → 2.8.0（不存在 2.7.11）。
 # 中位到 10 再向首位进：2.9.10 → 3.0.0。禁止只动构件号。
-version: 3.5.1+170
+version: 3.5.2+171
 
 environment:
   sdk: '>=3.12.0 <4.0.0'
@@ -56,3 +56,8 @@ flutter:
   config:
     enable-swift-package-manager: false
   uses-material-design: true
+  # 启动图：与 iOS LaunchScreen 用的完全同一张图（含 2.0x/3.0x 变体）。
+  # Flutter 首帧直接显示这张图，而不是重绘文字/斜线——只有同一张图才能做到
+  # 从系统启动图到 App 首帧像素级一致、零跳动。
+  assets:
+    - assets/launch.png

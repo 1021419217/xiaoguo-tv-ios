@@ -23,9 +23,31 @@ import 'window_frame.dart';
 import 'window_on_top.dart';
 import 'windows_data_migration.dart';
 
+/// 预加载启动图并等它真正解码完成。
+///
+/// 这段时间系统 LaunchScreen 正显示的是**同一张图**，所以「等待」在用户眼里
+/// 就是「启动图停在那里」，不会多出一段黑屏。等图进了内存再 runApp，
+/// Flutter 首帧就能立刻铺上同一张图，从系统启动图过渡过来完全无感。
+Future<void> _precacheLaunchImage() async {
+  const image = AssetImage('assets/launch.png');
+  final completer = Completer<void>();
+  image.resolve(ImageConfiguration.empty).addListener(
+    ImageStreamListener(
+      (_, _) {
+        if (!completer.isCompleted) completer.complete();
+      },
+      onError: (_, _) {
+        if (!completer.isCompleted) completer.complete();
+      },
+    ),
+  );
+  await completer.future;
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   unawaited(CoverShapes.load());
+  await _precacheLaunchImage();
   if (Platform.isAndroid) {
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     SystemChrome.setSystemUIOverlayStyle(AppTheme.systemBars(Brightness.dark));

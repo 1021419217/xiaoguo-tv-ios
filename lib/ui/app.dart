@@ -346,13 +346,13 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
   }
 }
 
-/// 启动等待画面：**完全静态**，画面与 iOS 系统启动图（LaunchImage）一致
-/// （黑底 + 小果影视 / XIAO GUO + 左下斜线）。
+/// 启动等待画面：与 iOS 系统启动图（LaunchImage）**同一张位图**，不做任何重绘。
 ///
-/// 之前这里做了「文字淡入放大 + 斜线扫过」的二段动效，导致一打开先看到系统
-/// 启动图、紧接着又闪一下进动画，观感很差。现在改成和启动图同一画面、纯静态，
-/// 从系统启动图到本地数据初始化完成，画面始终不动，然后直接进主界面
-/// （与微信 / 抖音的启动观感一致）。出错时才在下方追加提示与重试按钮。
+/// 之前用 Flutter 重绘「文字 + 斜线」，字号、文字垂直位置、斜线长度都和系统
+/// 启动图对不齐；从启动图切到 Flutter 首帧时会看到文字轻微跳位、两层叠加出
+/// 重影——这就是「不是一镜到底」的根源。重绘永远做不到像素级一致，
+/// 只有直接显示同一张图（抖音那种一镜到底的启动就是这个原理），
+/// 从 LaunchScreen 到 App 首帧画面才会完全不动。
 class _BootScreen extends StatelessWidget {
   const _BootScreen({this.error, this.onRetry});
   final String? error;
@@ -362,82 +362,41 @@ class _BootScreen extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: const Color(0xFF0C0C0E),
     body: Stack(
+      fit: StackFit.expand,
       children: [
-        const Positioned.fill(child: CustomPaint(painter: _BootLines())),
-        Align(
-          // 与启动图里文字的位置对齐（约屏幕高度 47%，略高于正中）。
-          alignment: const Alignment(0, -0.06),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                appName,
-                style: TextStyle(
-                  fontSize: 34,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 4,
-                  color: Color(0xFFECE7DE),
-                ),
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                'XIAO GUO',
-                style: TextStyle(
-                  fontSize: 11,
-                  letterSpacing: 6,
-                  color: Color(0xFF8C867C),
-                ),
-              ),
-              if (error != null) ...[
-                const SizedBox(height: 28),
-                Text(
-                  error!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: Color(0xFF8A857D),
-                  ),
-                ),
-                if (onRetry != null) ...[
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: onRetry,
-                    child: const Text('重新打开'),
-                  ),
-                ],
-              ],
-            ],
-          ),
+        Image.asset(
+          'assets/launch.png',
+          fit: BoxFit.cover,
+          filterQuality: FilterQuality.high,
         ),
+        if (error != null)
+          Align(
+            alignment: const Alignment(0, 0.45),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    error!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFF8A857D),
+                    ),
+                  ),
+                  if (onRetry != null) ...[
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: onRetry,
+                      child: const Text('重新打开'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
       ],
     ),
   );
-}
-
-/// 左下角静态斜线装饰：位置与启动图一致，不做任何动画。
-class _BootLines extends CustomPainter {
-  const _BootLines();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..strokeWidth = 1.2
-      ..strokeCap = StrokeCap.round;
-    final baseX = size.width * 0.13;
-    final baseY = size.height * 0.50;
-    final spanX = size.width * 0.36;
-    final spanY = size.height * 0.13;
-    final gap = size.height * 0.018;
-    for (var i = 0; i < 7; i++) {
-      final weight = 70 - (i - 3).abs() * 12;
-      if (weight <= 0) continue;
-      paint.color = const Color(0xFF96969E).withValues(alpha: weight / 255);
-      final start = Offset(baseX, baseY + i * gap);
-      final end = Offset(baseX + spanX, baseY + i * gap + spanY);
-      canvas.drawLine(start, end, paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_BootLines oldDelegate) => false;
 }
