@@ -5,7 +5,6 @@ import 'dart:ui' show Size;
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 
-import 'background_keep_alive.dart';
 import 'core_bridge.dart';
 import 'danmaku_controller.dart';
 import 'danmaku_style.dart';
@@ -1351,13 +1350,7 @@ class PlaybackSession extends ChangeNotifier {
       _playIntent = false;
       unawaited(player.pause());
       unawaited(saveProgress());
-      // 切后台后 mpv 暂停、没有活跃音频通道，iOS 几秒后会冻结整个进程和
-      // Flutter 引擎；回到前台引擎恢复要几秒，期间画面纹理和 position 流都
-      // 不更新（音频恢复快，所以「只有声音、画面和进度条卡几秒后同步恢复」）。
-      // 申请静音保活，让进程留在后台运行，回前台再释放。
-      if (Platform.isIOS) BackgroundKeepAlive.syncPlayback(true);
     } else {
-      if (Platform.isIOS) BackgroundKeepAlive.syncPlayback(false);
       if (_pendingError) _queueRecovery('foreground_pending_error');
     }
   }
@@ -1399,10 +1392,6 @@ class PlaybackSession extends ChangeNotifier {
   @override
   void dispose() {
     unawaited(saveProgress());
-    // 若在后台保活期间被销毁（如直接划掉 App），必须释放，否则静音通道常驻。
-    if (Platform.isIOS && !_foreground) {
-      BackgroundKeepAlive.syncPlayback(false);
-    }
     _closed = true;
     _generation++;
     store.removeListener(_accessChanged);
