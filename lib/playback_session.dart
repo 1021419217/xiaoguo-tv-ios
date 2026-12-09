@@ -202,6 +202,8 @@ class PlaybackSession extends ChangeNotifier {
   bool _boostLocked = false;
   bool _engaged;
   bool _staleAudio = false;
+  // iOS 回前台重刷画面（视频纹理被系统挂起）的节流时间戳，见 _refreshVideoAfterForeground。
+  DateTime? _lastVideoRefresh;
   bool _stalled = false;
   // 首帧是否已经出来（位置推进或有画面参数都算）。比 _positionAdvanced
   // （要求超过开场定位点 1 秒）早得多，用来及时收起起播光环。
@@ -1309,19 +1311,52 @@ class PlaybackSession extends ChangeNotifier {
   }
 
   void setForeground(bool visible) {
-    if (_closed || _foreground == visible) return;
-    DiaryService.add(visible ? '[Play] 应用回到前台' : '[Play] 应用不可见，暂停播放');
-    _foreground = visible;
-    _health.reset();
-    _sync();
+    if (_closed) return;
+    final changed = _foreground != visible;
+    if (changed) {
+      DiaryService.add(visible ? '[Play] 应用回到前台' : '[Play] 应用不可见，暂停播放');
+      _foreground = visible;
+      _health.reset();
+      _sync();
+    }
     if (!visible) {
+      if (!changed) return;
       endBoost();
       _playIntent = false;
       unawaited(player.pause());
       unawaited(saveProgress());
-    } else if (_pendingError) {
-      _queueRecovery('foreground_pending_error');
+      return;
     }
+    // visible == true（含「切出去只到 inactive 再回来」这种 _foreground 一直为
+    // true 的情况，此时上面 changed=false 但同样需要重刷画面）。
+    _refreshVideoAfterForeground();
+    if (changed && _pendingError) _queueRecovery('foreground_pending_error');
+  }
+
+  /// iOS 被切到别的 App 时，系统会挂起 mpv 的视频渲染线程（渲染纹理停在最后
+  /// 一帧），但音频输出继续走 —— 回到前台就是「只有声音、画面卡住不动」，
+  /// 要等几秒或手动快进一下才恢复（seek 会强制 mpv 重新解出一帧，这就是用户
+  /// 实测「快进一下就好」的原因）。这里回到前台时主动 seek 当前进度强制重出
+  /// 画面，位置基本不动（-1ms 避开完全相同位置被判为 no-op）。
+  /// 只对 iOS 做；Android / 桌面没有这个纹理挂起问题。节流 1 秒，避免
+  /// inactive↔resumed 频繁切换时反复 seek。
+  void _refreshVideoAfterForeground() {
+    if (!Platform.isIOS || _closed || !ready) return;
+    // 用播放意图判断，不依赖 player.state.playing：后台被系统挂起时这个状态
+    // 可能不同步（用户看到「只有声音」说明音频在走、本应在播）。用户手动
+    // 暂停后切出去，_playIntent 已是 false，不会误触发。
+    if (!_playIntent) return;
+    final now = DateTime.now();
+    final last = _lastVideoRefresh;
+    if (last != null && now.difference(last) < const Duration(seconds: 1)) {
+      return;
+    }
+    final position = player.state.position;
+    if (position <= const Duration(milliseconds: 500)) return;
+    _lastVideoRefresh = now;
+    DiaryService.add('[Play] iOS 回到前台，seek 重出画面');
+    final target = Duration(milliseconds: position.inMilliseconds - 1);
+    unawaited(player.seek(target).catchError((Object _) {}));
   }
 
   Future<void> saveProgress({bool quiet = false}) async {
