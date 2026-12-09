@@ -697,6 +697,12 @@ class PlaybackSession extends ChangeNotifier {
     final hwdec = switch (store.playbackPreferences.televisionDecoder) {
       TelevisionDecoder.software => 'no',
       TelevisionDecoder.hardware when Platform.isAndroid => 'mediacodec-copy',
+      // iOS 上「智能」也显式钉死 videotoolbox-copy，不让 mpv 自动选直出：
+      // 诊断日志实测——直出 videotoolbox 的会话在切后台被系统回收，回前台
+      // mpv 自动重选会退化成软解（hwdec 空 / yuv420p），软解重建卡 6+ 秒，
+      // 画面和进度条同步停住（音频独立先响）。videotoolbox-copy 把帧拷到
+      // 内存、不依赖持久硬件 surface，实测回前台不卡。
+      TelevisionDecoder.optimized when Platform.isIOS => 'videotoolbox-copy',
       TelevisionDecoder.hardware when Platform.isIOS || Platform.isMacOS =>
         'videotoolbox-copy',
       _ when Platform.isWindows => 'd3d11va-copy',
