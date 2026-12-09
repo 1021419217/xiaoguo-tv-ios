@@ -106,6 +106,23 @@ class PlaybackSession extends ChangeNotifier {
       stream.error.listen(_playerError),
       stream.completed.listen(_completed),
       stream.position.listen((position) {
+        // 【临时诊断】只记异常间隔与低频心跳，不刷屏
+        final diagNow = DateTime.now();
+        final diagGap = _diagLastPositionAt == null
+            ? 0
+            : diagNow.difference(_diagLastPositionAt!).inMilliseconds;
+        _diagLastPositionAt = diagNow;
+        if (diagGap >= 400) {
+          DiaryService.add(
+            '[Diag] position停顿恢复 gap=${diagGap}ms pos=${position.inMilliseconds} playing=${player.state.playing} buffering=${player.state.buffering} fg=$_foreground intent=$_playIntent',
+          );
+        } else if (_diagLastTickAt == null ||
+            diagNow.difference(_diagLastTickAt!).inMilliseconds >= 2000) {
+          _diagLastTickAt = diagNow;
+          DiaryService.add(
+            '[Diag] tick pos=${position.inMilliseconds} playing=${player.state.playing} buffering=${player.state.buffering}',
+          );
+        }
         if (!_closed && _openedIndex == _index && position > Duration.zero) {
           _painted = true;
           _resumePosition = position.inMilliseconds / 1000;
@@ -118,10 +135,12 @@ class PlaybackSession extends ChangeNotifier {
         _sync();
       }),
       stream.playing.listen((playing) {
+        DiaryService.add('[Diag] playing事件=$playing pos=${player.state.position.inMilliseconds}');
         if (!playing) endBoost();
         _sync();
       }),
       stream.buffering.listen((buffering) {
+        DiaryService.add('[Diag] buffering事件=$buffering pos=${player.state.position.inMilliseconds}');
         _buffering(buffering);
         _sync();
       }),
@@ -204,6 +223,10 @@ class PlaybackSession extends ChangeNotifier {
   bool _engaged;
   bool _staleAudio = false;
   bool _stalled = false;
+  // 【临时诊断】position 回调间隔追踪：只记「停顿 >400ms 后恢复」和 2 秒心跳，
+  // 用来定位切后台回来的卡顿到底卡在 position 流、playing 状态还是 UI 渲染。
+  DateTime? _diagLastPositionAt;
+  DateTime? _diagLastTickAt;
   // 首帧是否已经出来（位置推进或有画面参数都算）。比 _positionAdvanced
   // （要求超过开场定位点 1 秒）早得多，用来及时收起起播光环。
   bool _painted = false;
@@ -1060,6 +1083,7 @@ class PlaybackSession extends ChangeNotifier {
 
   void togglePlayback() {
     if (!_usable || !ready) return;
+    DiaryService.add('[Diag] 点播放/暂停 pos=${player.state.position.inMilliseconds} playing=${player.state.playing}');
     endBoost();
     _playIntent = !player.state.playing;
     _health.reset();
@@ -1311,6 +1335,7 @@ class PlaybackSession extends ChangeNotifier {
 
   void setForeground(bool visible) {
     if (_closed || _foreground == visible) return;
+    DiaryService.add('[Diag] setForeground=$visible intent=$_playIntent pos=${player.state.position.inMilliseconds} playing=${player.state.playing}');
     DiaryService.add(visible ? '[Play] 应用回到前台' : '[Play] 应用不可见，暂停播放');
     _foreground = visible;
     _health.reset();
