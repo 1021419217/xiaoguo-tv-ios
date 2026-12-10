@@ -566,6 +566,8 @@ func nativeDispatch(input nativeInput) (any, error) {
 		return engine.prepareCover(ctx, input.Drama)
 	case "detail":
 		return engine.nativeDetail(ctx, input.Drama)
+	case "prefetchUrl":
+		return map[string]any{"url": engine.nativePrefetchURL(ctx, input.Drama)}, nil
 	case "seasons":
 		return engine.nativeSeasons(ctx, input.Drama)
 	case "metadata":
@@ -726,6 +728,29 @@ func (engine *nativeEngine) nativeCatalog(ctx context.Context, input nativeInput
 	}
 	engine.saveCatalogCache(cacheKey, &result)
 	return result, nil
+}
+
+// nativePrefetchURL 返回模块为这个视频准备的请求 URL（带站点会话令牌）。
+// 只服务「取页前预抓」：Dart 先让验证过的 WebView 抓下该 URL 写进页缓存，
+// 随后的 detail/resolve 里 host.fetch 直接命中缓存，绕开过不去的 Go TLS 指纹。
+// 模块未导出 prefetchUrl 时返回空串，Dart 侧据此跳过、行为不变。
+func (engine *nativeEngine) nativePrefetchURL(ctx context.Context, drama LibraryDrama) string {
+	source, sourceID, valid := SplitProviderDramaID(drama.ID)
+	if !valid {
+		return ""
+	}
+	provider, ok := engine.downloader.provider(source)
+	if !ok {
+		return ""
+	}
+	// jsProvider 实现了额外的 PrefetchURL 能力；非 JS provider 没有该方法，跳过。
+	prefetcher, ok := provider.(interface {
+		PrefetchURL(context.Context, string) string
+	})
+	if !ok {
+		return ""
+	}
+	return prefetcher.PrefetchURL(ctx, sourceID)
 }
 
 func (engine *nativeEngine) nativeDetail(ctx context.Context, drama LibraryDrama) (any, error) {

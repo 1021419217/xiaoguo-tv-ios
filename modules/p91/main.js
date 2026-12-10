@@ -35,6 +35,26 @@ function uaOf() {
   }
 }
 
+// c= 是站点会话级校验令牌：同一张列表页里所有视频共用它（实测 24 条里只有个别
+// 多一个前缀字母），详情 /view_video.php 必须带上才返回真页面（实测 4.1 万字符），
+// 裸 viewkey 只会拿到 200 空壳（真内容被 HTML 注释包住，约 9 千字符）或 403 挑战页。
+//
+// 关键：以前把「带 c= 的完整链接」存在进程内存 cache（page:key）里，杀后台 /
+// App 重启后内存清空，详情就退回裸链接 → 空壳 → 英文标题 + 一直重试。
+// 这里把令牌本身存进**持久化 state**（不是内存），杀后台也不丢，这就是
+// 「验证一次管很多天」的基础。令牌变化时（站点换会话）才写，避免每次列表都落盘。
+function csrfOf() {
+  try { return String(host.loadState('csrfToken') || ''); } catch (e) { return ''; }
+}
+function saveCsrf(html) {
+  try {
+    const m = String(html || '').match(/[?&]c=([0-9A-Za-z_\-]{16,})/);
+    if (!m || !m[1]) return '';
+    if (m[1] !== csrfOf()) host.saveState('csrfToken', m[1]);
+    return m[1];
+  } catch (e) { return ''; }
+}
+
 // 判断页面是不是「游客只能看 7 天前」的限制页。
 // 只认站点自己那句限制语，**绝不能**匹配「登录」「注册」这类通用词——
 // 正常详情页的导航栏也有登录/注册链接，宽泛匹配会把正常页面误判成需要登录，
@@ -153,6 +173,9 @@ function get(path) {
 function parseCards(html) {
   const out = [];
   const seen = {};
+  // 每次解析列表都顺手把会话令牌存进持久化 state：这是详情页重建带 c= 链接的
+  // 唯一来源。杀后台后内存缓存全丢，靠它就能瞬间恢复，不必重新人机验证。
+  saveCsrf(html);
   const parts = html.split(/<div class="col-xs-12[^"]*">/);
   for (let i = 1; i < parts.length; i++) {
     const seg = parts[i];
@@ -215,7 +238,17 @@ const SITE_TITLES = ['91porn', '91 porn', '91porn.com', '91porn.com - free'];
 // 91porn 把真页面内容用 HTML 注释包起来做软屏蔽时，页面状态码仍是 200，
 // 不会触发 App 的验证流程。这里识别这种空壳页并 noteChallenge，
 // 交回给真 WebView 去抓（WebView 的指纹和 UA 一致，实测能拿到 8 万字符真页面）。
+// 站点 2026-12 把空壳页的通用标题换成了长句 "Free porn video, free amateur video,
+// free xxx video"。这类标题一律归零，否则 detail 会误判成解析成功、把英文标题
+// 显示出来（用户实测的截图就是它）。用前缀匹配，站点再换词也能兜住。
 const GENERIC_TITLES = ['free video', 'free  video', 'free videos'];
+function isGenericTitle(title) {
+  const s = String(title || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  if (GENERIC_TITLES.indexOf(s) >= 0) return true;
+  // "free ... video" 连续堆砌（含逗号分隔的多段）＝站点模板 SEO 标题，不是真标题
+  return /^free\b[\s\S]*\bvideo\b/i.test(s) && (s.match(/\bvideo\b/g) || []).length >= 1 &&
+    s.indexOf('porn') >= 0 && s.length <= 120;
+}
 
 // 页面是不是「被站点软屏蔽的空壳」。
 // 实测 91porn 对「UA 声称是 Safari、TLS 指纹却是别的客户端」的请求会返回 200，
@@ -240,13 +273,20 @@ function askWebView(pageUrl) {
   } catch (e) { /* 老版本 App 没有这个接口时忽略 */ }
 }
 
-// 详情页地址：优先用列表页里带 c= 校验参数的完整链接（裸 viewkey 会被
-// Cloudflare 403），缓存里没有（从收藏/搜索直接进来）才退回裸链接。
+// 详情页地址：必须用带 c= 校验参数的完整链接（裸 viewkey 会被 Cloudflare 403 /
+// 返回空壳）。依次尝试：① 列表页存下的该视频完整链接（进程内存，杀后台会丢）；
+// ② 用持久化 state 里的会话令牌重建（杀后台后靠这条救命）；③ 实在没有令牌才
+// 退回裸链接（游客态或首次进入，站点多半挑战，交给上层走验证流程）。
 function detailUrl(key) {
   try {
     const cached = String(host.cacheGet('page:' + key) || '');
     if (cached && cached.indexOf('view_video.php') >= 0) return cached;
   } catch (e) { /* 忽略 */ }
+  const csrf = csrfOf();
+  if (csrf) {
+    return SITE + '/view_video.php?viewkey=' + key +
+      '&page=1&c=' + encodeURIComponent(csrf) + '&viewtype=basic&category=md';
+  }
   return SITE + '/view_video.php?viewkey=' + key;
 }
 
@@ -263,6 +303,21 @@ function fetchDetailPage(key) {
       result = { html: html, url: urls[i] };
       if (html && !isEmptyShell(html)) return result;
     } catch (e) { /* 换下一条 */ }
+  }
+  // 带旧令牌拿到空壳：多半是站点换了会话令牌。抓一次列表页刷新 c=，用新令牌
+  // 重建详情链接再试一次。这样令牌过期也能自愈，不用弹「去验证」。
+  // 列表页本身是轻量 GET，且本机列表页实测稳定 200（不挑战）。
+  if (isEmptyShell(result.html)) {
+    try {
+      const listHtml = get('/v.php?next=watch');
+      const fresh = saveCsrf(listHtml);
+      if (fresh) {
+        const rebuilt = SITE + '/view_video.php?viewkey=' + key +
+          '&page=1&c=' + encodeURIComponent(fresh) + '&viewtype=basic&category=md';
+        const html = get(rebuilt);
+        result = { html: html, url: rebuilt };
+      }
+    } catch (e) { /* 刷新失败就维持原结果，交给上层报空壳 */ }
   }
   return result;
 }
@@ -283,8 +338,8 @@ function detailMeta(html) {
     const h1 = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/);
     if (h1) title = clean(h1[1]).trim();
   }
-  // "Free video" 是站点模板标题，等于没解析到。
-  if (GENERIC_TITLES.indexOf(title.replace(/\s+/g, ' ').toLowerCase()) >= 0) title = '';
+  // "Free video" / "Free porn video, free amateur video..." 是站点模板标题，等于没解析到。
+  if (isGenericTitle(title)) title = '';
   // 站点改版后 <title> 只剩 "91porn"、h1 是模板的 "Free video"，两者都被过滤掉，
   // 真实标题改在别处。按可靠性依次尝试；全都拿不到就保持空——detail() 会删掉
   // title 字段，让 App 继续用列表页那个正确的标题，不会显示 viewkey。
@@ -301,7 +356,7 @@ function detailMeta(html) {
       let text = clean(m[1]).replace(/\s*[-|–]\s*91porn.*$/i, '').replace(/\s+/g, ' ').trim();
       if (text.length < 4 || text.length > 120) continue;
       const lower = text.toLowerCase();
-      if (SITE_TITLES.indexOf(lower) >= 0 || GENERIC_TITLES.indexOf(lower) >= 0) continue;
+      if (SITE_TITLES.indexOf(lower) >= 0 || isGenericTitle(text)) continue;
       title = text;
       break;
     }
@@ -867,6 +922,17 @@ module.exports = {
     return !category || CATEGORIES.some(function (entry) { return entry.id === category; });
   },
 
+  // 预抓取：返回这个视频详情页要请求的完整 URL（带会话 c= 令牌）。
+  // App 在调 detail/resolve 之前先用那台已验证的 WebView 把这个 URL 抓进页缓存，
+  // 模块的 host.fetch 就会命中缓存、不再走会被 Cloudflare 拦的 Go 客户端。
+  // 这是 iDuanJu「全程用验证过的 WebView 取页」在同步 FFI 架构下的等价实现：
+  // 不依赖「失败后再补抓」的时序赛跑，而是取页前就备好真页面。
+  prefetchUrl(sourceId) {
+    const id = String(sourceId || '').match(/[0-9a-f]{12,32}/);
+    if (!id) return '';
+    return detailUrl(id[0]);
+  },
+
   categories() {
     return CATEGORIES;
   },
@@ -919,16 +985,20 @@ module.exports = {
     const html = loaded.html;
     const pageUrl = loaded.url;
     const meta = detailMeta(html);
-    // 只有真的解析不出标题时，才可能是登录限制页或空壳页。正常页面一律放行。
+    // 空壳页优先判断，且放在标题判断之前：空壳页的模板标题（Free porn video...）
+    // 可能让 meta.title 非空，若等 !meta.title 分支才处理就会漏掉、把英文标题
+    // 显示给用户（实测截图）。真页面一定有播放器，不会被误判。
+    if (isEmptyShell(html)) {
+      requireLogin(html, 'detail 空壳页');
+      askWebView(pageUrl);
+      try {
+        host.log('91porn 详情页被站点屏蔽（内容在注释里），已登记交给 WebView 重抓：' + key);
+      } catch (e) { /* 忽略 */ }
+      throw new Error('91porn 页面被站点屏蔽（内容被注释），已请应用用浏览器重新抓取，请稍等后点重试');
+    }
+    // 只有真的解析不出标题时，才可能是登录限制页。正常页面一律放行。
     if (!meta.title) {
       requireLogin(html, 'detail 解析不到标题');
-      if (isEmptyShell(html)) {
-        askWebView(pageUrl);
-        try {
-          host.log('91porn 详情页被站点屏蔽（内容在注释里），已登记交给 WebView 重抓：' + key);
-        } catch (e) { /* 忽略 */ }
-        throw new Error('91porn 页面被站点屏蔽（内容被注释），已请应用用浏览器重新抓取，请稍等后点重试');
-      }
       try {
         host.log('91porn 详情页解析不到标题，页面诊断：' + describePage(html));
       } catch (e) { /* 忽略 */ }

@@ -76,6 +76,11 @@ class DramaDetails extends ChangeNotifier {
       unawaited(_loadSeasons(generation));
     }
     try {
+      // 取页前预抓：若模块支持（当前只有 91porn），先用已验证的 WebView 把
+      // 详情页抓进页缓存，让随后的 detail 命中缓存、不走会被 CF 拦的 Go 请求。
+      // 这是「验证一次管很多天」的关键——不靠失败后补抓的时序赛跑。
+      await _prefetchIfSupported();
+
       // 首次失败自动再试一次：站源接口抖动（token 过期、首次握手超时）
       // 非常常见，以前直接显示「剧集信息暂时不可用 / 重试」，要用户手点。
       DramaDetail detail;
@@ -123,6 +128,21 @@ class DramaDetails extends ChangeNotifier {
       _loading = false;
       _notify();
       repository.catalogUpdates.publish(_drama, retryCover: true);
+    }
+  }
+
+  /// 取页前预抓（当前只 p91 支持）：先问模块要详情页 URL，再用已验证的
+  /// WebView 抓进页缓存。失败不影响主流程——detail 仍会走老路径。
+  Future<void> _prefetchIfSupported() async {
+    try {
+      final site = SourceSite.byId(_drama.source);
+      final host = Uri.tryParse(site?.baseUrl ?? '')?.host ?? '';
+      if (host.isEmpty) return;
+      final url = await repository.prefetchUrl(_drama);
+      if (url.isEmpty) return;
+      await prefetchPage(repository, url, host);
+    } catch (_) {
+      // 预抓是加速手段，任何异常都不能挡住正常的 detail 流程。
     }
   }
 

@@ -24,6 +24,25 @@ Future<int> primeVerifyPages(
   return primed;
 }
 
+/// 取页前预抓：在调用 detail/resolve 之前，把模块即将请求的那个 URL 用
+/// 已验证的 WebView 抓进页缓存。这样模块的 host.fetch 直接命中缓存，根本
+/// 不会发出会被 Cloudflare 拦的 Go 请求——不依赖「失败后补抓」的时序赛跑。
+///
+/// 只有该站已经有通行 cookie 时才值得预抓：否则 WebView 抓回来的还是挑战页，
+/// 白等几秒。模块不支持预抓（prefetchUrl 返回空）时直接跳过。
+/// 返回是否成功把一个真页面写进了缓存。
+Future<bool> prefetchPage(
+  AppRepository repository,
+  String url,
+  String host,
+) async {
+  if (url.isEmpty || host.isEmpty) return false;
+  final ready = await repository.challengeReady(host);
+  if (!ready) return false;
+  final primed = await primeVerifyPages(repository, [url], host);
+  return primed > 0;
+}
+
 /// 验证完成后第一次请求仍然失败时调用。
 ///
 /// 失败的那次请求会被 host 层重新登记进待抓队列（当前分类 / 详情页往往不在

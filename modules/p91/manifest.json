@@ -1,8 +1,8 @@
 {
   "id": "p91",
   "name": "91porn",
-  "version": "3.4.21",
-  "description": "91视频：登录后在列表页解析欢迎用户名并存进模块 state，供 App「设置→站源账号」的 91 账号卡片显示登录态与用户名。",
+  "version": "3.4.23",
+  "description": "91视频：新增 prefetchUrl 供 App 取页前用已验证 WebView 预抓详情页（根治人机验证反复失效）；会话级 c= 令牌持久化、过期自愈、空壳页识别均保留。",
   "runtime": "js",
   "api": 1,
   "adult": true,

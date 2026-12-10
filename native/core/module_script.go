@@ -276,6 +276,20 @@ func (p *jsProvider) Detail(ctx context.Context, sourceID string) (Drama, []Chap
 	return result.Drama, result.Chapters, err
 }
 
+// PrefetchURL 询问模块：取这个视频的详情/播放信息时将要请求哪个 URL。
+// App 拿到后用已验证的 WebView 把该 URL 抓进页缓存，模块的 host.fetch 再命中缓存，
+// 就不会走会被 Cloudflare 拦的 Go 客户端。没有导出 prefetchUrl 的模块返回空串。
+func (p *jsProvider) PrefetchURL(ctx context.Context, sourceID string) string {
+	if !p.hasExport(ctx, "prefetchUrl") {
+		return ""
+	}
+	var result string
+	if err := p.call(ctx, "prefetchUrl", &result, sourceID); err != nil {
+		return ""
+	}
+	return result
+}
+
 func (p *jsProvider) Account(ctx context.Context, command string, payload json.RawMessage) (any, error) {
 	var result any
 	return result, p.call(ctx, "account", &result, command, payload)

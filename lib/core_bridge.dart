@@ -257,6 +257,10 @@ abstract class AppRepository {
   String? cachedCoverPath(Drama drama) => null;
   Future<DramaDetail> detail(Drama drama);
 
+  /// 询问模块：取这个视频详情/播放信息时将要请求的 URL。
+  /// 空串表示模块不支持预抓（默认行为不变）。
+  Future<String> prefetchUrl(Drama drama) async => '';
+
   /// 探测某一集的可用清晰度（只解析播放地址，不建会话、不预取）。
   Future<QualityProbe> qualities(Drama drama, Episode episode) async =>
       const QualityProbe();
@@ -1266,6 +1270,16 @@ class NativeRepository extends AppRepository {
       if (_coverById.length > 2000) _coverById.remove(_coverById.keys.first);
     }
     return path;
+  }
+
+  @override
+  Future<String> prefetchUrl(Drama drama) async {
+    final result = await _call({
+      'action': 'prefetchUrl',
+      'drama': drama.toJson(),
+    });
+    final url = result['url'];
+    return url is String ? url : '';
   }
 
   @override

@@ -28,6 +28,9 @@ class PlaybackLoader {
         }
         return plan;
       }
+      // 取页前预抓（当前只 p91 支持）：用已验证 WebView 把详情页抓进页缓存，
+      // resolve 里的 host.fetch 直接命中，不再赌失败后补抓的时序。
+      await _prefetchIfSupported(drama, site);
       return repository.resolve(drama, episode, quality: quality);
     }, site: site);
   }
@@ -78,6 +81,18 @@ class PlaybackLoader {
         }
       }
       rethrow;
+    }
+  }
+
+  Future<void> _prefetchIfSupported(Drama drama, SourceSite? site) async {
+    try {
+      final host = Uri.tryParse(site?.baseUrl ?? '')?.host ?? '';
+      if (host.isEmpty) return;
+      final url = await repository.prefetchUrl(drama);
+      if (url.isEmpty) return;
+      await prefetchPage(repository, url, host);
+    } catch (_) {
+      // 预抓是加速手段，异常不能挡住正常播放流程。
     }
   }
 
