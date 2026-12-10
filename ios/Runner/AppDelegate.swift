@@ -463,8 +463,13 @@ final class ChallengeWebView: NSObject, WKNavigationDelegate {
           return
         }
         completion(html.isEmpty ? nil : html)
-        // 取完立刻回到空白页：别让站点的广告在后台页面里继续跑。
-        self.park(web)
+        // 取完页不再 park 回 about:blank（2026-12-10）：
+        // park 会把 web.url.host 清空，下次 webFetch 的 sameHost 判断必然为 false，
+        // 于是每次取页都要 web.load() + waitAndFetch() 等标题脱离挑战态（最长 45 秒），
+        // 表现成「进详情页缓冲变久、播放不秒播」。常驻 WebView 停在目标页，
+        // 后续 fetch 走同源快速路径（带得上 cf_clearance），取页从数秒降到毫秒级。
+        // 广告问题由 harden() 在文档起始注入的禁播/禁全屏脚本从源头掐断，
+        // 无需再靠 park 兜底。
       }
     }
     func waitAndFetch(_ tries: Int) {

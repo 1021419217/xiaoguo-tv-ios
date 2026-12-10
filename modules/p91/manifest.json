@@ -1,8 +1,8 @@
 {
   "id": "p91",
   "name": "91porn",
-  "version": "3.4.23",
-  "description": "91视频：新增 prefetchUrl 供 App 取页前用已验证 WebView 预抓详情页（根治人机验证反复失效）；会话级 c= 令牌持久化、过期自愈、空壳页识别均保留。",
+  "version": "3.4.25",
+  "description": "91视频：根治搜索翻页无限转圈——改用站点分页导航判断 hasMore（冷门词/空结果不再一路翻到 150 页），限流静默收尾不再触发重试；prefetchUrl 预抓、c= 令牌持久化、空壳识别均保留。",
   "runtime": "js",
   "api": 1,
   "adult": true,
