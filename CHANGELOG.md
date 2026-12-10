@@ -1,5 +1,10 @@
 # 更新日志
 
+## 3.5.10+179
+
+- 修复 3.5.9 引入的回归：连续双击/快速连点播放暂停失效。根因是 togglePlayback 改成 async、await 补设 hwdec 时制造了异步窗口，连续点击读到滞后的 player.state.playing，两次点击互相抵消。
+- 修法：点击方向改用即时翻转的 _playIntent 作为权威状态（只在开关播放器时变化，不受原生回流影响）；用显式 player.play()/pause() 代替 playOrPause()；hwdec 补设改为非阻塞入队（_queueHwdecOnResume），不拖慢点击响应。
+
 ## 3.5.9+178
 
 - 根据 3.5.8 现场日志继续收敛：首次起播 `hwdec=videotoolbox-copy` 已生效，但切后台回来 mpv 重新初始化视频那一下把硬解丢了，退化成软解（`hwdec=` 空 / yuv420p），残留约 0.4 秒的画面/进度条卡顿。
