@@ -1,5 +1,10 @@
 # 更新日志
 
+## 3.6.2+182
+
+- 修复 XGroovy（cn.xgroovy.com）「打开反复要人机验证、验证后只有相邻一两个分类能加载、往下滑又弹验证」。根因是 `looksLikeChallengeBody` 把 `challenge-platform` 单独当挑战页判据——而 Cloudflare 会在正常通过的页面尾部自动注入 `/cdn-cgi/challenge-platform/scripts/jsd/main.js`，几乎所有过 CF 的站都有。实测 xgroovy 分类页正常返回 200、11 万字节、50 个视频卡片，仅因这段注入脚本被误判成「要验证」，形成「弹验证→WebView 抓回的正常页仍带脚本→再判挑战」死循环。
+- 改法：`looksLikeChallengeBody` 去掉 `challenge-platform` 单条判据，只认真挑战页强特征（`cf_chl_opt`/`challenge-form`/`just a moment` 等），「请稍候」须同时带 cf- 标记——与 `catalogLooksChallenged` 口径对齐。加 4 个回归测试（正常页不误判、真挑战页仍识别、中文加载提示不误判、大页尾脚本不误判）。对所有 Cloudflare 站生效，不影响真正需要验证的站点。
+
 ## 3.6.1+181
 
 - 修复 91porn「最近几个版本进详情页缓冲变久、播放不再秒播」。根因是 3.6.0 的取页前预抓虽解决了验证反复失效，但原生 fetchPage 取完页就把常驻 WebView park 回 about:blank，导致下次取页时 sameHost 判断必然失败、每次都要重新 load 页面并等标题脱离挑战态（最长 45 秒）。

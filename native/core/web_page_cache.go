@@ -120,24 +120,34 @@ func hostOfURL(raw string) string {
 	return challengeHostKey(u.Hostname())
 }
 
-// looksLikeChallengeBody 粗判一段 HTML 是不是 Cloudflare 挑战页。只用于决定
-// 要不要把 URL 加入待抓队列，判断尺度宁可宽一点。
+// looksLikeChallengeBody 判断一段 HTML 是不是 Cloudflare 挑战页。用于决定
+// 要不要把 URL 加入待抓队列（触发 WebView 验证），以及缓存命中时该不该弃用。
+//
+// 判据必须只认「挑战页强特征」，绝不能把 challenge-platform 单独当判据：
+// Cloudflare 会在**正常通过的页面**尾部自动注入
+// /cdn-cgi/challenge-platform/scripts/jsd/main.js，几乎所有过了 CF 的站都有。
+// 之前把 challenge-platform 列进来，导致 xgroovy(XGroovy) 等站每次抓分类页
+// 都被误判成「要验证」→ 弹验证 → WebView 抓回的正常页仍带这段脚本 → 再判
+// 挑战 → 反复验证死循环，只有验证时缓存命中的一两个分类能显示。
+// 与 network_limiter.go 的 catalogLooksChallenged 保持同一口径。
 func looksLikeChallengeBody(body string) bool {
 	head := body
 	if len(head) > 8000 {
 		head = head[:8000]
 	}
 	lower := strings.ToLower(head)
-	return strings.Contains(lower, "just a moment") ||
+	if strings.Contains(lower, "just a moment") ||
 		strings.Contains(lower, "cf-chl-opt") ||
 		strings.Contains(lower, "cf_chl_opt") ||
 		strings.Contains(lower, "attention required") ||
-		strings.Contains(lower, "challenge-platform") ||
 		strings.Contains(lower, "challenge-form") ||
 		strings.Contains(lower, "challenge-running") ||
 		strings.Contains(lower, "challenge-stage") ||
 		strings.Contains(lower, "checking your browser") ||
-		strings.Contains(lower, "verifying you are human") ||
-		strings.Contains(lower, "请稍候") ||
-		strings.Contains(lower, "請稍候")
+		strings.Contains(lower, "verifying you are human") {
+		return true
+	}
+	// 「请稍候/請稍候」正常页面的加载提示里也可能出现，必须同时带 cf- 标记才算挑战。
+	return (strings.Contains(lower, "请稍候") || strings.Contains(lower, "請稍候")) &&
+		strings.Contains(lower, "cf-")
 }
