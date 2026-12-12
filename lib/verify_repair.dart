@@ -89,20 +89,29 @@ Future<bool> silentRepair(AppRepository repository, String host) async {
   return true;
 }
 
-/// 粗判一段 HTML 是不是 Cloudflare 挑战页（只在页面前 8000 字内找，
-/// 正常页面尾部注入的 challenge-platform 脚本不算）。
+/// 粗判一段 HTML 是不是 Cloudflare 挑战页（只在页面前 8000 字内找）。
+///
+/// 绝不能把 challenge-platform 单独当判据：Cloudflare 会在**正常通过的页面**
+/// 尾部自动注入 /cdn-cgi/challenge-platform/scripts/jsd/main.js，几乎所有过
+/// CF 的站都有。之前列进来，导致 WebView 验证后抓回的正常分类页被误判成挑战
+/// 页、拒绝写入 Go 页缓存 → 缓存永远不命中 → 每滑到一个新分类就又要验证。
+/// 与 native/core 的 looksLikeChallengeBody / catalogLooksChallenged 同口径。
 bool _looksLikeChallenge(String html) {
   final head = html.length > 8000 ? html.substring(0, 8000) : html;
   final lower = head.toLowerCase();
-  return lower.contains('just a moment') ||
+  if (lower.contains('just a moment') ||
       lower.contains('cf_chl_opt') ||
       lower.contains('cf-chl-opt') ||
       lower.contains('attention required') ||
-      lower.contains('challenge-platform') ||
       lower.contains('challenge-form') ||
       lower.contains('challenge-running') ||
       lower.contains('checking your browser') ||
-      lower.contains('verifying you are human');
+      lower.contains('verifying you are human')) {
+    return true;
+  }
+  // 「请稍候/請稍候」正常加载提示也可能出现，必须同时带 cf- 标记才算挑战。
+  return (lower.contains('请稍候') || lower.contains('請稍候')) &&
+      lower.contains('cf-');
 }
 
 // 自动静默验证（autoVerifyIfNeeded）已按用户要求移除：

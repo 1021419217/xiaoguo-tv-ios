@@ -1225,16 +1225,19 @@ class _PlaybackFailureState extends State<PlaybackFailure> {
           continue;
         }
         final lower = html.toLowerCase();
+        // 只认真挑战页强特征。challenge-platform 是 Cloudflare 在正常通过页
+        // 尾部自动注入的脚本，不能当判据，否则正常页被判挑战、拒绝写缓存，
+        // 每次都要重新验证（与 verify_repair.dart / native core 同口径）。
         final challenge = lower.contains('just a moment') ||
             lower.contains('cf-chl') ||
-            lower.contains('challenge-platform') ||
             lower.contains('challenge-form') ||
             lower.contains('challenge-running') ||
             lower.contains('challenge-stage') ||
             lower.contains('turnstile') ||
             lower.contains('checking your browser') ||
             lower.contains('verifying you are human') ||
-            lower.contains('请稍候');
+            ((lower.contains('请稍候') || lower.contains('請稍候')) &&
+                lower.contains('cf-'));
         DiaryService.add(
           '[Play] 重抓 ${html.length} 字符${challenge ? "（疑似挑战页）" : ""}：$url',
         );

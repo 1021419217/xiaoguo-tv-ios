@@ -1,5 +1,11 @@
 # 更新日志
 
+## 3.6.3+183
+
+- 接 3.6.2 继续修 XGroovy 反复验证：3.6.2 只改了 Go 层 `looksLikeChallengeBody`，有改善（验证一次从"管一两个分类"变成"管四五个"），但还剩十来个分类要验证两次。
+- 根因：另外两处 Dart 层的同类判定仍把 `challenge-platform` 当挑战页判据——`verify_repair.dart` 的 `_looksLikeChallenge`（验证后把 WebView 抓回的正常页写进 Go 缓存时误判、拒绝写入）和 `player_surface.dart` 播放页自动重抓的判定。WebView 抓回的正常分类页尾部带这段脚本，被判成挑战页不写缓存 → 缓存永远不命中 → 每滑到新分类又要验证。
+- 改法：两处都去掉 `challenge-platform` 单条判据，「请稍候」须同时带 cf- 标记，与 Go 层口径一致。至此全项目 4 处挑战页判定（Go×2 + Dart×2）口径统一，只有注释提到 challenge-platform，无判据残留。
+
 ## 3.6.2+182
 
 - 修复 XGroovy（cn.xgroovy.com）「打开反复要人机验证、验证后只有相邻一两个分类能加载、往下滑又弹验证」。根因是 `looksLikeChallengeBody` 把 `challenge-platform` 单独当挑战页判据——而 Cloudflare 会在正常通过的页面尾部自动注入 `/cdn-cgi/challenge-platform/scripts/jsd/main.js`，几乎所有过 CF 的站都有。实测 xgroovy 分类页正常返回 200、11 万字节、50 个视频卡片，仅因这段注入脚本被误判成「要验证」，形成「弹验证→WebView 抓回的正常页仍带脚本→再判挑战」死循环。
