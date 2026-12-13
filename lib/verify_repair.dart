@@ -99,6 +99,10 @@ Future<bool> silentRepair(AppRepository repository, String host) async {
 bool _looksLikeChallenge(String html) {
   final head = html.length > 8000 ? html.substring(0, 8000) : html;
   final lower = head.toLowerCase();
+  // Cloudflare JS challenge 空壳页（missav 等站偶发）：整页压缩混淆 JS，没有
+  // 任何内容标签和文字挑战特征。判据只看结构——与 native 的 looksLikeJSChallengeShell
+  // 同口径，避免把空壳当正常页写进缓存（那样会越修越坏）。
+  if (_looksLikeJSChallengeShell(lower)) return true;
   if (lower.contains('just a moment') ||
       lower.contains('cf_chl_opt') ||
       lower.contains('cf-chl-opt') ||
@@ -112,6 +116,19 @@ bool _looksLikeChallenge(String html) {
   // 「请稍候/請稍候」正常加载提示也可能出现，必须同时带 cf- 标记才算挑战。
   return (lower.contains('请稍候') || lower.contains('請稍候')) &&
       lower.contains('cf-');
+}
+
+/// 识别 Cloudflare JS 挑战空壳页：前 8000 字密集出现 _0xXXXX( 混淆函数，且
+/// 完全没有内容标签。与 native/core 的 looksLikeJSChallengeShell 同口径。
+bool _looksLikeJSChallengeShell(String lowerHead) {
+  for (final tag in [
+    '<title', '<h1', '<h2', 'og:title', 'twitter:title',
+    '<article', '<video', '<div', '<li', '<p>',
+  ]) {
+    if (lowerHead.contains(tag)) return false;
+  }
+  final matches = RegExp(r'_0x[0-9a-f]{4,}\(').allMatches(lowerHead);
+  return matches.length >= 8;
 }
 
 // 自动静默验证（autoVerifyIfNeeded）已按用户要求移除：

@@ -92,7 +92,11 @@ class DramaDetails extends ChangeNotifier {
             text.contains('验证') ||
             text.contains('challenge') ||
             text.contains('Challenge') ||
-            text.contains('Cloudflare');
+            text.contains('Cloudflare') ||
+            // 取页偶发拿到 Cloudflare 的 JS 挑战空壳（无 h1/og:title），模块
+            // 抛「详情缺少视频标题」。这本质是验证类失败：Go 判据已把空壳登记
+            // 进待抓队列，这里走静默补抓让 WebView 重抓真页面再重试。
+            text.contains('缺少视频标题');
         if (verifyRelated) {
           // 验证类错误先「静默补抓」：用上次验证过的那台 WebView 把被拦页面
           // 重新抓回来写进页缓存，再重试一次。cookie 还在就会直接成功，不用

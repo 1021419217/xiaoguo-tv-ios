@@ -1,6 +1,7 @@
 package core
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -21,6 +22,36 @@ a=document.createElement('scr'+'ipt');a.src=u;document.head.appendChild(a);
 </body></html>`
 	if looksLikeChallengeBody(normal) {
 		t.Fatal("正常页（仅含 challenge-platform 注入脚本）不应被判为挑战页")
+	}
+}
+
+// 回归：missav 偶发返回的 Cloudflare JS challenge 空壳页——整页压缩混淆 JS，
+// 无 title/h1/div，也没有 just a moment 等文字特征（CF 脚本在页尾 >70000 字节）。
+// 老判据全部落空 → 空壳被当正常页喂给模块 → 取不到标题抛「详情缺少视频标题」。
+// 必须按结构特征识别成挑战页，触发 WebView 重抓真页面。
+func TestLooksLikeChallengeDetectsJSChallengeShell(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("<html><head><script>")
+	// 110 个 _0xXXXX( 混淆函数定义，模拟实测壳页前 8000 字节。
+	for i := 0; i < 110; i++ {
+		b.WriteString("function _0x4a2f(){return _0xb251(")
+		b.WriteString(strconv.Itoa(i))
+		b.WriteString(")}")
+	}
+	b.WriteString("</script></head><body></body></html>")
+	if !looksLikeChallengeBody(b.String()) {
+		t.Fatal("JS 混淆空壳页应被判为挑战页，触发 WebView 重抓")
+	}
+}
+
+// 正常页即使含少量混淆函数，只要有内容标签就不能判挑战（避免误伤 SPA / 正常页）。
+func TestLooksLikeChallengeIgnoresNormalPageWithSomeObfuscation(t *testing.T) {
+	normal := `<html><head><title>Video</title></head><body>
+<div class="item"><a href="/v/123">watch</a></div>
+<script>function _0x1a2b(){return 1}function _0x3c4d(){return 2}</script>
+</body></html>`
+	if looksLikeChallengeBody(normal) {
+		t.Fatal("含内容标签的正常页（少量混淆函数）不应被判为挑战页")
 	}
 }
 

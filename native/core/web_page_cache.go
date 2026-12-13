@@ -120,6 +120,44 @@ func hostOfURL(raw string) string {
 	return challengeHostKey(u.Hostname())
 }
 
+// looksLikeJSChallengeShell 识别 Cloudflare 的 JS 挑战空壳页：前 8000 字节
+// 密集出现 _0xXXXX( 形式的混淆函数，且完全没有常见内容标签。正常页面（即便是
+// SPA 或尾部带 CF 注入脚本）几乎总有 <div>/<title>/<video>/<li> 之一，不会命中。
+// 用 strings 手写计数避免引入正则依赖；阈值 8 远低于实测壳页的 110，留足余量。
+func looksLikeJSChallengeShell(lowerHead string) bool {
+	for _, tag := range []string{"<title", "<h1", "<h2", "og:title", "twitter:title", "<article", "<video", "<div", "<li", "<p>"} {
+		if strings.Contains(lowerHead, tag) {
+			return false
+		}
+	}
+	count := 0
+	for i := 0; i+6 <= len(lowerHead); {
+		if lowerHead[i] == '_' && lowerHead[i+1] == '0' && lowerHead[i+2] == 'x' {
+			j := i + 3
+			hex := 0
+			for j < len(lowerHead) && hex < 8 {
+				c := lowerHead[j]
+				if (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') {
+					hex++
+					j++
+					continue
+				}
+				break
+			}
+			if hex >= 4 && j < len(lowerHead) && lowerHead[j] == '(' {
+				count++
+				if count >= 8 {
+					return true
+				}
+				i = j + 1
+				continue
+			}
+		}
+		i++
+	}
+	return false
+}
+
 // looksLikeChallengeBody 判断一段 HTML 是不是 Cloudflare 挑战页。用于决定
 // 要不要把 URL 加入待抓队列（触发 WebView 验证），以及缓存命中时该不该弃用。
 //
@@ -136,6 +174,18 @@ func looksLikeChallengeBody(body string) bool {
 		head = head[:8000]
 	}
 	lower := strings.ToLower(head)
+
+	// Cloudflare 的 JS challenge 空壳页（missav 等站偶发返回）：整页是压缩混淆
+	// JS，没有任何可解析内容标签，也没有「just a moment / cf_chl_opt」这类文字
+	// 特征，CF 脚本注入在页尾（>70000 字节）远超本函数扫描的前 8000 字，所以老
+	// 判据全部落空 → 空壳被当正常页喂给模块 → 模块取不到 h1/og:title 抛「详情
+	// 缺少视频标题」。这里用结构特征识别：前 8000 字密集出现 _0xXXXX( 混淆函数
+	// 定义（本例 110 个）且完全没有内容标签。判据只在「无任何内容标签」时生效，
+	// 正常页一定有 <div>/<title>/<video> 等，绝不会被误伤。
+	if looksLikeJSChallengeShell(lower) {
+		return true
+	}
+
 	if strings.Contains(lower, "just a moment") ||
 		strings.Contains(lower, "cf-chl-opt") ||
 		strings.Contains(lower, "cf_chl_opt") ||
