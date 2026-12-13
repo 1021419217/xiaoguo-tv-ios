@@ -279,12 +279,16 @@ func (p *jsProvider) Detail(ctx context.Context, sourceID string) (Drama, []Chap
 // PrefetchURL 询问模块：取这个视频的详情/播放信息时将要请求哪个 URL。
 // App 拿到后用已验证的 WebView 把该 URL 抓进页缓存，模块的 host.fetch 再命中缓存，
 // 就不会走会被 Cloudflare 拦的 Go 客户端。没有导出 prefetchUrl 的模块返回空串。
-func (p *jsProvider) PrefetchURL(ctx context.Context, sourceID string) string {
+//
+// kind="list" 时 category/query/page 有值，问的是列表/搜索页 URL（p91 等站源）：
+// 同样让列表/搜索页走已验证 WebView，根治「翻页要验证、搜索空白」。
+// 老模块只实现了 prefetchUrl(sourceId) 单参，多传参数会被 JS 忽略、行为不变。
+func (p *jsProvider) PrefetchURL(ctx context.Context, sourceID, category, query string, page int, kind string) string {
 	if !p.hasExport(ctx, "prefetchUrl") {
 		return ""
 	}
 	var result string
-	if err := p.call(ctx, "prefetchUrl", &result, sourceID); err != nil {
+	if err := p.call(ctx, "prefetchUrl", &result, sourceID, category, query, page, kind); err != nil {
 		return ""
 	}
 	return result

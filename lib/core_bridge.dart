@@ -261,6 +261,15 @@ abstract class AppRepository {
   /// 空串表示模块不支持预抓（默认行为不变）。
   Future<String> prefetchUrl(Drama drama) async => '';
 
+  /// 询问模块：取这一页列表/搜索时将要请求的 URL（p91 等站源）。
+  /// 空串表示模块不支持预抓（默认行为不变）。
+  Future<String> prefetchListUrl(
+    String source, {
+    int page = 1,
+    String query = '',
+    String category = '',
+  }) async => '';
+
   /// 探测某一集的可用清晰度（只解析播放地址，不建会话、不预取）。
   Future<QualityProbe> qualities(Drama drama, Episode episode) async =>
       const QualityProbe();
@@ -1277,6 +1286,24 @@ class NativeRepository extends AppRepository {
     final result = await _call({
       'action': 'prefetchUrl',
       'drama': drama.toJson(),
+    });
+    final url = result['url'];
+    return url is String ? url : '';
+  }
+
+  @override
+  Future<String> prefetchListUrl(
+    String source, {
+    int page = 1,
+    String query = '',
+    String category = '',
+  }) async {
+    final result = await _call({
+      'action': 'prefetchListUrl',
+      'source': source,
+      'page': page,
+      'query': query,
+      'category': category,
     });
     final url = result['url'];
     return url is String ? url : '';

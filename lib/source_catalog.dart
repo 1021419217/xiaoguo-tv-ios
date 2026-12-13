@@ -3,6 +3,7 @@ import 'dart:async';
 import 'core_bridge.dart';
 import 'models.dart';
 import 'ranking_models.dart';
+import 'verify_repair.dart';
 
 String categoryName(String name) {
   final compact = name.trim().replaceAll(RegExp(r'\s+'), '');
@@ -102,6 +103,13 @@ class SourceCatalog {
     bool force = false,
   }) async {
     Future<CatalogPage> once({required bool force}) async {
+      // 取页前先用已验证的 WebView 抓进页缓存：p91 等站的列表页走 Go 客户端
+      // 会被 Cloudflare 拦（翻页要验证），预抓后模块 host.fetch 直接命中缓存。
+      // 模块不支持预抓或站点无通行 cookie 时自动跳过，行为不变。
+      await prefetchCatalogPage(
+        repository, source.id,
+        page: page, category: _request(category),
+      );
       final result = await repository.catalog(
         source.id,
         category: _request(category),
@@ -133,6 +141,11 @@ class SourceCatalog {
   );
 
   Future<CatalogPage> search(String query, {int page = 1}) async {
+    // 搜索页同样先用已验证 WebView 预抓，根治「搜啥词都是空白」。
+    await prefetchCatalogPage(
+      repository, source.id,
+      page: page, query: query,
+    );
     final result = await repository.catalog(
       source.id,
       query: query,

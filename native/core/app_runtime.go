@@ -568,6 +568,9 @@ func nativeDispatch(input nativeInput) (any, error) {
 		return engine.nativeDetail(ctx, input.Drama)
 	case "prefetchUrl":
 		return map[string]any{"url": engine.nativePrefetchURL(ctx, input.Drama)}, nil
+	case "prefetchListUrl":
+		// 列表/搜索页取页前问模块要 URL，供已验证 WebView 预抓进页缓存。
+		return map[string]any{"url": engine.nativePrefetchListURL(ctx, input)}, nil
 	case "seasons":
 		return engine.nativeSeasons(ctx, input.Drama)
 	case "metadata":
@@ -745,12 +748,30 @@ func (engine *nativeEngine) nativePrefetchURL(ctx context.Context, drama Library
 	}
 	// jsProvider 实现了额外的 PrefetchURL 能力；非 JS provider 没有该方法，跳过。
 	prefetcher, ok := provider.(interface {
-		PrefetchURL(context.Context, string) string
+		PrefetchURL(context.Context, string, string, string, int, string) string
 	})
 	if !ok {
 		return ""
 	}
-	return prefetcher.PrefetchURL(ctx, sourceID)
+	return prefetcher.PrefetchURL(ctx, sourceID, "", "", 1, "")
+}
+
+// nativePrefetchListURL 返回模块为这张列表/搜索页准备的请求 URL。
+// Dart 侧用它把该 URL 用已验证 WebView 抓进页缓存，模块取页即命中，
+// 与详情页的 prefetchUrl 是同一套机制——这是列表/搜索不再反复要验证的关键。
+func (engine *nativeEngine) nativePrefetchListURL(ctx context.Context, input nativeInput) string {
+	source := canonicalProviderSource(input.Source)
+	provider, ok := engine.downloader.provider(source)
+	if !ok {
+		return ""
+	}
+	prefetcher, ok := provider.(interface {
+		PrefetchURL(context.Context, string, string, string, int, string) string
+	})
+	if !ok {
+		return ""
+	}
+	return prefetcher.PrefetchURL(ctx, "", input.Category, input.Query, input.Page, "list")
 }
 
 func (engine *nativeEngine) nativeDetail(ctx context.Context, drama LibraryDrama) (any, error) {

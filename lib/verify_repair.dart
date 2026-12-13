@@ -1,5 +1,6 @@
 import 'app_device.dart';
 import 'core_bridge.dart';
+import 'models.dart';
 
 /// 把页面用「验证过的那台 WKWebView」抓回来，写进 Go 侧的页缓存。
 ///
@@ -22,6 +23,37 @@ Future<int> primeVerifyPages(
     if (await repository.setWebPage(url, html)) primed++;
   }
   return primed;
+}
+
+/// 列表/搜索页取页前预抓（对标 iDuanJu「全程用验证过的 WebView 取页」）。
+///
+/// p91 这类站的列表页/搜索页走 Go 客户端会被 Cloudflare 拦，表现成「翻页要
+/// 人机验证」「搜索一片空白」。详情页已有 prefetchPage 走已验证 WebView，
+/// 这里把同一条路扩展给列表/搜索：先问模块要本页 URL，再用 WebView 抓进
+/// 页缓存。模块随后 catalog() 里的 host.fetch 直接命中，不再发 Go 请求。
+///
+/// 和 [prefetchPage] 一样只在站点已有通行 cookie 时才预抓：否则 WebView 抓回
+/// 的还是挑战页，白等几秒。模块不支持预抓（URL 为空）时直接跳过，行为不变。
+/// 预抓是加速手段，任何异常都不能挡住正常加载。
+Future<void> prefetchCatalogPage(
+  AppRepository repository,
+  String source, {
+  int page = 1,
+  String query = '',
+  String category = '',
+}) async {
+  try {
+    final url = await repository.prefetchListUrl(
+      source, page: page, query: query, category: category,
+    );
+    if (url.isEmpty) return;
+    final site = SourceSite.byId(source);
+    final host = Uri.tryParse(site?.baseUrl ?? '')?.host ?? '';
+    if (host.isEmpty) return;
+    await prefetchPage(repository, url, host);
+  } catch (_) {
+    // 预抓失败不影响主流程，catalog() 仍按原路径加载。
+  }
 }
 
 /// 取页前预抓：在调用 detail/resolve 之前，把模块即将请求的那个 URL 用
