@@ -5,11 +5,15 @@ import 'contained_slider.dart';
 
 /// 播放器进度条：左侧「已播」、右侧「/ 总时长」，中间是胶囊形轨道。
 ///
-/// 以前只有一根默认 M3 滑杆——轨道末端带一个停靠点，拖动时轨道突然变粗，
-/// 和全局的玻璃胶囊语言格格不入，也看不到总时长。这里统一成：
-/// 细胶囊轨道 + 主色进度 + 白色小圆点拇指，两端各给一个等宽数字的时间，
-/// 拖到哪儿就显示哪儿的时间。
-class SeekBar extends StatelessWidget {
+/// 交互为「按住拖动」：手指按下后，以按下那一刻的播放位置为基准，
+/// 手指横向移动多少，就相对当前位置快进/快退多少；轻点（几乎没移动）
+/// 不会跳转，避免误触。松手时才真正 seek 到目标位置。
+///
+/// 实现上 Slider 只负责绘制（手势被 AbsorbPointer 吞掉），拖动由外层
+/// Listener 统一处理，这样拇指/进度跟随「基准位置 + 位移」平滑移动，
+/// 而不是像原生物理 Slider 那样「点哪跳哪」。无障碍的增减仍走 Slider
+/// 自带的语义回调（绝对定位），不受影响。
+class SeekBar extends StatefulWidget {
   const SeekBar({
     super.key,
     required this.value,
@@ -24,7 +28,7 @@ class SeekBar extends StatelessWidget {
     this.height = 4,
   });
 
-  /// 当前位置（毫秒），拖动时由调用方替换成手指位置。
+  /// 当前位置（毫秒）。
   final double value;
 
   /// 总时长（毫秒），未知时传 0。
@@ -33,8 +37,13 @@ class SeekBar extends StatelessWidget {
   /// 已缓冲位置（毫秒）。
   final double buffered;
 
+  /// 手指按下（开始拖动）时回调，参数是按下瞬间的播放位置。
   final ValueChanged<double>? onStart;
+
+  /// 拖动过程中回调，参数是「基准位置 + 相对位移」后的新位置。
   final ValueChanged<double>? onChanged;
+
+  /// 松手时回调，参数是最终位置；调用方据此真正 seek。
   final ValueChanged<double>? onEnd;
   final bool enabled;
 
@@ -44,14 +53,76 @@ class SeekBar extends StatelessWidget {
   final double height;
 
   @override
+  State<SeekBar> createState() => _SeekBarState();
+}
+
+class _SeekBarState extends State<SeekBar> {
+  /// 绑定轨道区域，用于精确取可拖动宽度（不要把两侧时间文字算进去）。
+  final GlobalKey _trackKey = GlobalKey();
+
+  /// 拖动基准：按下那一刻的播放位置（毫秒）。
+  double? _dragBase;
+
+  /// 按下时手指的局部 x。
+  double _startX = 0;
+
+  /// 拖动过程中的最新目标位置（毫秒）。
+  double? _dragValue;
+
+  /// 是否处于拖动中（按下且 enabled）。
+  bool _dragging = false;
+
+  double get _max => widget.duration > 0 ? widget.duration : 1.0;
+
+  RenderBox? get _trackBox {
+    final ctx = _trackKey.currentContext;
+    if (ctx == null) return null;
+    final box = ctx.findRenderObject();
+    return box is RenderBox && box.hasSize ? box : null;
+  }
+
+  void _handleDown(PointerDownEvent event) {
+    if (!widget.enabled) return;
+    final box = _trackBox;
+    if (box == null) return;
+    _dragBase = widget.value.clamp(0.0, _max);
+    _dragValue = _dragBase;
+    _startX = box.globalToLocal(event.position).dx;
+    _dragging = true;
+    widget.onStart?.call(_dragBase!);
+  }
+
+  void _handleMove(PointerMoveEvent event) {
+    if (!_dragging || _dragBase == null) return;
+    final box = _trackBox;
+    if (box == null || box.size.width <= 0) return;
+    // 左右各留一个拇指半径，和一个 padding，扣掉后才是真正可拖的轨道宽度。
+    final inset = widget.thumbRadius + 1.0;
+    final width = (box.size.width - inset * 2).clamp(1.0, box.size.width).toDouble();
+    final dx = box.globalToLocal(event.position).dx - _startX;
+    final next = (_dragBase! + dx / width * _max).clamp(0.0, _max);
+    _dragValue = next;
+    widget.onChanged?.call(next);
+  }
+
+  void _finish(PointerEvent event) {
+    if (!_dragging) return;
+    _dragging = false;
+    widget.onEnd?.call(_dragValue ?? _dragBase ?? 0.0);
+    _dragBase = null;
+    _dragValue = null;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final max = duration > 0 ? duration : 1.0;
+    final max = _max;
+    final position = widget.value.clamp(0.0, max);
     return SliderTheme(
       data: SliderTheme.of(context).copyWith(
-        trackHeight: height,
+        trackHeight: widget.height,
         // 左右各留一个拇指半径，滑到两端时圆点不会被切掉。
-        padding: EdgeInsets.symmetric(horizontal: thumbRadius + 1),
+        padding: EdgeInsets.symmetric(horizontal: widget.thumbRadius + 1),
         activeTrackColor: colors.primary,
         inactiveTrackColor: Colors.white.withValues(alpha: .20),
         secondaryActiveTrackColor: Colors.white.withValues(alpha: .30),
@@ -59,7 +130,7 @@ class SeekBar extends StatelessWidget {
         overlayShape: SliderComponentShape.noOverlay,
         // 默认 M3 拇指是「竖条 + 外圈」，这里换成干净的白点。
         thumbShape: RoundSliderThumbShape(
-          enabledThumbRadius: thumbRadius,
+          enabledThumbRadius: widget.thumbRadius,
           elevation: 3,
           pressedElevation: 5,
         ),
@@ -71,32 +142,46 @@ class SeekBar extends StatelessWidget {
         height: 34,
         child: Row(
           children: [
-            if (showTimes) ...[
+            if (widget.showTimes) ...[
               _Time(
-                text: formatClock(Duration(milliseconds: value.round())),
+                text: formatClock(Duration(milliseconds: position.round())),
                 bold: true,
               ),
               const SizedBox(width: 8),
             ],
             Expanded(
-              child: ContainedSlider(
-                slider: Slider(
-                  value: value.clamp(0, max),
-                  max: max,
-                  secondaryTrackValue: buffered.clamp(0, max),
-                  semanticFormatterCallback: (v) => formatClock(
-                    Duration(milliseconds: v.round()),
+              // Slider 只绘制、不接收手势；拖动全部由这里接管。
+              child: Listener(
+                key: _trackKey,
+                behavior: HitTestBehavior.opaque,
+                onPointerDown: _handleDown,
+                onPointerMove: _handleMove,
+                onPointerUp: _finish,
+                onPointerCancel: _finish,
+                child: AbsorbPointer(
+                  absorbing: true,
+                  child: ContainedSlider(
+                    slider: Slider(
+                      value: position,
+                      max: max,
+                      secondaryTrackValue: widget.buffered.clamp(0, max),
+                      semanticFormatterCallback: (v) => formatClock(
+                        Duration(milliseconds: v.round()),
+                      ),
+                      // 保留无障碍语义回调：读屏的增/减仍按绝对值调节，
+                      // 与手指拖动的相对语义分开，互不干扰。
+                      onChangeStart: widget.enabled ? widget.onStart : null,
+                      onChanged: widget.enabled ? widget.onChanged : null,
+                      onChangeEnd: widget.onEnd,
+                    ),
                   ),
-                  onChangeStart: enabled ? onStart : null,
-                  onChanged: enabled ? onChanged : null,
-                  onChangeEnd: onEnd,
                 ),
               ),
             ),
-            if (showTimes) ...[
+            if (widget.showTimes) ...[
               const SizedBox(width: 8),
               _Time(
-                text: '/ ${formatClock(Duration(milliseconds: duration.round()))}',
+                text: '/ ${formatClock(Duration(milliseconds: widget.duration.round()))}',
                 dim: true,
               ),
             ],
