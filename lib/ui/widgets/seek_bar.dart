@@ -5,14 +5,15 @@ import 'contained_slider.dart';
 
 /// 播放器进度条：左侧「已播」、右侧「/ 总时长」，中间是胶囊形轨道。
 ///
-/// 交互为「按住拖动」：手指按下后，以按下那一刻的播放位置为基准，
-/// 手指横向移动多少，就相对当前位置快进/快退多少；轻点（几乎没移动）
-/// 不会跳转，避免误触。松手时才真正 seek 到目标位置。
+/// 交互同时兼顾「单击选进度」和「按住拖动相对快进/快退」，用横向位移区分：
+///   - 按下后几乎没移动就抬手（位移 < [_tapSlop]）→ 轻点：直接跳到按下位置；
+///   - 按下后横向移动超过阈值 → 进入相对拖动：以按下那一刻的播放位置为基准，
+///     手指移动多少就相对快进/快退多少，过程里绝不会跳到按下的落点。
+/// 这样既保留「点哪跳哪」的习惯，又不会像原生 Slider 那样一碰就误跳。
 ///
-/// 实现上 Slider 只负责绘制（手势被 AbsorbPointer 吞掉），拖动由外层
-/// Listener 统一处理，这样拇指/进度跟随「基准位置 + 位移」平滑移动，
-/// 而不是像原生物理 Slider 那样「点哪跳哪」。无障碍的增减仍走 Slider
-/// 自带的语义回调（绝对定位），不受影响。
+/// 实现上 Slider 只负责绘制（手势被 AbsorbPointer 吞掉），手势由外层
+/// Listener 统一处理。无障碍的增减仍走 Slider 自带的语义回调（绝对定位），
+/// 不受影响。
 class SeekBar extends StatefulWidget {
   const SeekBar({
     super.key,
@@ -72,6 +73,14 @@ class _SeekBarState extends State<SeekBar> {
   /// 是否处于拖动中（按下且 enabled）。
   bool _dragging = false;
 
+  /// 本次手势是否已经超过阈值进入「相对拖动」。
+  /// false 时抬手 = 轻点，跳到按下位置；true 时抬手 = 提交相对拖动结果。
+  bool _moved = false;
+
+  /// 判定「点按」还是「拖动」的横向位移阈值（逻辑像素）。
+  /// 手指原地轻点的手抖通常在 2~3dp 内，8dp 足够区分、又不会让拖动发涩。
+  static const double _tapSlop = 8.0;
+
   double get _max => widget.duration > 0 ? widget.duration : 1.0;
 
   RenderBox? get _trackBox {
@@ -89,6 +98,7 @@ class _SeekBarState extends State<SeekBar> {
     _dragValue = _dragBase;
     _startX = box.globalToLocal(event.position).dx;
     _dragging = true;
+    _moved = false;
     widget.onStart?.call(_dragBase!);
   }
 
@@ -100,12 +110,38 @@ class _SeekBarState extends State<SeekBar> {
     final inset = widget.thumbRadius + 1.0;
     final width = (box.size.width - inset * 2).clamp(1.0, box.size.width).toDouble();
     final dx = box.globalToLocal(event.position).dx - _startX;
+    if (!_moved) {
+      // 还没越过阈值：当作手指轻微抖动，不做相对拖动，保留「轻点」的可能。
+      if (dx.abs() < _tapSlop) return;
+      _moved = true;
+    }
     final next = (_dragBase! + dx / width * _max).clamp(0.0, _max);
     _dragValue = next;
     widget.onChanged?.call(next);
   }
 
   void _finish(PointerEvent event) {
+    if (!_dragging) return;
+    _dragging = false;
+    final box = _trackBox;
+    if (!_moved && box != null && box.size.width > 0) {
+      // 轻点：没移动就抬手 → 跳到按下的位置（绝对定位，「点哪跳哪」）。
+      final inset = widget.thumbRadius + 1.0;
+      final width = (box.size.width - inset * 2).clamp(1.0, box.size.width).toDouble();
+      final ratio = ((_startX - inset) / width).clamp(0.0, 1.0);
+      final target = (ratio * _max).clamp(0.0, _max);
+      widget.onChanged?.call(target);
+      widget.onEnd?.call(target);
+    } else {
+      // 拖动结束：提交相对拖动得到的位置。
+      widget.onEnd?.call(_dragValue ?? _dragBase ?? 0.0);
+    }
+    _dragBase = null;
+    _dragValue = null;
+  }
+
+  /// 被系统取消（来电/切后台等）：不触发轻点跳转，只收尾。
+  void _cancel(PointerCancelEvent event) {
     if (!_dragging) return;
     _dragging = false;
     widget.onEnd?.call(_dragValue ?? _dragBase ?? 0.0);
@@ -157,7 +193,7 @@ class _SeekBarState extends State<SeekBar> {
                 onPointerDown: _handleDown,
                 onPointerMove: _handleMove,
                 onPointerUp: _finish,
-                onPointerCancel: _finish,
+                onPointerCancel: _cancel,
                 child: AbsorbPointer(
                   absorbing: true,
                   child: ContainedSlider(
