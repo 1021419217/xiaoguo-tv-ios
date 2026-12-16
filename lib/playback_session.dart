@@ -48,9 +48,9 @@ class PlaybackSession extends ChangeNotifier {
        _index = index,
        _epoch = store.profileEpoch {
     final preferences = store.playbackPreferences;
-    // 倍速不跨视频记忆：每个视频都从 1.0x 开始。用户明确要求换视频
-    // 不要沿用上一个视频调过的倍速（只有清晰度等偏好才持久化）。
-    _speed = 1;
+    // 不沿用上一个视频临时调过的倍速；新视频统一回到设置里的默认倍速
+    // （默认 1.0x）。清晰度、画面比例等偏好也在这里读取。
+    _speed = preferences.speed;
     _quality = preferences.quality;
     _danmakuEnabled = preferences.danmaku;
     _videoFit = preferences.videoFit;
@@ -319,14 +319,10 @@ class PlaybackSession extends ChangeNotifier {
   bool _current(int ticket) => _usable && ticket == _generation;
 
   PlaybackPreferences get _preferences => store.playbackPreferences.copyWith(
-    // 写盘时固定存 1.0：倍速不记忆，避免别的偏好保存动作把当前倍速
-    // 顺带持久化下去，下次开新视频又被带回来。
-    speed: 1,
+    // 只回写本次会话内的清晰度/弹幕/画面比例，不覆盖设置页的默认倍速。
     quality: _quality,
     danmaku: _danmakuEnabled,
     videoFit: _videoFit,
-    autoAdvance: true,
-    preload: true,
   );
 
   double get _rate => _boosting ? store.playbackPreferences.boostSpeed : _speed;
@@ -396,6 +392,10 @@ class PlaybackSession extends ChangeNotifier {
 
   void _syncPreload() {
     if (_closed) return;
+    if (!store.playbackPreferences.preload) {
+      _preloader.clear();
+      return;
+    }
     if (!_foreground ||
         _plan?.local == true ||
         !ready ||
@@ -453,9 +453,13 @@ class PlaybackSession extends ChangeNotifier {
         ? position <= Duration.zero
         : position < duration - const Duration(seconds: 2)) {
       _queueRecovery('early_completion');
-    } else if (_foreground && hasNext && !_sleepAtEpisodeEnd) {
+    } else if (_foreground &&
+        store.playbackPreferences.autoAdvance &&
+        hasNext &&
+        !_sleepAtEpisodeEnd) {
       unawaited(play(_index + 1));
     } else if (_foreground &&
+        store.playbackPreferences.autoAdvance &&
         !_sleepAtEpisodeEnd &&
         detail.nextSeason != null) {
       unawaited(_playNextSeason());
@@ -776,9 +780,9 @@ class PlaybackSession extends ChangeNotifier {
     bool playWhenReady = true,
   }) async {
     if (!_usable || index < 0 || index >= detail.episodes.length) return;
-    // 换到另一个视频（换集 / 换季）时不沿用上一个视频调过的倍速，回到 1.0x。
+    // 换到另一个视频（换集 / 换季）时不沿用上一个视频调过的倍速，回到设置里的默认倍速。
     // 同一集重载（切备用线路 recovery、重新 seek）保持当前倍速。
-    if (_openedIndex != index) _speed = 1;
+    if (_openedIndex != index) _speed = store.playbackPreferences.speed;
     endBoost();
     _staleAudio = false;
     if (index != _index) _online = false;

@@ -1084,7 +1084,7 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
       context,
       (_) => _QuickChoiceSheet<double>(
         title: '倍速播放',
-        values: playbackSpeeds.reversed.toList(),
+        values: playbackSpeedOptions(session.speed).reversed.toList(),
         selected: session.speed,
         label: (value) => '${value}x',
         onSelected: (value) => unawaited(session.setSpeed(value)),

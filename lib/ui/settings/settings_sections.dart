@@ -14,6 +14,7 @@ import '../../resource_settings.dart';
 import '../../resource_settings_editor.dart';
 import '../../window_on_top.dart';
 import '../app_scope.dart';
+import '../player/playback_speed_slider.dart';
 import '../update_prompt.dart';
 import '../users/users_view.dart';
 import '../widgets/form_text_field.dart';
@@ -126,14 +127,32 @@ class SettingsSection extends StatelessWidget {
     return [
       SettingsCard(
         children: [
-          ValueTile<double>(
-            title: '默认倍速',
-            subtitle: '与播放器内设置同步',
-            options: {for (final speed in playbackSpeeds) speed: '${speed}x'},
-            value: preferences.speed,
-            onChanged: (speed) =>
-                savePreferences(preferences.copyWith(speed: speed)),
-          ),
+          if (television)
+            ValueTile<double>(
+              title: '默认倍速',
+              subtitle: '与播放器内设置同步',
+              options: {
+                for (final speed in playbackSpeedOptions(preferences.speed))
+                  speed: '${speed}x',
+              },
+              value: preferences.speed,
+              onChanged: (speed) =>
+                  savePreferences(preferences.copyWith(speed: speed)),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: PlaybackSpeedSlider(
+                title: '默认倍速',
+                speed: preferences.speed,
+                onCommit: (speed) => saveSetting(
+                  context,
+                  () => store.setPlaybackPreferences(
+                    store.playbackPreferences.copyWith(speed: speed),
+                  ),
+                ),
+              ),
+            ),
           ValueTile<double>(
             title: '长按倍速',
             subtitle: '按住画面或方向键时临时使用的倍速',
@@ -155,6 +174,13 @@ class SettingsSection extends StatelessWidget {
             value: preferences.quality,
             onChanged: (quality) =>
                 savePreferences(preferences.copyWith(quality: quality)),
+          ),
+          ValueTile<VideoFit>(
+            title: '默认画面比例',
+            options: {for (final fit in VideoFit.values) fit: fit.label},
+            value: preferences.videoFit,
+            onChanged: (fit) =>
+                savePreferences(preferences.copyWith(videoFit: fit)),
           ),
         ],
       ),
@@ -178,11 +204,31 @@ class SettingsSection extends StatelessWidget {
                 savePreferences(preferences.copyWith(rememberProgress: value)),
           ),
           SwitchTile(
-            title: '预开下一集',
-            subtitle: '提前打开下一集的播放器，切集无需等待',
-            value: preferences.preopens(television: television),
+            title: '自动播放下一集',
+            subtitle: '本集播完后自动连播下一集',
+            value: preferences.autoAdvance,
             onChanged: (value) =>
-                savePreferences(preferences.copyWith(preopen: value)),
+                savePreferences(preferences.copyWith(autoAdvance: value)),
+          ),
+          SwitchTile(
+            title: '预加载下一集',
+            subtitle: '播放中提前解析并缓冲下一集',
+            value: preferences.preload,
+            onChanged: (value) =>
+                savePreferences(preferences.copyWith(preload: value)),
+          ),
+          SwitchTile(
+            title: '预开下一集',
+            subtitle: preferences.preload
+                ? '提前打开下一集的播放器，切集无需等待'
+                : '需先开启预加载下一集',
+            value:
+                preferences.preload &&
+                preferences.preopens(television: television),
+            onChanged: preferences.preload
+                ? (value) =>
+                      savePreferences(preferences.copyWith(preopen: value))
+                : null,
           ),
           ?_editorError(),
           SwitchTile(

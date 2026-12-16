@@ -7,6 +7,21 @@ import 'catalog_sort.dart';
 const playbackSpeeds = [.5, .75, 1.0, 1.25, 1.5, 2.0, 3.0];
 const boostSpeeds = [1.5, 2.0, 2.5, 3.0, 4.0];
 
+/// 播放设置面板的连续倍速滑杆（上游做法）：0.5x～3.0x，步进 0.05x。
+const minPlaybackSpeed = 0.5;
+const maxPlaybackSpeed = 3.0;
+const playbackStepsPerUnit = 20;
+
+double snapPlaybackSpeed(double speed) =>
+    ((speed * playbackStepsPerUnit).round() / playbackStepsPerUnit)
+        .clamp(minPlaybackSpeed, maxPlaybackSpeed)
+        .toDouble();
+
+List<double> playbackSpeedOptions(double current) {
+  if (playbackSpeeds.contains(current)) return playbackSpeeds;
+  return ([...playbackSpeeds, current]..sort());
+}
+
 /// 横向滑动一整屏快进/快退的跨度（毫秒），档位从慢到快。
 const swipeSeekSpans = [
   120000,
@@ -288,7 +303,10 @@ class PlaybackPreferences {
     final preload = value['preload'] as bool? ?? true;
     final danmakuScale = (value['danmakuScale'] as num? ?? 1).toDouble();
     final danmakuColor = value['danmakuColor'] as int? ?? 0xFFFFFFFF;
-    if (!playbackSpeeds.contains(speed) || quality < 0 || quality > 4320) {
+    if (speed < minPlaybackSpeed ||
+        speed > maxPlaybackSpeed ||
+        quality < 0 ||
+        quality > 4320) {
       throw const FormatException('播放偏好无效');
     }
     return PlaybackPreferences(

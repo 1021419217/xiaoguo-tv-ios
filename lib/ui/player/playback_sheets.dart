@@ -7,6 +7,7 @@ import '../../playback_session.dart';
 import '../theme/app_theme.dart';
 import 'cast_page.dart';
 import 'danmaku_settings.dart';
+import 'playback_speed_slider.dart';
 
 (Color, ThemeData)? _darkPlayerTheme;
 
@@ -129,59 +130,42 @@ class PlaybackSettingsList extends StatelessWidget {
     builder: (context, _) {
       final colors = Theme.of(context).colorScheme;
       final label = TextStyle(fontSize: 14, color: colors.onSurfaceVariant);
+      final qualityChoices = session.local
+          ? [
+              _Choice(
+                label: session.qualityLabel,
+                selected: true,
+                onSelected: null,
+              ),
+            ]
+          : [
+              for (final quality in {...session.qualities, 0})
+                _Choice(
+                  label: quality == 0 ? '自动' : '${quality}P',
+                  selected: quality == session.quality,
+                  onSelected: session.ready
+                      ? () => _change(() => session.setQuality(quality))
+                      : null,
+                ),
+            ];
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
-          Text('倍速', style: label),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final speed in playbackSpeeds)
-                _Choice(
-                  label: '${speed}x',
-                  selected: speed == session.speed,
-                  onSelected: () => _change(() => session.setSpeed(speed)),
-                ),
-            ],
+          PlaybackSpeedSlider(
+            title: '倍速',
+            speed: session.speed,
+            onCommit: (speed) => _change(() => session.setSpeed(speed)),
           ),
-          const SizedBox(height: 18),
-          Text('清晰度', style: label),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: session.local
-                ? [
-                    _Choice(
-                      label: session.qualityLabel,
-                      selected: true,
-                      onSelected: null,
-                    ),
-                  ]
-                : [
-                    for (final quality in [...session.qualities, 0])
-                      _Choice(
-                        label: quality == 0
-                            ? (session.quality == 0
-                                  ? session.qualityLabel
-                                  : '自动')
-                            : '${quality}P',
-                        selected: quality == session.quality,
-                        onSelected: session.ready
-                            ? () => _change(() => session.setQuality(quality))
-                            : null,
-                      ),
-                  ],
+          _PlaybackGroup(
+            icon: Icons.high_quality_outlined,
+            title: '清晰度',
+            choices: qualityChoices,
           ),
-          const SizedBox(height: 18),
-          Text('画面比例', style: label),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
+          _PlaybackGroup(
+            icon: Icons.aspect_ratio_rounded,
+            title: '画面比例',
+            choices: [
               for (final fit in VideoFit.values)
                 _Choice(
                   label: fit.label,
@@ -190,13 +174,10 @@ class PlaybackSettingsList extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 18),
-          Text(sleepTimerLabel(session), style: label),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
+          _PlaybackGroup(
+            icon: Icons.bedtime_outlined,
+            title: sleepTimerLabel(session),
+            choices: [
               for (final choice in sleepChoices)
                 _Choice(
                   label: choice.label,
@@ -206,7 +187,7 @@ class PlaybackSettingsList extends StatelessWidget {
             ],
           ),
           if (session.danmakuSupported) ...[
-            const SizedBox(height: 8),
+            const Divider(height: 1),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('弹幕'),
@@ -288,6 +269,66 @@ String sleepTimerLabel(PlaybackSession session) {
   return '定时停止 · $time 暂停';
 }
 
+class _PlaybackGroup extends StatelessWidget {
+  const _PlaybackGroup({
+    required this.icon,
+    required this.title,
+    required this.choices,
+  });
+
+  final IconData icon;
+  final String title;
+  final List<_Choice> choices;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 9,
+        children: [
+          Row(
+            spacing: 8,
+            children: [
+              Icon(icon, size: 19, color: colors.primary),
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(title, style: theme.textTheme.titleSmall),
+                ),
+              ),
+            ],
+          ),
+          LayoutBuilder(
+            builder: (context, box) {
+              const gap = 8.0;
+              final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+              final minimum = 64.0 * scale;
+              final capacity = ((box.maxWidth + gap) / (minimum + gap))
+                  .floor()
+                  .clamp(1, 4);
+              final rows = (choices.length / capacity).ceil();
+              final columns = (choices.length / rows).ceil();
+              final width = (box.maxWidth - gap * (columns - 1)) / columns;
+              return Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: [
+                  for (final choice in choices)
+                    SizedBox(width: width, child: choice),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _Choice extends StatelessWidget {
   const _Choice({
     required this.label,
@@ -299,11 +340,39 @@ class _Choice extends StatelessWidget {
   final VoidCallback? onSelected;
 
   @override
-  Widget build(BuildContext context) => ChoiceChip(
-    label: Text(label),
-    selected: selected,
-    showCheckmark: false,
-    shape: const StadiumBorder(),
-    onSelected: onSelected == null ? null : (_) => onSelected!(),
-  );
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final foreground = selected ? colors.onPrimary : colors.onSurface;
+    return Semantics(
+      selected: selected,
+      button: true,
+      enabled: onSelected != null,
+      child: Material(
+        color: selected ? colors.primary : colors.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
+        animationDuration: Duration.zero,
+        child: InkWell(
+          onTap: onSelected,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 42),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
+            alignment: Alignment.center,
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                fontFeatures: const [FontFeature.tabularFigures()],
+                color: onSelected == null && !selected
+                    ? colors.onSurfaceVariant
+                    : foreground,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

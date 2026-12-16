@@ -72,6 +72,7 @@ class _PlaybackPageState extends State<PlaybackPage> {
     if (_padFullscreen.value) _applyPadFullscreen(false);
     _padFullscreen.dispose();
     unawaited(AppDevice.resetBrightness());
+    if (!desktopPlatform) unawaited(AppDevice.releaseOrientation());
     widget.handle.dispose();
     super.dispose();
   }
@@ -295,17 +296,23 @@ class _PlaybackPageState extends State<PlaybackPage> {
       };
     }
     final portraitStyle = _portraitStyleForWide;
+    final landscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
     return switch (form) {
       FormFactor.pad || FormFactor.window => _padPage(context, mini),
-      FormFactor.phone
-          when _wideVideo &&
-              !(portraitStyle &&
-                  MediaQuery.orientationOf(context) == Orientation.portrait) =>
+      FormFactor.phone when _wideVideo && !(portraitStyle && !landscape) =>
         LandscapePlayerPage(
           store: widget.store,
           handle: widget.handle,
           onMiniWindow: mini,
         ),
+      // 竖屏视频点全屏后已锁到横屏：必须真正切到横屏播放页，否则仍停在竖屏页，
+      // 既没有「转回竖屏」的按钮，也回不到竖屏（一直横着）。
+      FormFactor.phone when landscape => LandscapePlayerPage(
+        store: widget.store,
+        handle: widget.handle,
+        onMiniWindow: mini,
+      ),
       FormFactor.phone => PortraitPlayerPage(
         store: widget.store,
         handle: widget.handle,

@@ -412,6 +412,40 @@ class Episode {
   final int number;
   final bool vip;
   final bool? vertical;
+
+  static final _numbered = RegExp(
+    r'^(第|ep\.?|e)?\s*\d+\s*[集章话話回期节節]?$',
+    caseSensitive: false,
+  );
+
+  /// 分集标题不是「第N集 / EP03」这类编号（如「正片」）时，选集用标题显示。
+  bool get named {
+    final text = title.trim();
+    return text.isNotEmpty && !_numbered.hasMatch(text);
+  }
+
+  String get label => named ? title.trim() : '第 $number 集';
+}
+
+final _episodesNamedCache = Expando<bool>();
+
+/// 多集里过半是命名分集（如「正片」「花絮」）时，选集按标题排单列展示。
+bool episodesNamed(List<Episode> episodes) {
+  if (episodes.isEmpty) return false;
+  if (_episodesNamedCache[episodes] case final cached?) return cached;
+  final threshold = episodes.length ~/ 2;
+  var named = 0;
+  var remaining = episodes.length;
+  for (final episode in episodes) {
+    if (episode.named && ++named > threshold) {
+      return _episodesNamedCache[episodes] = true;
+    }
+    remaining--;
+    if (named + remaining <= threshold) {
+      return _episodesNamedCache[episodes] = false;
+    }
+  }
+  return _episodesNamedCache[episodes] = named * 2 > episodes.length;
 }
 
 class DramaDetail {
