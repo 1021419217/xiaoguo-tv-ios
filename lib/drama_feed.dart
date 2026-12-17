@@ -30,6 +30,10 @@ class DramaFeed extends ChangeNotifier {
   String _error = '';
   int _next = 1;
   int _generation = 0;
+  // 切源/多 tab 并发时 Go beginRead 会 cancel 掉同 session 里 sequence 较小的
+  // 那条。这种内部取消只允许静默自愈重试一次，避免一批 tab 同时被 cancel 时
+  // 无限互相重试。每次 reload 开一轮时重置。
+  bool _cancelRetried = false;
   bool _disposed = false;
 
   List<Drama> get items => _items;
@@ -50,6 +54,7 @@ class DramaFeed extends ChangeNotifier {
 
   Future<void> reload({bool force = false}) async {
     final generation = ++_generation;
+    _cancelRetried = false;
     _loading = true;
     _loadingMore = false;
     // force=true 来自用户下拉/刷新按钮；首屏切源的 reload 是 force=false。
@@ -104,16 +109,36 @@ class DramaFeed extends ChangeNotifier {
     } catch (error) {
       if (generation != _generation) return;
       final text = error.toString();
-      // 换源/预加载时，后发的同类请求会主动 cancel 掉先发的那条。
-      // 这是内部协调、不是站点失败，不该弹「暂时无法加载 context canceled」。
-      // 仅吞掉错误文案，loading/notify 照常收尾，避免卡在加载中。
-      if (!text.contains('canceled') && !text.contains('Canceled')) {
+      final canceled = text.contains('canceled') || text.contains('Canceled');
+      if (canceled && !more) {
+        // 内部协调取消（切源 / PageView 并发抢占），不是站点失败。
+        // 旧逻辑把 canceled 直接吞掉：error 留空 + loading 收尾 + items 空
+        // = 误报「这里还没有剧」。改为错峰自愈重试一次：release 掉本轮，
+        // 让抢占的请求先落地，再拉一次。重试仍失败则给友好错误态，绝不留空态。
+        if (!_cancelRetried) {
+          _cancelRetried = true;
+          unawaited(_retryAfterCancel(generation, force: force));
+          return;
+        }
+        _error = '网络请求被打断，请重试';
+      } else {
         _error = text;
       }
     }
     _loading = _loadingMore = false;
     _refreshing = false;
     _notify();
+  }
+
+  /// 被内部取消后错峰自愈：延迟一个短 tick，让抢占请求与切源清理收尾，
+  /// 再重拉一次当前页。generation 变了说明已切源，放弃这次重试。
+  Future<void> _retryAfterCancel(
+    int generation, {
+    required bool force,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    if (_disposed || generation != _generation) return;
+    await _fetch(generation, page: 1, force: force, more: false);
   }
 
   void _accept(CatalogPage page, {required bool more, required int requested}) {

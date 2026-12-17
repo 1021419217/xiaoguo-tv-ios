@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'core_bridge.dart';
 import 'models.dart';
 import 'ranking_models.dart';
@@ -119,15 +117,10 @@ class SourceCatalog {
       return _within(category, result);
     }
 
-    // 首屏只发一次、最长 8 秒。之前的「带退避静默重试」在源站不通时会
-    // 4 × 45 秒一路挂到近 3 分钟，启动/换源长时间转圈，比空态更难受。
-    // 现在超时按「暂无内容」处理，界面直接给空态 + 刷新按钮，用户手动点。
-    if (page > 1) return once(force: force);
-    try {
-      return await once(force: force).timeout(const Duration(seconds: 8));
-    } on TimeoutException {
-      return CatalogPage(const []);
-    }
+    // 首屏直接等待，不再用 8 秒硬超时后返回空列表——那会把「超时」伪装成
+    // 「没有内容」，误报「这里还没有剧」。对齐上游：网络慢就多等一会儿
+    // （底层 _call 已有 70 秒上限，不会无限挂起），真失败由上层走错误态+重试。
+    return once(force: force);
   }
 
   Future<CatalogPage> recommendations({
