@@ -443,20 +443,19 @@ class ProgressPoster extends StatelessWidget {
                     borderRadius: BorderRadius.circular(21),
                     child: Center(
                       child: Container(
-                        // 和左上角勾选圈同尺寸 26，圆心距边 8，左右对称。
+                        // 和左上角勾选圈同尺寸 26、同圆心距边 8、同一套白描边 2px
+                        // 与深底 0.35（此前叉叉用 0.5px 半透明白描边 + 更亮底色，
+                        // 视觉上比左边空圈小一圈，已统一为完全相同的圆）。
                         width: 26,
                         height: 26,
                         decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.62),
+                          color: Colors.black.withValues(alpha: 0.35),
                           shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.30),
-                            width: 0.5,
-                          ),
+                          border: Border.all(color: Colors.white, width: 2),
                         ),
                         child: const Icon(
                           Icons.close_rounded,
-                          size: 15,
+                          size: 16,
                           color: Colors.white,
                         ),
                       ),
