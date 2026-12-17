@@ -90,12 +90,14 @@ class SettingsTile extends StatelessWidget {
                   color: iconForeground ?? Colors.white,
                 ),
               ),
+        // 字号跟随主题而不是写死，和 SwitchTile（SwitchListTile 走主题）保持
+        // 完全一致的一档大小：设置页 scoped 主题里标题 17 / 副标题 14.5。
+        // 之前这里写死 15.5 / 12.5，同一个设置页里值选择类比开关类明显小一号。
         title: Text(
           title,
-          style: TextStyle(
-            fontSize: 15.5,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w800,
-            letterSpacing: -0.2,
+            letterSpacing: -0.3,
             color: colors.onSurface,
           ),
         ),
@@ -103,8 +105,7 @@ class SettingsTile extends StatelessWidget {
             ? null
             : Text(
                 subtitle!,
-                style: TextStyle(
-                  fontSize: 12.5,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   height: 1.4,
                   fontWeight: FontWeight.w500,
                   letterSpacing: -0.1,

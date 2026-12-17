@@ -6,6 +6,19 @@ import 'dart:typed_data';
 import '../core_bridge.dart';
 import 'live_models.dart';
 
+/// 直播源域名别名：旧包 / 外置配置里可能残留已失效的域名（少一个字母），
+/// 请求发出前统一纠正到仍在服务的地址，避免整源因为这些历史域名连不上。
+/// 键里不带 scheme/port，只要 host 命中就替换，path 原样保留。
+const liveHostAliases = <String, String>{
+  'api.vipmiss.com': 'api.vipmisss.com',
+};
+
+/// 按别名表纠正 host。命不中时原样返回。
+Uri normalizeLiveUri(Uri uri) {
+  final alias = liveHostAliases[uri.host.toLowerCase()];
+  return alias == null ? uri : uri.replace(host: alias);
+}
+
 const liveRequestTimeout = Duration(seconds: 14);
 
 /// 线路预检超时。比正常请求短得多：预检只为排序，慢线路按「不可用」处理，
@@ -54,10 +67,12 @@ class LiveHttp {
     Map<String, String> headers = const {},
     Duration timeout = liveRequestTimeout,
   }) async {
-    final uri = Uri.tryParse(url.trim());
-    if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
+    final parsed = Uri.tryParse(url.trim());
+    if (parsed == null || !parsed.hasScheme || parsed.host.isEmpty) {
       throw AppFailure('直播源地址无效');
     }
+    // 纠正历史失效域名后再发请求（见 liveHostAliases）。
+    final uri = normalizeLiveUri(parsed);
     try {
       final request = method == 'POST'
           ? await _client.postUrl(uri).timeout(timeout)
@@ -101,6 +116,10 @@ class LiveHttp {
       throw AppFailure('直播源证书校验失败');
     } on SocketException {
       throw AppFailure('无法连接直播源');
+    } on HttpException {
+      // 典型场景：源站在 header 收齐前就断开连接。原文是英文 HttpException，
+      // 直接透传给用户很难看懂，这里统一成中文提示。
+      throw AppFailure('直播源连接中断，请稍后重试');
     } on FormatException {
       throw AppFailure('直播源返回的内容无法识别');
     }
