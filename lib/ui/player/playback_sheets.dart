@@ -127,82 +127,19 @@ class PlaybackSettingsList extends StatelessWidget {
     }
   }
 
-  /// 本地保存/分享的操作行：带圆角裁剪的 Material + InkWell，
-  /// 点击水波纹被裁成圆角小卡片，避免裸 ListTile 铺满整行的灰色大方块。
-  Widget _localActionTile(
-    BuildContext context, {
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required bool save,
-  }) {
-    final colors = Theme.of(context).colorScheme;
-    return Material(
-      color: Colors.transparent,
-      clipBehavior: Clip.antiAlias,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => _localAction(context, save),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-          child: Row(
-            spacing: 12,
-            children: [
-              Icon(icon, color: colors.primary),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 2,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: colors.onSurface,
-                      ),
-                    ),
-                    Text(
-                      subtitle,
-                      style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   /// 本地已下载视频的保存/分享：先取真实 mp4 路径，再走原生。
   /// 只在 iOS 上提供这两个入口（Android 走下载页的导出/文件 App）。
-  Future<void> _localAction(BuildContext context, bool save) async {
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    try {
-      final source = await localExportPath(
-        session.repository,
-        session.detail.drama,
-        session.episode,
-      );
-      if (save) {
-        await AppDevice.saveVideoToPhotos(source);
-      } else {
-        await AppDevice.openVideoWith(source);
-      }
-      if (save && messenger != null && context.mounted) {
-        messenger.showSnackBar(
-          const SnackBar(content: Text('已保存到相册'), duration: Duration(seconds: 2)),
-        );
-      }
-    } catch (error) {
-      if (messenger != null && context.mounted) {
-        messenger.showSnackBar(
-          SnackBar(content: Text('$error'), duration: Duration(seconds: 2)),
-        );
-      }
+  /// 成功/失败由 [_LocalActionTile] 就地反馈，不依赖会被面板挡住的 SnackBar。
+  Future<void> _localAction(bool save) async {
+    final source = await localExportPath(
+      session.repository,
+      session.detail.drama,
+      session.episode,
+    );
+    if (save) {
+      await AppDevice.saveVideoToPhotos(source);
+    } else {
+      await AppDevice.openVideoWith(source);
     }
   }
 
@@ -313,19 +250,19 @@ class PlaybackSettingsList extends StatelessWidget {
           // 仅本地已下载视频、且 iOS 上提供（原生已实现相册保存与系统分享）。
           if (session.local && Platform.isIOS) ...[
             const Divider(height: 1),
-            _localActionTile(
-              context,
+            _LocalActionTile(
               icon: Icons.photo_library_outlined,
               title: '保存到相册',
               subtitle: '存到系统相册',
-              save: true,
+              successText: '已保存到相册',
+              action: () => _localAction(true),
             ),
-            _localActionTile(
-              context,
+            _LocalActionTile(
               icon: Icons.ios_share_rounded,
               title: '用其他应用打开',
               subtitle: '存到文件或分享给其他 App',
-              save: false,
+              successText: '已打开分享面板',
+              action: () => _localAction(false),
             ),
           ],
         ],
@@ -470,6 +407,136 @@ class _Choice extends StatelessWidget {
                     : foreground,
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 本地保存/分享操作行：把反馈做在按钮自身。
+/// 点击立刻进入「进行中」并禁用，避免用户以为没点到而重复点击；
+/// 成功显示对勾与成功文案，失败显示原因，2 秒后自动复位。
+enum _LocalActionPhase { idle, running, success, failure }
+
+class _LocalActionTile extends StatefulWidget {
+  const _LocalActionTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.successText,
+    required this.action,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String successText;
+  final Future<void> Function() action;
+
+  @override
+  State<_LocalActionTile> createState() => _LocalActionTileState();
+}
+
+class _LocalActionTileState extends State<_LocalActionTile> {
+  _LocalActionPhase _phase = _LocalActionPhase.idle;
+  String _message = '';
+
+  Future<void> _run() async {
+    if (_phase == _LocalActionPhase.running) return;
+    setState(() {
+      _phase = _LocalActionPhase.running;
+      _message = '';
+    });
+    try {
+      await widget.action();
+      if (!mounted) return;
+      setState(() {
+        _phase = _LocalActionPhase.success;
+        _message = widget.successText;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _phase = _LocalActionPhase.failure;
+        _message = '$error';
+      });
+    }
+    await Future<void>.delayed(const Duration(seconds: 2));
+    if (!mounted) return;
+    setState(() {
+      _phase = _LocalActionPhase.idle;
+      _message = '';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final running = _phase == _LocalActionPhase.running;
+    final success = _phase == _LocalActionPhase.success;
+    final failure = _phase == _LocalActionPhase.failure;
+    final IconData leading = success
+        ? Icons.check_circle_rounded
+        : failure
+        ? Icons.error_outline_rounded
+        : widget.icon;
+    final Color iconColor = success
+        ? colors.primary
+        : failure
+        ? colors.error
+        : colors.primary;
+    final String label = running ? '正在处理…' : (success || failure ? _message : widget.title);
+    final Color labelColor = failure ? colors.error : colors.onSurface;
+    return Material(
+      color: Colors.transparent,
+      clipBehavior: Clip.antiAlias,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: running ? null : _run,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+          child: Row(
+            spacing: 12,
+            children: [
+              SizedBox(
+                width: 24,
+                height: 24,
+                child: running
+                    ? CircularProgressIndicator(
+                        strokeWidth: 2.4,
+                        color: colors.primary,
+                      )
+                    : Icon(leading, color: iconColor),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 150),
+                      child: Text(
+                        label,
+                        key: ValueKey(label),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: labelColor,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      widget.subtitle,
+                      style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),

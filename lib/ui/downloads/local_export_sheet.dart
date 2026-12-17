@@ -4,7 +4,6 @@ import '../../app_device.dart';
 import '../../core_bridge.dart';
 import '../../download_export.dart';
 import '../../models.dart';
-import 'download_actions.dart' show showMessage;
 
 /// 从下载列表直接把某一集保存到相册 / 用其他应用打开，无需先进入播放页。
 /// 只在 iOS 上调用（原生仅 iOS 实现了相册保存与系统分享）。
@@ -88,22 +87,13 @@ class _EpisodeExportTile extends StatelessWidget {
   final DownloadJob job;
   final AppRepository repository;
 
+  /// 纯操作：成功/失败由 [_ActionButton] 就地反馈，不依赖会被面板挡住的 SnackBar。
   Future<void> _act(bool save) async {
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    try {
-      final source = await localExportPath(repository, job.drama, job.episode);
-      if (save) {
-        await AppDevice.saveVideoToPhotos(source);
-      } else {
-        await AppDevice.openVideoWith(source);
-      }
-      if (messenger != null && context.mounted) {
-        showMessage(context, save ? '已保存到相册' : '已打开分享面板');
-      }
-    } catch (error) {
-      if (messenger != null && context.mounted) {
-        showMessage(context, '$error');
-      }
+    final source = await localExportPath(repository, job.drama, job.episode);
+    if (save) {
+      await AppDevice.saveVideoToPhotos(source);
+    } else {
+      await AppDevice.openVideoWith(source);
     }
   }
 
@@ -147,13 +137,15 @@ class _EpisodeExportTile extends StatelessWidget {
             _ActionButton(
               icon: Icons.photo_library_outlined,
               label: '相册',
-              onTap: () => _act(true),
+              successText: '已存相册',
+              action: () => _act(true),
             ),
             const SizedBox(width: 6),
             _ActionButton(
               icon: Icons.ios_share_rounded,
               label: '分享',
-              onTap: () => _act(false),
+              successText: '已打开',
+              action: () => _act(false),
             ),
           ],
         ),
@@ -162,40 +154,102 @@ class _EpisodeExportTile extends StatelessWidget {
   }
 }
 
-class _ActionButton extends StatelessWidget {
+enum _ActionPhase { idle, running, success, failure }
+
+class _ActionButton extends StatefulWidget {
   const _ActionButton({
     required this.icon,
     required this.label,
-    required this.onTap,
+    required this.successText,
+    required this.action,
   });
 
   final IconData icon;
   final String label;
-  final VoidCallback onTap;
+  final String successText;
+  final Future<void> Function() action;
+
+  @override
+  State<_ActionButton> createState() => _ActionButtonState();
+}
+
+class _ActionButtonState extends State<_ActionButton> {
+  _ActionPhase _phase = _ActionPhase.idle;
+  String _message = '';
+
+  Future<void> _run() async {
+    if (_phase == _ActionPhase.running) return;
+    setState(() {
+      _phase = _ActionPhase.running;
+      _message = '';
+    });
+    try {
+      await widget.action();
+      if (!mounted) return;
+      setState(() {
+        _phase = _ActionPhase.success;
+        _message = widget.successText;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _phase = _ActionPhase.failure;
+        _message = '$error';
+      });
+    }
+    await Future<void>.delayed(const Duration(seconds: 2));
+    if (!mounted) return;
+    setState(() {
+      _phase = _ActionPhase.idle;
+      _message = '';
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final running = _phase == _ActionPhase.running;
+    final success = _phase == _ActionPhase.success;
+    final failure = _phase == _ActionPhase.failure;
+    final Color tint = failure ? colors.error : colors.primary;
+    final IconData icon = success
+        ? Icons.check_circle_rounded
+        : failure
+        ? Icons.error_outline_rounded
+        : widget.icon;
+    final String label = running
+        ? '…'
+        : (success || failure ? _message : widget.label);
     return Material(
-      color: colors.primary.withValues(alpha: 0.12),
+      color: tint.withValues(alpha: 0.12),
       borderRadius: BorderRadius.circular(10),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         borderRadius: BorderRadius.circular(10),
-        onTap: onTap,
-        child: Padding(
+        onTap: running ? null : _run,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          constraints: const BoxConstraints(minWidth: 48),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 18, color: colors.primary),
+              running
+                  ? SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2.2, color: tint),
+                    )
+                  : Icon(icon, size: 18, color: tint),
               const SizedBox(height: 2),
               Text(
                 label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
-                  color: colors.primary,
+                  color: tint,
                 ),
               ),
             ],
