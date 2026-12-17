@@ -452,10 +452,17 @@ class ProgressPoster extends StatelessWidget {
                           color: Colors.black.withValues(alpha: 0.35),
                           shape: BoxShape.circle,
                           border: Border.all(color: Colors.white, width: 2),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.35),
+                              blurRadius: 5,
+                              offset: const Offset(0, 1),
+                            ),
+                          ],
                         ),
                         child: const Icon(
                           Icons.close_rounded,
-                          size: 16,
+                          size: 17,
                           color: Colors.white,
                         ),
                       ),
