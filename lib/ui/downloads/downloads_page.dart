@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -29,6 +30,7 @@ import '../widgets/focus_ring.dart';
 import '../widgets/motion/motion_widgets.dart';
 import '../widgets/status_view.dart';
 import 'download_actions.dart';
+import 'local_export_sheet.dart';
 import '../../haptics.dart';
 
 typedef _View = ({
@@ -248,6 +250,24 @@ class _DownloadsPageState extends State<DownloadsPage>
       MaterialPageRoute<void>(
         builder: (_) => PlaybackPage(store: widget.store, handle: handle),
       ),
+    );
+  }
+
+  /// 从已下载卡片直接选集保存/分享，不用先进播放页。仅 iOS 提供。
+  Future<void> _exportDownloaded(DownloadedDrama item) async {
+    if (!Platform.isIOS) return;
+    final completed = [
+      for (final job in item.episodes)
+        if (job.completed) job,
+    ];
+    if (completed.isEmpty) return;
+    final sorted = [...completed]
+      ..sort((a, b) => a.episode.number.compareTo(b.episode.number));
+    await showLocalExportSheet(
+      context,
+      repository: AppScope.of(context).repository,
+      drama: item.drama,
+      episodes: sorted,
     );
   }
 
@@ -935,6 +955,9 @@ class _DownloadsPageState extends State<DownloadsPage>
           : () => _playDownloaded(item),
       onMore: view.selection == null
           ? () => setState(() => _selection = {item.drama.id})
+          : null,
+      onExport: view.selection == null && item.pending == 0 && Platform.isIOS
+          ? () => _exportDownloaded(item)
           : null,
     ),
   );

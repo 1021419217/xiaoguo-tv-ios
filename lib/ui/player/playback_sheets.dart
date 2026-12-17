@@ -127,6 +127,56 @@ class PlaybackSettingsList extends StatelessWidget {
     }
   }
 
+  /// 本地保存/分享的操作行：带圆角裁剪的 Material + InkWell，
+  /// 点击水波纹被裁成圆角小卡片，避免裸 ListTile 铺满整行的灰色大方块。
+  Widget _localActionTile(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required bool save,
+  }) {
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: Colors.transparent,
+      clipBehavior: Clip.antiAlias,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => _localAction(context, save),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+          child: Row(
+            spacing: 12,
+            children: [
+              Icon(icon, color: colors.primary),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: colors.onSurface,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   /// 本地已下载视频的保存/分享：先取真实 mp4 路径，再走原生。
   /// 只在 iOS 上提供这两个入口（Android 走下载页的导出/文件 App）。
   Future<void> _localAction(BuildContext context, bool save) async {
@@ -263,19 +313,19 @@ class PlaybackSettingsList extends StatelessWidget {
           // 仅本地已下载视频、且 iOS 上提供（原生已实现相册保存与系统分享）。
           if (session.local && Platform.isIOS) ...[
             const Divider(height: 1),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('保存到相册'),
-              subtitle: Text('存到系统相册', style: TextStyle(fontSize: 12, color: label.color)),
-              onTap: () => _localAction(context, true),
+            _localActionTile(
+              context,
+              icon: Icons.photo_library_outlined,
+              title: '保存到相册',
+              subtitle: '存到系统相册',
+              save: true,
             ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.ios_share_rounded),
-              title: const Text('用其他应用打开'),
-              subtitle: Text('存到文件或分享给其他 App', style: TextStyle(fontSize: 12, color: label.color)),
-              onTap: () => _localAction(context, false),
+            _localActionTile(
+              context,
+              icon: Icons.ios_share_rounded,
+              title: '用其他应用打开',
+              subtitle: '存到文件或分享给其他 App',
+              save: false,
             ),
           ],
         ],

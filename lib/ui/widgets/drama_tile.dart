@@ -239,6 +239,7 @@ class ProgressPoster extends StatelessWidget {
     this.width = 100,
     this.selected,
     this.onDelete,
+    this.onExport,
     this.manageStyle = false,
     this.badge,
     this.heroScope,
@@ -259,6 +260,9 @@ class ProgressPoster extends StatelessWidget {
 
   /// 管理态单条删除（封面右上角 ×）。只有追剧/历史页传。
   final VoidCallback? onDelete;
+
+  /// 从卡片直接导出本地视频（封面右下角 ↥）。只有下载页的已下载卡片传。
+  final VoidCallback? onExport;
 
   /// iDuanJu 风格：勾选圈挪到左上，右上让给 ×，选中卡片描边不变。
   final bool manageStyle;
@@ -454,6 +458,35 @@ class ProgressPoster extends StatelessWidget {
                           Icons.close_rounded,
                           size: 15,
                           color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            // 下载页已下载卡片：右下角「导出」按钮，不挡左上标签/右上徽标。
+            if (onExport != null && selected == null)
+              Positioned(
+                right: 4,
+                bottom: 4,
+                child: Semantics(
+                  button: true,
+                  label: '保存到本地',
+                  child: SizedBox(
+                    width: 34,
+                    height: 34,
+                    child: Material(
+                      color: Colors.black.withValues(alpha: 0.58),
+                      shape: const CircleBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: onExport,
+                        child: const Center(
+                          child: Icon(
+                            Icons.ios_share_rounded,
+                            size: 16,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
                     ),
