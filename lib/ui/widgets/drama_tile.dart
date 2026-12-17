@@ -465,26 +465,35 @@ class ProgressPoster extends StatelessWidget {
                 ),
               ),
             // 下载页已下载卡片：右下角「导出」按钮，不挡左上标签/右上徽标。
+            // 参考首页封面播放浮层的厚重圆形质感：更大的圆形深色底 +
+            // 白色描边 + 投影 + 更大图标，在深浅封面上都清晰饱满。
             if (onExport != null && selected == null)
               Positioned(
-                right: 4,
-                bottom: 4,
+                right: 6,
+                bottom: 6,
                 child: Semantics(
                   button: true,
                   label: '保存到本地',
                   child: SizedBox(
-                    width: 34,
-                    height: 34,
+                    width: 42,
+                    height: 42,
                     child: Material(
-                      color: Colors.black.withValues(alpha: 0.58),
-                      shape: const CircleBorder(),
+                      color: Colors.black.withValues(alpha: 0.62),
+                      shape: CircleBorder(
+                        side: BorderSide(
+                          color: Colors.white.withValues(alpha: 0.5),
+                          width: 1.2,
+                        ),
+                      ),
+                      elevation: 3,
+                      shadowColor: Colors.black.withValues(alpha: 0.55),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
                         onTap: onExport,
                         child: const Center(
                           child: Icon(
                             Icons.ios_share_rounded,
-                            size: 16,
+                            size: 22,
                             color: Colors.white,
                           ),
                         ),
