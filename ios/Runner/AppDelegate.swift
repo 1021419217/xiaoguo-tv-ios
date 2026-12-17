@@ -5,6 +5,7 @@ import CFNetwork
 import AVFoundation
 import MediaPlayer
 import WebKit
+import Photos
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -241,6 +242,56 @@ import WebKit
             slider?.value = Float(min(max(value, 0), 1))
           }
           result(nil)
+          return
+        case "saveVideoToPhotos":
+          // 把已下载的视频写进系统相册。只请求「添加」权限，无需读取整个相册。
+          guard let source = arguments?["source"] as? String,
+                FileManager.default.fileExists(atPath: source) else {
+            result("找不到视频文件")
+            return
+          }
+          let url = URL(fileURLWithPath: source)
+          PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
+            guard status == .authorized || status == .limited else {
+              result("没有相册权限，请在系统设置里允许")
+              return
+            }
+            PHPhotoLibrary.shared().performChanges({
+              PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: url)
+            }) { success, error in
+              DispatchQueue.main.async {
+                result(success ? nil : (error?.localizedDescription ?? "保存失败"))
+              }
+            }
+          }
+          return
+        case "openVideoWith":
+          // 用系统分享面板打开：里面包含「存储到文件」以及其他支持 mp4 的 App。
+          guard let source = arguments?["source"] as? String,
+                FileManager.default.fileExists(atPath: source) else {
+            result("找不到视频文件")
+            return
+          }
+          DispatchQueue.main.async {
+            guard let root = self.keyWindow?.rootViewController else {
+              result("无法打开分享面板")
+              return
+            }
+            let activity = UIActivityViewController(
+              activityItems: [URL(fileURLWithPath: source)],
+              applicationActivities: nil
+            )
+            // iPad 上分享面板需要锚定来源位置，否则会崩溃。
+            if let popover = activity.popoverPresentationController {
+              popover.sourceView = root.view
+              popover.sourceRect = CGRect(
+                x: root.view.bounds.midX, y: root.view.bounds.midY, width: 1, height: 1
+              )
+              popover.permittedArrowDirections = []
+            }
+            activity.completionHandler = { _, _ in result(nil) }
+            root.present(activity, animated: true)
+          }
           return
         default:
           break

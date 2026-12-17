@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 
+import '../../app_device.dart';
+import '../../download_export.dart';
 import '../../playback_preferences.dart';
 import '../../playback_session.dart';
 import '../theme/app_theme.dart';
@@ -124,6 +127,35 @@ class PlaybackSettingsList extends StatelessWidget {
     }
   }
 
+  /// 本地已下载视频的保存/分享：先取真实 mp4 路径，再走原生。
+  /// 只在 iOS 上提供这两个入口（Android 走下载页的导出/文件 App）。
+  Future<void> _localAction(BuildContext context, bool save) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      final source = await localExportPath(
+        session.repository,
+        session.detail.drama,
+        session.episode,
+      );
+      if (save) {
+        await AppDevice.saveVideoToPhotos(source);
+      } else {
+        await AppDevice.openVideoWith(source);
+      }
+      if (save && messenger != null && context.mounted) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('已保存到相册'), duration: Duration(seconds: 2)),
+        );
+      }
+    } catch (error) {
+      if (messenger != null && context.mounted) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('$error'), duration: Duration(seconds: 2)),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: session,
@@ -228,6 +260,24 @@ class PlaybackSettingsList extends StatelessWidget {
               title: const Text('投屏'),
               onTap: onCast,
             ),
+          // 仅本地已下载视频、且 iOS 上提供（原生已实现相册保存与系统分享）。
+          if (session.local && Platform.isIOS) ...[
+            const Divider(height: 1),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('保存到相册'),
+              subtitle: Text('存到系统相册', style: TextStyle(fontSize: 12, color: label.color)),
+              onTap: () => _localAction(context, true),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.ios_share_rounded),
+              title: const Text('用其他应用打开'),
+              subtitle: Text('存到文件或分享给其他 App', style: TextStyle(fontSize: 12, color: label.color)),
+              onTap: () => _localAction(context, false),
+            ),
+          ],
         ],
       );
     },

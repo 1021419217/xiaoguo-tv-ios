@@ -55,7 +55,7 @@ func newNativeCoverCache(directory string, downloader *Downloader) *nativeCoverC
 	cache := &nativeCoverCache{
 		directory: filepath.Join(directory, "covers-v1"), downloader: downloader,
 		entries: map[string]nativeCoverEntry{}, pending: map[string]*nativeCoverCall{},
-		slots: make(chan struct{}, 4), limit: nativeCoverCacheBytes,
+		slots: make(chan struct{}, coverConcurrency), limit: nativeCoverCacheBytes,
 		repairSlots: make(chan struct{}, 1), repairs: map[string]*nativeCoverRepair{},
 	}
 	files, _ := os.ReadDir(cache.directory)
@@ -96,6 +96,60 @@ func ValidNativeCoverURL(address *url.URL) bool {
 	return address != nil && (address.Scheme == "https" || address.Scheme == "http") && address.Hostname() != "" && address.User == nil
 }
 
+// coverConcurrency 是封面下载的并发槽位数。老值 4 太小，几十张封面要分十几批
+// 串行下载，冷启动/切分类时表现为"一个一个往外蹦"。iOS 上同时 12 个图片请求
+// 很轻，提到 12 能让首批封面几乎同时出齐。
+const coverConcurrency = 12
+
+// coverSignatureParams 是封面 CDN 常见的签名/时效参数名。部分站（典型如
+// Pornhub）的封面 URL 每次刷新签名都变，但图片本身不变；用完整 URL 算缓存 key
+// 会导致缓存永远不命中，每次冷启动/重进都要重下全部封面。这里只剥明确的签名
+// 参数，其余 query（尺寸、分块等仍参与 key）保留，避免不同图片共用同一 key。
+var coverSignatureParams = map[string]bool{
+	"hdnea":        true, // Pornhub 列表页签名
+	"auth_key":     true,
+	"authkey":      true,
+	"signature":    true,
+	"token":        true,
+	"access_token": true,
+	"expires":      true,
+	"hmac":         true,
+	"st":           true,
+	"exp":          true,
+}
+
+// normalizeCoverURLForCache 返回用于计算缓存 key 的稳定 URL。
+// 仅剥离签名参数；无签名或未解析成功时原样返回，保证对普通站零影响。
+func normalizeCoverURLForCache(raw string) string {
+	address, err := url.Parse(raw)
+	if err != nil || address.RawQuery == "" {
+		return raw
+	}
+	query := address.Query()
+	removed := false
+	for name := range coverSignatureParams {
+		if _, ok := query[name]; ok {
+			query.Del(name)
+			removed = true
+		}
+	}
+	// hash 单独出现可能是图片标识，只有和 validto 成对出现时才是 Pornhub 详情页签名。
+	_, hasHash := query["hash"]
+	_, hasValidto := query["validto"]
+	if hasValidto {
+		query.Del("validto")
+		removed = true
+	}
+	if hasHash && hasValidto {
+		query.Del("hash")
+	}
+	if !removed {
+		return raw
+	}
+	address.RawQuery = query.Encode()
+	return address.String()
+}
+
 func (cache *nativeCoverCache) loadAddress(ctx context.Context, drama LibraryDrama, force bool) (string, error) {
 	drama.Cover = cache.downloader.repairCover(drama)
 	address, err := url.Parse(drama.Cover)
@@ -107,7 +161,10 @@ func (cache *nativeCoverCache) loadAddress(ctx context.Context, drama LibraryDra
 		source = SourceFromDramaID(drama.ID)
 	}
 	referer := nativeCoverReferer(cache.downloader, source, drama.Cover)
-	digest := sha256.Sum256([]byte(source + "\x00" + drama.Cover + "\x00" + referer))
+	// 用归一化 URL 算 key：剥掉每次刷新的签名参数，让同一张封面在不同签名下
+	// 命中同一份缓存；实际下载仍用原始 drama.Cover（带有效签名），互不影响。
+	cacheURL := normalizeCoverURLForCache(drama.Cover)
+	digest := sha256.Sum256([]byte(source + "\x00" + cacheURL + "\x00" + referer))
 	key := hex.EncodeToString(digest[:])
 	path := filepath.Join(cache.directory, key+".img")
 	cache.mu.Lock()

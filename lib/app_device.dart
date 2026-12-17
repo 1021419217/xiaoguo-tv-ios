@@ -248,6 +248,30 @@ class AppDevice {
     }
   }
 
+  /// 保存视频到系统相册（iOS）。原生返回非空字符串表示错误信息。
+  static Future<void> saveVideoToPhotos(String source) async {
+    try {
+      final error = await channel.invokeMethod<String?>('saveVideoToPhotos', {
+        'source': source,
+      });
+      if (error != null && error.isNotEmpty) throw AppFailure(error);
+    } on PlatformException catch (error) {
+      throw AppFailure(error.message ?? '保存到相册失败');
+    }
+  }
+
+  /// 用系统分享面板打开视频（iOS）：可存储到文件、或用其他支持 mp4 的 App 打开。
+  static Future<void> openVideoWith(String source) async {
+    try {
+      final error = await channel.invokeMethod<String?>('openVideoWith', {
+        'source': source,
+      });
+      if (error != null && error.isNotEmpty) throw AppFailure(error);
+    } on PlatformException catch (error) {
+      throw AppFailure(error.message ?? '打开分享面板失败');
+    }
+  }
+
   static Future<void> deleteDocument(String uri) async {
     try {
       await channel.invokeMethod<bool>('deleteDocument', {'uri': uri});
