@@ -27,7 +27,7 @@ import '../../haptics.dart';
 
 enum AppTab {
   explore('发现', Icons.explore_outlined, Icons.explore),
-  history('历史', Icons.history_rounded, Icons.history_rounded),
+  follow('追剧', Icons.bookmark_border_rounded, Icons.bookmark_rounded),
   live('直播', Icons.live_tv_outlined, Icons.live_tv_rounded),
   settings('设置', Icons.tune_rounded, Icons.tune_rounded);
 
@@ -98,6 +98,7 @@ class _AppShellState extends State<AppShell>
   final _tabScrolls = [for (final _ in AppTab.values) ScrollController()];
 
   final _settingsEntry = FocusNode();
+  final _followEntry = FocusNode();
   final _header = FocusNode();
   final _televisionTabs = GlobalKey();
   final _explore = GlobalKey<ExplorePageState>();
@@ -157,6 +158,7 @@ class _AppShellState extends State<AppShell>
     }
 
     _settingsEntry.dispose();
+    _followEntry.dispose();
     _header.dispose();
     _exitWindow?.cancel();
     // 只在登记的仍是自己这份时才清空。AppShell 重建时新实例的
@@ -283,7 +285,12 @@ class _AppShellState extends State<AppShell>
 
   Widget _root(AppTab tab) => switch (tab) {
     AppTab.explore => ExplorePage(key: _explore, store: widget.store),
-    AppTab.history => HistoryPage(store: widget.store, root: true),
+    // 追剧作为底栏根页：不带返回箭头（standalone=false），焦点交回底栏入口。
+    AppTab.follow => FollowPage(
+      store: widget.store,
+      entryFocus: _followEntry,
+      onExitUp: _followEntry.requestFocus,
+    ),
     AppTab.live => LivePage(
       repository: sharedLiveRepository(),
       store: liveStoreFor(widget.store),
@@ -291,7 +298,7 @@ class _AppShellState extends State<AppShell>
     ),
     AppTab.settings => SettingsPage(
       store: widget.store,
-      followPage: (_) => _FollowStandalone(store: widget.store),
+      historyPage: (_) => HistoryPage(store: widget.store),
       downloadsPage: (_) => DownloadsPage(
         store: widget.store,
         downloads: _downloads!,
@@ -391,7 +398,7 @@ class _AppShellState extends State<AppShell>
                         final entry = switch (_tab) {
                           AppTab.settings => _settingsEntry,
                           AppTab.explore ||
-                          AppTab.history ||
+                          AppTab.follow ||
                           AppTab.live => null,
                         };
                         if (event is KeyUpEvent ||
@@ -732,32 +739,6 @@ class _SideItem extends StatelessWidget {
   }
 }
 
-class _FollowStandalone extends StatefulWidget {
-  const _FollowStandalone({required this.store});
-  final LocalStore store;
-
-  @override
-  State<_FollowStandalone> createState() => _FollowStandaloneState();
-}
-
-class _FollowStandaloneState extends State<_FollowStandalone> {
-  final _focus = FocusNode();
-
-  @override
-  void dispose() {
-    _focus.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => FollowPage(
-    store: widget.store,
-    entryFocus: _focus,
-    onExitUp: _focus.requestFocus,
-    standalone: true,
-  );
-}
-
 /// 爱短剧同款玻璃胶囊底栏。
 /// 相比 Material NavigationBar 额外提供三段动效：
 /// ① 选中胶囊在各项间滑动 + 点击瞬间挤压（x1.15 / y0.85，140ms 撑开 + 420ms 回弹）；
@@ -1019,7 +1000,7 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
 
 /// 爱短剧 YMTabGlyph 手绘蜡笔字形（1:1 搬运）：归一化 0..1 坐标后按 size 缩放。
 /// 描边风格 + 选中时 trim 描绘动画由 [_CrayonIconPainter] / [_CrayonTabIcon] 负责。
-enum _CrayonGlyph { discover, tvbox, history, tune, profile }
+enum _CrayonGlyph { discover, tvbox, follow, tune, profile }
 
 Path _crayonPath(_CrayonGlyph glyph, double s) {
   Path p = Path();
@@ -1057,11 +1038,15 @@ Path _crayonPath(_CrayonGlyph glyph, double s) {
       );
       seg([(0.44, 0.47), (0.62, 0.57), (0.44, 0.67)], true);
       break;
-    case _CrayonGlyph.history:
-      // 蜡笔时钟：表盘 + 时针分针 + 回转小箭头。
-      p.addOval(Rect.fromLTWH(0.14 * s, 0.14 * s, 0.72 * s, 0.72 * s));
-      seg([(0.50, 0.30), (0.50, 0.52), (0.68, 0.62)]);
-      seg([(0.30, 0.30), (0.38, 0.22), (0.50, 0.30)]);
+    case _CrayonGlyph.follow:
+      // 蜡笔书签：竖长轮廓 + 底部 V 形缺口（对应追剧的收藏语义）。
+      seg([
+        (0.28, 0.16),
+        (0.72, 0.16),
+        (0.72, 0.86),
+        (0.50, 0.66),
+        (0.28, 0.86),
+      ], true);
       break;
     case _CrayonGlyph.tune:
       // 滑块设置（对应小果 Icons.tune_rounded）：三条横线 + 滑珠。
@@ -1225,7 +1210,7 @@ class _CrayonTabIconState extends State<_CrayonTabIcon>
 _CrayonGlyph _glyphFor(AppTab tab) => switch (tab) {
       AppTab.explore => _CrayonGlyph.discover,
       AppTab.live => _CrayonGlyph.tvbox,
-      AppTab.history => _CrayonGlyph.history,
+      AppTab.follow => _CrayonGlyph.follow,
       AppTab.settings => _CrayonGlyph.tune,
     };
 

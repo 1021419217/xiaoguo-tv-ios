@@ -133,12 +133,12 @@ class SettingsPage extends StatefulWidget {
     super.key,
     required this.store,
     this.initialGroup = SettingsGroup.appearance,
-    this.followPage,
+    this.historyPage,
     this.downloadsPage,
   });
   final LocalStore store;
   final SettingsGroup initialGroup;
-  final WidgetBuilder? followPage;
+  final WidgetBuilder? historyPage;
   final WidgetBuilder? downloadsPage;
 
   @override
@@ -359,22 +359,22 @@ class _SettingsPageState extends State<SettingsPage> {
             // 顶部不再额外加留白：SafeArea 已经把状态栏与磨砂顶栏让出来了。
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
             children: [
-              if (widget.followPage != null || widget.downloadsPage != null) ...[
+              if (widget.historyPage != null || widget.downloadsPage != null) ...[
                 const SectionHeader(
                   title: '内容',
                   padding: EdgeInsets.fromLTRB(4, 2, 8, 6),
                 ),
                 GroupCard(
                   children: [
-                    if (widget.followPage != null)
+                    if (widget.historyPage != null)
                       SettingsTile(
                         compact: true,
-                        icon: Icons.bookmark_border_rounded,
+                        icon: Icons.history_rounded,
                         iconColor: _tileColors[0],
-                        title: '追剧',
-                        subtitle: '收藏的剧集与更新提醒',
+                        title: '历史',
+                        subtitle: '看过的剧集与播放进度',
                         onTap: () =>
-                            openPage<void>(context, widget.followPage!),
+                            openPage<void>(context, widget.historyPage!),
                       ),
                     if (widget.downloadsPage != null)
                       SettingsTile(
