@@ -368,6 +368,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   children: [
                     if (widget.followPage != null)
                       SettingsTile(
+                        compact: true,
                         icon: Icons.bookmark_border_rounded,
                         iconColor: _tileColors[0],
                         title: '追剧',
@@ -377,6 +378,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                     if (widget.downloadsPage != null)
                       SettingsTile(
+                        compact: true,
                         icon: Icons.download_rounded,
                         iconColor: _tileColors[1],
                         title: '下载管理',
@@ -395,6 +397,7 @@ class _SettingsPageState extends State<SettingsPage> {
               GroupCard(
                 children: [
                   SettingsTile(
+                    compact: true,
                     icon: Icons.extension_outlined,
                     iconColor: _tileColors[0],
                     title: '模块',
@@ -405,6 +408,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                   ),
                   SettingsTile(
+                    compact: true,
                     icon: Icons.manage_accounts_outlined,
                     iconColor: _tileColors[3],
                     title: '站源账号',
@@ -412,6 +416,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     onTap: _openSourceAccounts,
                   ),
                   SettingsTile(
+                    compact: true,
                     icon: SettingsGroup.diagnostics.icon,
                     iconColor: _tileColors[2],
                     title: SettingsGroup.diagnostics.label,
@@ -437,6 +442,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       i++
                     )
                       SettingsTile(
+                        compact: true,
                         icon: groups[i].icon,
                         iconColor: _tileColors[i % _tileColors.length],
                         title: groups[i].label,

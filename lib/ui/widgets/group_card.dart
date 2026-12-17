@@ -49,6 +49,7 @@ class SettingsTile extends StatelessWidget {
     this.enabled = true,
     this.iconColor,
     this.iconForeground,
+    this.compact = false,
   });
   final String title;
   final String? subtitle;
@@ -63,6 +64,11 @@ class SettingsTile extends StatelessWidget {
 
   /// 图标本身颜色；不传时用白色。图标底色偏浅时要传深色，否则白底白图标糊成一片。
   final Color? iconForeground;
+
+  /// 紧凑档：设置主页的分组入口用原小号（标题 15.5 / 副标题 12.5），
+  /// 不跟随二级菜单那套放大主题。二级菜单里的条目保持默认 false（大号），
+  /// 这样「二级菜单字号统一」和「主页字号不变」可以同时成立。
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -90,27 +96,43 @@ class SettingsTile extends StatelessWidget {
                   color: iconForeground ?? Colors.white,
                 ),
               ),
-        // 字号跟随主题而不是写死，和 SwitchTile（SwitchListTile 走主题）保持
-        // 完全一致的一档大小：设置页 scoped 主题里标题 17 / 副标题 14.5。
-        // 之前这里写死 15.5 / 12.5，同一个设置页里值选择类比开关类明显小一号。
+        // 两档字号：
+        // - compact（设置主页分组入口）：沿用原来的 15.5 / 12.5，主页大小不变；
+        // - 默认（二级菜单条目）：跟随主题 17 / 14.5，和 SwitchTile 保持同一档，
+        //   把二级菜单里偏小的值选择类条目统一到大的一档。
         title: Text(
           title,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.3,
-            color: colors.onSurface,
-          ),
+          style: compact
+              ? TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.2,
+                  color: colors.onSurface,
+                )
+              : Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.3,
+                  color: colors.onSurface,
+                ),
         ),
         subtitle: subtitle == null
             ? null
             : Text(
                 subtitle!,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  height: 1.4,
-                  fontWeight: FontWeight.w500,
-                  letterSpacing: -0.1,
-                  color: colors.onSurfaceVariant.withValues(alpha: 0.95),
-                ),
+                style: compact
+                    ? TextStyle(
+                        fontSize: 12.5,
+                        height: 1.4,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: -0.1,
+                        color: colors.onSurfaceVariant.withValues(alpha: 0.95),
+                      )
+                    : Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        height: 1.4,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: -0.1,
+                        color: colors.onSurfaceVariant.withValues(alpha: 0.95),
+                      ),
               ),
         trailing:
             trailing ??
