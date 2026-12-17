@@ -60,6 +60,9 @@ class _SwipeControlsState extends State<SwipeControls> {
 
   void _seekStart(DragStartDetails _) {
     if (!_session.ready || _duration <= 0) return;
+    // 长按倍速期间不启动横滑 seek：手指按住进入倍速后再滑动，不应该带动进度条。
+    // 这里直接不记录起点，后续 _seekUpdate/_seekEnd 因为没有起点会自动跳过。
+    if (_session.boosting) return;
     setState(() {
       _seekFrom = _session.player.state.position.inMilliseconds;
       _seekOffset = 0;
@@ -70,6 +73,12 @@ class _SwipeControlsState extends State<SwipeControls> {
   void _seekUpdate(DragUpdateDetails details) {
     final from = _seekFrom;
     if (from == null) return;
+    // 兜底：如果长按倍速是在拖动开始后才激活的，立即取消本次 seek，
+    // 保证倍速手势全程都不会改动播放进度。
+    if (_session.boosting) {
+      _seekCancel();
+      return;
+    }
     final preferences = _session.store.playbackPreferences;
     final span = math.min(_duration, preferences.swipeSeekSpan);
     final offset = _seekOffset + details.delta.dx / context.size!.width * span;
