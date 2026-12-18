@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show ImageFilter;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -519,12 +520,8 @@ class _ModulesPageState extends State<ModulesPage>
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: Column(spacing: 10, children: header),
         ),
-      // 一键更新：仅当有模块可更新时显示，绿色高亮，点了先刷新索引再批量更新。
-      if (!_store.locked && _updatableModules().isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(0, 0, 0, 0),
-          child: _buildUpdateBanner(context, _updatableModules().length),
-        ),
+      // 一键更新：仅当有模块可更新时显示，毛玻璃卡片，点了先刷新索引再批量更新。
+      if (!_store.locked) _buildUpdateBanner(context, _updatableModules().length),
       // 原先这里是两张整块 SettingsCard（各占一行图标+标题+副标题+箭头），
       // 加起来一百多像素高。改成一行两个按钮，节省了大部分纵向空间。
       if (!_store.locked)
@@ -603,7 +600,11 @@ class _ModulesPageState extends State<ModulesPage>
   }
 
   /// 已安装模块里可更新的集合：同时看官方索引与个人仓库，个人仓库优先（在线源更新更及时）。
-  /// 跳过手动安装(pinned)与加载失败的模块，规则与单个「更新」按钮完全一致。
+  ///
+  /// 数量口径必须和列表里的「更新」按钮完全一致：个人仓库页的 _IndexCard 只看
+  /// 「已装版本字符串 != 仓库版本」，所以这里也只看版本不同即算可更新。
+  /// 之前用 _updateFor（额外要求非手动锁定、严格更高、无错误）导致角标/横幅
+  /// 显示 3、列表却显示 4 个「更新」，用户会觉得数量检测错了。
   List<({SourceModule module, ModuleIndexEntry entry, bool personal})> _updatableModules() {
     // 记录每个 id 的最新版本来自哪个仓库，批量更新时才能走对 prepare 接口。
     // 个人仓库优先：同版本时用它（在线源更新更及时），版本更高时也用它。
@@ -627,10 +628,11 @@ class _ModulesPageState extends State<ModulesPage>
     for (final module in _modules ?? const <SourceModule>[]) {
       final found = latest[module.id];
       if (found == null) continue;
-      if (_updateFor(module, found.entry) case final update?) {
+      // 与列表「更新」按钮同一口径：版本字符串不同即算可更新。
+      if (module.version != found.entry.version) {
         result.add((
           module: module,
-          entry: update,
+          entry: found.entry,
           personal: found.personal,
         ));
       }
@@ -638,65 +640,102 @@ class _ModulesPageState extends State<ModulesPage>
     return result;
   }
 
-  /// 一键更新横幅：有更新才显示，配色跟着主题走，和设置页卡片风格一致。
+  /// 一键更新横幅：有更新才显示。
+  /// 用和「测速 / 导出」同一套低对比毛玻璃卡片，不再铺整块强调色；
+  /// 图标换成和顶栏刷新同系列、更饱满的 autorenew_rounded；
+  /// 右侧给一枚和列表「更新」同款薄荷绿胶囊，视觉语言统一、不糙。
   Widget _buildUpdateBanner(BuildContext context, int count) {
-    final colors = Theme.of(context).colorScheme;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: _canInstall ? _updateAll : null,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            color: colors.primaryContainer,
-            border: Border.all(color: colors.primary.withValues(alpha: 0.25)),
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(9),
+    if (count <= 0) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final ink = dark ? Colors.white : colors.onSurface;
+    // 薄荷绿和 ActionPill 的 info 色调一致。
+    const mint = Color(0xFF34D399);
+    final enabled = _canInstall;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Material(
+        color: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: enabled ? _updateAll : null,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                 decoration: BoxDecoration(
-                  color: colors.primary,
-                  borderRadius: BorderRadius.circular(11),
+                  borderRadius: BorderRadius.circular(18),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      ink.withValues(alpha: dark ? 0.10 : 0.05),
+                      ink.withValues(alpha: dark ? 0.04 : 0.02),
+                    ],
+                  ),
+                  border: Border.all(
+                    color: mint.withValues(alpha: enabled ? 0.34 : 0.14),
+                  ),
                 ),
-                child: Icon(
-                  Icons.system_update_rounded,
-                  color: colors.onPrimary,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 2,
+                child: Row(
                   children: [
-                    Text(
-                      '$count 个模块有新版本',
-                      style: TextStyle(
-                        color: colors.onPrimaryContainer,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14,
+                    // 饱满的循环箭头，和顶栏刷新图标同一视觉家族。
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: mint.withValues(alpha: enabled ? 0.16 : 0.08),
+                        border: Border.all(
+                          color: mint.withValues(alpha: enabled ? 0.42 : 0.18),
+                        ),
+                      ),
+                      child: Icon(
+                        Icons.autorenew_rounded,
+                        size: 21,
+                        color: mint.withValues(alpha: enabled ? 1 : 0.45),
                       ),
                     ),
-                    Text(
-                      '点此一键更新全部',
-                      style: TextStyle(
-                        color: colors.onPrimaryContainer.withValues(alpha: 0.75),
-                        fontSize: 12,
+                    const SizedBox(width: 13),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 3,
+                        children: [
+                          Text(
+                            '$count 个站源可更新',
+                            style: TextStyle(
+                              color: ink.withValues(alpha: enabled ? 0.95 : 0.42),
+                              fontWeight: FontWeight.w700,
+                              fontSize: 15,
+                            ),
+                          ),
+                          Text(
+                            '点按批量更新到最新版',
+                            style: TextStyle(
+                              color: ink.withValues(alpha: enabled ? 0.55 : 0.30),
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
                       ),
+                    ),
+                    const SizedBox(width: 10),
+                    // 和列表「更新」按钮同款的薄荷绿胶囊，点它是整卡点击的一部分。
+                    ActionPill(
+                      icon: Icons.autorenew_rounded,
+                      label: '更新',
+                      tone: ActionTone.info,
+                      onPressed: enabled ? _updateAll : null,
                     ),
                   ],
                 ),
               ),
-              Icon(
-                Icons.arrow_forward_ios_rounded,
-                size: 16,
-                color: colors.onPrimaryContainer.withValues(alpha: 0.7),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -925,17 +964,8 @@ class _ModulesPageState extends State<ModulesPage>
       appBar: AppBar(
         title: const Text('模块'),
         actions: [
-          // 一键更新：带角标显示可更新数量，任何 tab 都能点。
-          if (_canInstall)
-            Badge(
-              isLabelVisible: _updatableModules().isNotEmpty,
-              label: Text('${_updatableModules().length}'),
-              child: BarButton(
-                icon: Icons.system_update_rounded,
-                tooltip: '一键更新',
-                onPressed: _updateAll,
-              ),
-            ),
+          // 一键更新的入口收敛到「已安装」页横幅，顶栏只留刷新，
+          // 不再和刷新挤在一起（用户反馈两个圆钮挨太近、图标不统一）。
           if (_tabs.index == 2 || _tabs.index == 3)
             BarButton(
               icon: Icons.refresh_rounded,
