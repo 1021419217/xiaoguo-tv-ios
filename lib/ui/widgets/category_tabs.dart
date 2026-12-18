@@ -57,15 +57,22 @@ class CategoryTabsState<T> extends State<CategoryTabs<T>> {
   /// progress 模式下首帧量不到位置时只补一次重建，避免空转。
   bool _primed = false;
 
+  /// progress 模式贴边滚动进行中：selected 每帧取整会连续变，若每次都
+  /// ensureVisible 会不断重置 160ms 动画、快速滑多页时卡住。滚动期间置
+  /// true 挡住重复启动，结束后再补一次检查并收敛到最新选中项。
+  bool _revealInFlight = false;
+
   @override
   void didUpdateWidget(covariant CategoryTabs<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // 与上游一致：选中项变化就把该项滚到正中（alignment: 0.5）。
-    // pager 模式下 selected 只在页面停稳时变，居中一次，不会每帧弹跳。
-    // 旧的 progress 模式下 selected 每帧都在变，仍禁止自动滚动。
-    if (widget.autoReveal &&
-        (widget.pager != null || widget.progress == null) &&
-        oldWidget.selected != widget.selected) {
+    // 与上游一致：选中项变化就把该项滚进视口。
+    // pager 模式下 selected 只在页面停稳时变，居中一次（alignment 0.5）。
+    // progress 模式（模块页没有 PageController）以前被这里排除，导致左右
+    // 滑到首/末分类时导航条不跟随、标签被裁到屏幕外看不见。progress 的
+    // selected 是每帧取整、会连续变，但 _reveal 的非 pager 分支带「已可见
+    // 就不动」判断 + 贴边最小滚动，多个帧回调读到的都是最新值、幂等，
+    // 不会来回弹跳，所以这里一并放开。
+    if (widget.autoReveal && oldWidget.selected != widget.selected) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _reveal());
     }
   }
@@ -79,8 +86,9 @@ class CategoryTabsState<T> extends State<CategoryTabs<T>> {
   }
 
   /// pager 模式照抄上游：选中项滚到正中。因为 selected 是离散值（只在
-  /// 页面停稳后变），一次切页只滚一次，不会像旧 progress 模式那样每帧弹跳。
-  /// 旧 progress 模式仍保留贴边最小滚动给还在用它的页面。
+  /// 页面停稳后变），一次切页只滚一次。
+  /// progress 模式（模块页）走贴边最小滚动，并加 _revealInFlight 节流，
+  /// 避免 selected 每帧取整连续变化时反复重置动画。
   void _reveal() {
     final context = _keys[widget.selected]?.currentContext;
     if (context == null || !mounted) return;
@@ -93,6 +101,8 @@ class CategoryTabsState<T> extends State<CategoryTabs<T>> {
       );
       return;
     }
+    // 上一次贴边滚动还没结束：本帧不动，等结束后的补偿检查处理最新值。
+    if (_revealInFlight) return;
     final box = context.findRenderObject();
     final viewport = _scroll.position.context.storageContext.findRenderObject();
     if (box is! RenderBox || viewport is! RenderBox) return;
@@ -101,6 +111,7 @@ class CategoryTabsState<T> extends State<CategoryTabs<T>> {
     final right = left + box.size.width;
     if (left >= -16 && right <= width + 16) return;
     final atStart = left < 0;
+    _revealInFlight = true;
     Scrollable.ensureVisible(
       context,
       alignment: atStart ? 0 : 1,
@@ -109,7 +120,11 @@ class CategoryTabsState<T> extends State<CategoryTabs<T>> {
           : ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
       duration: const Duration(milliseconds: 160),
       curve: Curves.easeOutCubic,
-    );
+    ).whenComplete(() {
+      _revealInFlight = false;
+      // 动画期间手指可能又滑了几页，补一次让最终选中的分类也进视口。
+      if (mounted) _reveal();
+    });
   }
 
   bool _metricsChanged(ScrollMetricsNotification notification) {

@@ -1006,6 +1006,11 @@ class _ModulesPageState extends State<ModulesPage>
   );
 }
 
+/// 模块卡片胶囊的统一尺寸：已安装页与在线/个人仓库页共用，
+/// 保证各分类切换时卡片高度一致、按钮视觉重量相同。
+const double _cardPillHeight = 34;
+const double _cardPillFont = 12.5;
+
 class _ModuleCard extends StatelessWidget {
   const _ModuleCard({
     required this.name,
@@ -1056,7 +1061,9 @@ class _ModuleCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: EdgeInsets.fromLTRB(14, 9, 10, footer ? 6 : 9),
+                // 已安装卡片（有底部操作行）用压紧留白；其余分类页（在线/
+                // 个人仓库/内置/导入）恢复在线页原始高度，和用户习惯一致。
+                padding: EdgeInsets.fromLTRB(14, footer ? 8 : 9, 10, footer ? 2 : 9),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1107,7 +1114,9 @@ class _ModuleCard extends StatelessWidget {
                   color: colors.outlineVariant,
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 5, 14, 6),
+                  // 底部操作行压紧：从 5/6 收到 2/3，配合更矮的胶囊，
+                  // 整行高度明显下降。
+                  padding: const EdgeInsets.fromLTRB(14, 2, 14, 3),
                   child: Row(
                     spacing: 8,
                     children: [...leading, const Spacer(), ...actions],
@@ -1316,6 +1325,8 @@ class _InstalledCard extends StatelessWidget {
         ActionPill(
           icon: Icons.ios_share_rounded,
           label: '导出',
+          height: _cardPillHeight,
+          fontSize: _cardPillFont,
           onPressed: onExport,
         ),
         if (sourceAccountAvailable(module.id))
@@ -1334,12 +1345,16 @@ class _InstalledCard extends StatelessWidget {
             // 和索引卡片里的「更新」用同一种绿 + 同一套毛玻璃，全局语义一致。
             tone: ActionTone.info,
             frosted: true,
+            height: _cardPillHeight,
+            fontSize: _cardPillFont,
             onPressed: onUpdate,
           ),
         ActionPill(
           icon: Icons.delete_outline_rounded,
           label: '卸载',
           tone: ActionTone.danger,
+          height: _cardPillHeight,
+          fontSize: _cardPillFont,
           onPressed: onUninstall,
         ),
       ],

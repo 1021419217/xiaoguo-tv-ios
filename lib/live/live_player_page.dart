@@ -241,56 +241,75 @@ class _LivePlayerPageState extends State<LivePlayerPage> {
           left: left,
           right: right,
           bottom: bottom,
-          child: Row(
-            spacing: 10,
+          // 上一台 / 暂停 / 下一台水平居中；页码与线路留在右下角，
+          // 两者用 Stack 分层，互不挤占位置。
+          child: Stack(
+            alignment: Alignment.center,
             children: [
-              _round(
-                Icons.skip_previous_rounded,
-                '上一台',
-                _playback.channels.length < 2
-                    ? null
-                    : () {
-                        _playback.switchBy(-1);
-                        _reveal();
-                      },
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                spacing: 10,
+                children: [
+                  _round(
+                    Icons.skip_previous_rounded,
+                    '上一台',
+                    _playback.channels.length < 2
+                        ? null
+                        : () {
+                            _playback.switchBy(-1);
+                            _reveal();
+                          },
+                  ),
+                  _round(
+                    _playback.paused
+                        ? Icons.play_arrow_rounded
+                        : Icons.pause_rounded,
+                    _playback.paused ? '播放' : '暂停',
+                    () {
+                      _playback.togglePause();
+                      _reveal();
+                    },
+                    strong: true,
+                  ),
+                  _round(
+                    Icons.skip_next_rounded,
+                    '下一台',
+                    _playback.channels.length < 2
+                        ? null
+                        : () {
+                            _playback.switchBy(1);
+                            _reveal();
+                          },
+                  ),
+                ],
               ),
-              _round(
-                _playback.paused
-                    ? Icons.play_arrow_rounded
-                    : Icons.pause_rounded,
-                _playback.paused ? '播放' : '暂停',
-                () {
-                  _playback.togglePause();
-                  _reveal();
-                },
-                strong: true,
-              ),
-              _round(
-                Icons.skip_next_rounded,
-                '下一台',
-                _playback.channels.length < 2
-                    ? null
-                    : () {
-                        _playback.switchBy(1);
-                        _reveal();
-                      },
-              ),
-              const Spacer(),
-              if (_playback.count > 0)
-                Text(
-                  '${_playback.index + 1} / ${_playback.count}',
-                  style: const TextStyle(color: Colors.white70, fontSize: 13),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_playback.count > 0)
+                      Text(
+                        '${_playback.index + 1} / ${_playback.count}',
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 13,
+                        ),
+                      ),
+                    if (multi)
+                      _pill(
+                        '线路 ${_playback.route + 1}/${_playback.routeCount}',
+                        '切换线路',
+                        () {
+                          final next =
+                              (_playback.route + 1) % _playback.routeCount;
+                          unawaited(_playback.playRoute(next));
+                          _reveal();
+                        },
+                      ),
+                  ],
                 ),
-              if (multi)
-                _pill(
-                  '线路 ${_playback.route + 1}/${_playback.routeCount}',
-                  '切换线路',
-                  () {
-                    final next = (_playback.route + 1) % _playback.routeCount;
-                    unawaited(_playback.playRoute(next));
-                    _reveal();
-                  },
-                ),
+              ),
             ],
           ),
         ),
