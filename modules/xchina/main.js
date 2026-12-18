@@ -31,15 +31,80 @@ const BROWSER_HEADERS = {
 // 对齐站点 /categories.html：5 个 cat 分类 + 中文AV(/video-series/197)
 // + 模特私拍(/video-series/62)。series 页和 cat 页卡片结构相同。
 // path 是完整基路径，分页在后面接 /{n}。
+// 分类 = /categories 页全部视频分类：5 个大类 + 全部系列（/video-series/{id}）。
+// fiction（成人小说）/photo（情色套图）非视频，App 播不了，不收录。
 const CATEGORIES = [
-  { id: 'new',    name: '最新',     path: '/videos/new' },
-  { id: 'cn',     name: '国产',     path: '/video-category/cn' },
-  { id: 'jav',    name: '日本AV',   path: '/video-category/jav' },
-  { id: 'cnav',   name: '中文AV',   path: '/video-series/197' },
-  { id: 'model',  name: '模特私拍', path: '/video-series/62' },
-  { id: 'movie',  name: '电影',     path: '/video-category/movie' },
-  { id: 'ai',     name: 'AI视频',   path: '/video-category/ai' },
-  { id: 'other',  name: '其他',     path: '/video-category/other' }
+  { id: 'new',    name: '最新',       path: '/videos/new' },
+  { id: 'cn',     name: '国产',       path: '/video-category/cn' },
+  { id: 'jav',    name: '日本AV',     path: '/video-category/jav' },
+  { id: 'movie',  name: '电影',       path: '/video-category/movie' },
+  { id: 'ai',     name: 'AI视频',     path: '/video-category/ai' },
+  { id: 'other',  name: '其他',       path: '/video-category/other' },
+  { id: 's4', name: '有码', path: '/video-series/4' },
+  { id: 's5', name: '无码', path: '/video-series/5' },
+  { id: 's21', name: '麻豆传媒', path: '/video-series/21' },
+  { id: 's20', name: '糖心Vlog', path: '/video-series/20' },
+  { id: 's70', name: '蜜桃传媒', path: '/video-series/70' },
+  { id: 's133', name: '星空传媒', path: '/video-series/133' },
+  { id: 's8', name: '香蕉视频', path: '/video-series/8' },
+  { id: 's120', name: '天美传媒', path: '/video-series/120' },
+  { id: 's33', name: '果冻传媒', path: '/video-series/33' },
+  { id: 's42', name: '精东影业', path: '/video-series/42' },
+  { id: 's55', name: 'PANS', path: '/video-series/55' },
+  { id: 's78', name: '爱豆传媒', path: '/video-series/78' },
+  { id: 's44', name: '热舞', path: '/video-series/44' },
+  { id: 's60', name: 'ED Mosaic', path: '/video-series/60' },
+  { id: 's54', name: '直播', path: '/video-series/54' },
+  { id: 's27', name: '探花', path: '/video-series/27' },
+  { id: 's15', name: 'faphouse', path: '/video-series/15' },
+  { id: 's18', name: '杏吧', path: '/video-series/18' },
+  { id: 's95', name: '性视界', path: '/video-series/95' },
+  { id: 's195', name: 'SA国际传媒', path: '/video-series/195' },
+  { id: 's77', name: '门事件', path: '/video-series/77' },
+  { id: 's58', name: '大象传媒', path: '/video-series/58' },
+  { id: 's122', name: '扣扣传媒', path: '/video-series/122' },
+  { id: 's208', name: '素人泄露', path: '/video-series/208' },
+  { id: 's128', name: '抖阴', path: '/video-series/128' },
+  { id: 's139', name: '萝莉社', path: '/video-series/139' },
+  { id: 's92', name: '果哥', path: '/video-series/92' },
+  { id: 's132', name: '91茄子', path: '/video-series/132' },
+  { id: 's30', name: 'AVJiali', path: '/video-series/30' },
+  { id: 's171', name: '乌托邦', path: '/video-series/171' },
+  { id: 's176', name: '草莓视频', path: '/video-series/176' },
+  { id: 's69', name: '老虎菜', path: '/video-series/69' },
+  { id: 's218', name: '葫芦影业', path: '/video-series/218' },
+  { id: 's14', name: 'umate', path: '/video-series/14' },
+  { id: 's38', name: 'JVID', path: '/video-series/38' },
+  { id: 's9', name: '中国X站', path: '/video-series/9' },
+  { id: 's99', name: '乐播传媒', path: '/video-series/99' },
+  { id: 's46', name: '公鸡俱乐部', path: '/video-series/46' },
+  { id: 's91', name: '风吟鸟唱', path: '/video-series/91' },
+  { id: 's57', name: '真人短剧', path: '/video-series/57' },
+  { id: 's41', name: 'SWAG', path: '/video-series/41' },
+  { id: 's26', name: '逼哩逼哩', path: '/video-series/26' },
+  { id: 's129', name: '黑帝斯', path: '/video-series/129' },
+  { id: 's177', name: '相约中国', path: '/video-series/177' },
+  { id: 's61', name: '华语', path: '/video-series/61' },
+  { id: 's229', name: 'YOYO', path: '/video-series/229' },
+  { id: 's165', name: '起点传媒', path: '/video-series/165' },
+  { id: 's200', name: 'AISS', path: '/video-series/200' },
+  { id: 's183', name: '西瓜影视', path: '/video-series/183' },
+  { id: 's1', name: '渡边传媒', path: '/video-series/1' },
+  { id: 's71', name: '国际SA传媒', path: '/video-series/71' },
+  { id: 's141', name: '天使映画', path: '/video-series/141' },
+  { id: 's219', name: 'CCAV', path: '/video-series/219' },
+  { id: 's127', name: 'TWAV', path: '/video-series/127' },
+  { id: 's121', name: 'STRONG', path: '/video-series/121' },
+  { id: 's116', name: '汝工作室', path: '/video-series/116' },
+  { id: 's149', name: '独立创作者', path: '/video-series/149' },
+  { id: 's233', name: '哔哩传媒', path: '/video-series/233' },
+  { id: 's222', name: '乌鸦传媒', path: '/video-series/222' },
+  { id: 's230', name: '大像传媒', path: '/video-series/230' },
+  { id: 's118', name: '欧美', path: '/video-series/118' },
+  { id: 's137', name: '韩国', path: '/video-series/137' },
+  { id: 's156', name: '日本', path: '/video-series/156' },
+  { id: 's107', name: 'MV & 音乐剧', path: '/video-series/107' },
+  { id: 's169', name: '短剧', path: '/video-series/169' },
 ];
 function categoryPath(id) {
   for (let i = 0; i < CATEGORIES.length; i++) {
@@ -69,6 +134,15 @@ function get(path, referer) {
 
 // 卡片：<a href="/video/{id}"><span class="ph"><img src="…/cover/{id}.webp" alt="标题">
 //        <span class="cover-pill">58:51</span></span><span class="line-clamp-2">标题</span></a>
+// 站点分页控件在「还有下一页」时输出 rel="next"，到最后一页就消失
+// （实测 cn/1、cn/560 有、cn/561 及越界页没有；data-page-next 在最后一页仍在，
+//  不能用它）。越界页而搜索/分类翻过末页时，站点会 301 回首页或返回最后一页的
+// 重复内容。所以用 rel="next" 判断是否继续翻页：没有就停，避免 App 拿着重复
+// 内容无限加载、累积请求触发 HTTP 429（429 又被错误提示成「要人机验证」）。
+function hasNextPage(html) {
+  return String(html || '').indexOf('rel="next"') >= 0;
+}
+
 function parseCards(html) {
   const out = [];
   const seen = {};
@@ -101,6 +175,27 @@ function listPath(category, page) {
   const n = Number(page || 1) < 1 ? 1 : Number(page || 1);
   const base = categoryPath(category);
   return n === 1 ? base : base + '/' + n;
+}
+
+// 搜索相关性重排：站点搜索是「全文/标签模糊匹配 + 发布日期倒序」，完全不看标题相关性。
+// 搜「美琳」时，演员名带「美琳」的最新作品排前面，标题精确叫「美琳」的旧片反被沉到最后。
+// 这里做稳定重排：标题含完整关键词的置顶，其余保持站点原顺序（不丢结果、不编造排序）。
+function rankByRelevance(items, keyword) {
+  const kw = String(keyword || '').toLowerCase().replace(/\s+/g, '');
+  if (!kw || items.length < 2) return items;
+  const exact = [], partial = [], rest = [];
+  for (const it of items) {
+    const t = String(it.title || '').toLowerCase().replace(/\s+/g, '');
+    if (t.indexOf(kw) >= 0) exact.push(it);
+    else {
+      // 部分命中：关键词去掉空格后至少有一半字出现在标题里（如「美琳」命中「美」「琳」单字）
+      let hit = 0;
+      for (const ch of kw) if (t.indexOf(ch) >= 0) hit++;
+      if (kw.length >= 2 && hit / kw.length >= 0.5) partial.push(it);
+      else rest.push(it);
+    }
+  }
+  return exact.concat(partial, rest);
 }
 
 // ── 作者（演员 / 模特）抓取 ─────────────────────────────
@@ -377,8 +472,11 @@ module.exports = {
 
   catalogPage(page, category) {
     if (!this.validCategory(category)) throw new Error('没有分类 ' + category);
-    const items = parseCards(get(listPath(category, page))).map(toDrama);
-    return { items: items, hasMore: items.length >= 12 };
+    const html = get(listPath(category, page));
+    const items = parseCards(html).map(toDrama);
+    // 用 rel="next" 判断有没有下一页：越界页站点会返回最后一页的重复内容，
+    // 只看条数（14≥12）会永远为真，导致无限加载并触发 429。
+    return { items: items, hasMore: items.length > 0 && hasNextPage(html) };
   },
 
   search(page, query) {
@@ -386,8 +484,12 @@ module.exports = {
     if (!kw) return { items: [], hasMore: false };
     const n = Number(page || 1) < 1 ? 1 : Number(page || 1);
     const html = get('/search?q=' + encodeURIComponent(kw) + '&type=video&page=' + n);
-    const items = parseCards(html).map(toDrama);
-    return { items: items, hasMore: items.length >= 12 };
+    const items = rankByRelevance(parseCards(html), kw).map(toDrama);
+    // 关键：站点只有 1 页结果时，page>1 会被 301 重定向回第 1 页（内容完全重复），
+    // 旧版用 items.length>=12 判断「还有更多」——1 页就 19 条，永远为真 →
+    // App 无限加载重复页，累积请求最终触发 HTTP 429（错误提示又被说成「要人机验证」）。
+    // 改为用 rel="next"（站点最后一页会移除它）判断是否还有下一页。
+    return { items: items, hasMore: items.length > 0 && hasNextPage(html) };
   },
 
   // 作者（模特）全部作品：/model/{slug}，翻页先试 ?page=N，再试 /N
@@ -421,7 +523,7 @@ module.exports = {
           const html = get(url);
           let items = pack(parseCards(html), base);
           if (!items.length) items = pack(parseLooseCards(html), base);
-          if (items.length) return { items: items, hasMore: items.length >= 12 };
+          if (items.length) return { items: items, hasMore: hasNextPage(html) };
         } catch (e) {
           host.log('xChina作者页失败(' + url.replace(SITE, '') + '): ' + e.message);
         }
@@ -434,7 +536,8 @@ module.exports = {
         const html = get('/search?q=' + encodeURIComponent(name) + '&type=video&page=1');
         let items = pack(parseCards(html), '');
         if (!items.length) items = pack(parseLooseCards(html), '');
-        if (items.length) return { items: items, hasMore: items.length >= 12, warning: '按作者名搜索' };
+        // 按名字搜索只取第 1 页，翻页判断同搜索。
+        if (items.length) return { items: items, hasMore: hasNextPage(html), warning: '按作者名搜索' };
       } catch (e) {
         host.log('xChina作者名搜索失败: ' + e.message);
       }

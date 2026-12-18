@@ -175,15 +175,23 @@ function parseCards(body) {
     var typeMatch = RE_CARD_TYPE.exec(chunk);
     if (typeMatch) categoryName = clip(clean(typeMatch[1]), 24);
     var remark = "";
+    var episodeCount = 0;
     var epMatch = RE_EP_TEXT.exec(chunk);
-    if (epMatch) remark = "更新至" + epMatch[1] + "集";
+    if (epMatch) {
+      episodeCount = parseInt(epMatch[1], 10) || 0;
+      remark = "更新至" + epMatch[1] + "集";
+    }
     if (remark === "") {
       var introMatch = RE_CARD_INTRO.exec(chunk);
       if (introMatch) remark = clip(clean(introMatch[1]), 60);
     }
+    // App 列表卡片角标只读 totalEpisode/episodeCount（不读 remark）。
+    // 角标「N集」必须解析成数字写进这里，否则列表不显示集数、要点进详情才看得到。
     items.push(
       makeDrama(sourceId, clip(title, 512), cover, {
         categoryName: categoryName || CHANNEL,
+        totalEpisode: episodeCount > 0 ? episodeCount : 1,
+        episodeCount: episodeCount > 0 ? episodeCount : 1,
         remark: remark,
       })
     );

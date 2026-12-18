@@ -58,6 +58,29 @@ function getText(path, referer) {
   return req({ url: path.indexOf('http') === 0 ? path : SITE + path, referer: referer || SITE + '/' });
 }
 
+// 封面图归一化：站点把列表 data-src 换成 pic.hfdqcn.cn 上的加密图
+// （content-type: binary/octet-stream，字节是强加密，浏览器 <img> 和 App 都显示不了，
+//  靠前端 JS 用 image_webp_config.base = new2.hfdqcn.cn 转成明文图才显示）。
+// 真实浏览器最终加载的是：new2.hfdqcn.cn/<原路径>.webp（去掉 auth_key 查询串）。
+// 直接把加密地址交给 App 会解密失败 → 触发 25s 超时 + 串行 repair 重试 → 封面加载特别慢。
+// 这里在模块侧就转换成浏览器同款明文地址，App 拿到即可秒显。
+function normalizeCover(value) {
+  let url = String(value == null ? '' : value).replace(/&amp;/g, '&').trim();
+  if (!url) return '';
+  const m = url.match(/^(https?:)\/\/([^/]+)(\/[^?#]*)/i);
+  if (!m) return url;
+  const host = m[2].toLowerCase();
+  // 只有 hfdqcn 图片域名需要转换；已是 new2.hfdqcn.cn 的直接用。
+  if (host.indexOf('hfdqcn.cn') < 0) return url;
+  if (host === 'new2.hfdqcn.cn') return url;
+  let path = m[3];
+  if (!/\.(webp|jpeg|jpg|png|gif)$/i.test(path)) return url;
+  // 站点转换服务要求「保留原扩展名再追加 .webp」（浏览器实测：
+  // pic.hfdqcn.cn/x.jpeg?auth_key=... → new2.hfdqcn.cn/x.jpeg.webp 才是明文图）。
+  // 直接替换成 x.webp 会 404。
+  return m[1] + '//new2.hfdqcn.cn' + path + '.webp';
+}
+
 // 卡片：<div class="video-item"> … <a href="/comic/index/avdetail?video_key=KEY">
 //         <img data-src="封面" alt="标题"> … <div class="line-clamp-2 …">标题</div>
 function parseCards(html) {
@@ -81,7 +104,7 @@ function parseCards(html) {
     out.push({
       sourceId: key,
       title: title,
-      cover: img ? img[1].replace(/&amp;/g, '&') : '',
+      cover: img ? normalizeCover(img[1]) : '',
       duration: ''
     });
   }
@@ -421,7 +444,7 @@ module.exports = {
       if (c) {
         const card = JSON.parse(c);
         title = card.title || '';
-        cover = card.cover || '';
+        cover = normalizeCover(card.cover || '');
       }
     } catch (e) { /* 忽略 */ }
 
@@ -496,7 +519,7 @@ module.exports = {
       name: title,
       desc: clean(desc).substring(0, 200),
       intro: '',
-      cover: String(cover).replace(/&amp;/g, '&'),
+      cover: normalizeCover(cover),
       totalEpisode: 1
     };
     if (author) {

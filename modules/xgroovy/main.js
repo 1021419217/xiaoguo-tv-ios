@@ -1,6 +1,20 @@
 const BASE = 'https://cn.xgroovy.com';
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36';
 const REFERER = BASE + '/';
+const HOST = 'cn.xgroovy.com';
+
+// XGroovy 的播放地址（/get_file/*.mp4）在 Cloudflare 后面：详情页 HTML 靠
+// 验证后的 WebView 缓存能抓到，但媒体请求走真实网络，必须带 cf_clearance，
+// 且 cf_clearance 绑定「解验证时用的 UA」。少了这两样就是 403 text/html，
+// 播放器报 Failed to open——正是「验证过了却放不出来」的根因。
+// 与 jable / javrate / spankbang 同口径：cookie 与 UA 成对从验证凭据取。
+function agent() {
+  return host.challengeUA(HOST) || UA;
+}
+
+function cookieHeader() {
+  return host.challengeCookie(HOST) || '';
+}
 const VIDEO_RE = /\/videos\/(\d+)\/([a-z0-9][a-z0-9-]*)\/?/i;
 const CATEGORY_RE = /\/categories\/([a-z0-9][a-z0-9-]*)\/?/i;
 const FALLBACK_CATEGORIES = [
@@ -49,7 +63,8 @@ function fetchText(url, referer) {
   return host.fetchText({
     url: absolute(url),
     referer: referer || REFERER,
-    userAgent: UA
+    userAgent: agent(),
+    cookie: cookieHeader()
   }).body;
 }
 
@@ -257,10 +272,12 @@ module.exports = {
       url: main.src,
       referer: url,
       quality: main.quality || 720,
+      // 媒体请求必须带验证 cookie + 验证 UA（cf_clearance 绑 UA），否则 403。
       credentials: {
         referer: url,
         origin: BASE,
-        userAgent: UA
+        userAgent: agent(),
+        cookie: cookieHeader()
       }
     }, 'XGroovy');
     if (sources.length > 1) {
@@ -271,7 +288,8 @@ module.exports = {
         credentials: {
           referer: url,
           origin: BASE,
-          userAgent: UA
+          userAgent: agent(),
+          cookie: cookieHeader()
         }
       }));
     }

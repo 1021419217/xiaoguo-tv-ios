@@ -1,0 +1,19 @@
+{
+  "id": "xhamster",
+  "name": "xHamster",
+  "version": "1.0.1",
+  "description": "xHamster：趋势 / 最新 / 本周最佳 / 50+ 中文分类 + 搜索，HLS 最高 1080p。1.0.0：从 SSR initials 解析列表/详情，逆向 xplayer.js 解密播放源（xplayerRev key + PRNG 流解码 + CDN host 映射），字段含时长 / 演员 / 作者 / 标签 / 发布日期；站点中文界面 zh.xhamster.com，无需过人机。1.0.1：不再把 master 多码率列表交给播放器跑 ABR，改用站点单档 m3u8 直接起播（封顶 1080p，4K 档剔除），起播更快、拖动缓冲更稳；其余档保留在画质菜单可切换。",
+  "runtime": "js",
+  "api": 1,
+  "adult": true,
+  "hosts": [
+    "xhamster.com",
+    "*.xhamster.com",
+    "*.xhcdn.com"
+  ],
+  "capabilities": [
+    "search"
+  ],
+  "allowEmptyCatalog": false,
+  "baseUrl": "https://zh.xhamster.com"
+}

@@ -17,14 +17,13 @@ var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, l
 var CHANNEL = '闪电资源';
 var PAGE_SIZE = 20;
 
-/* 分类：照闪电原样，sid 即 type_id，顺序不动 */
+/* 分类：按需求精简，只保留以下 33 类；sid 即闪电 type_id，顺序不动 */
 var CATEGORIES = [
     { id: 'all',        name: '全部',        sid: '' },
     { id: 'dongzuo',    name: '动作片',      sid: '6' },
     { id: 'xiju',       name: '喜剧片',      sid: '7' },
     { id: 'aiqing',     name: '爱情片',      sid: '8' },
     { id: 'kehuan',     name: '科幻片',      sid: '9' },
-    { id: 'kongbu',     name: '恐怖片',      sid: '10' },
     { id: 'juqing',     name: '剧情片',      sid: '11' },
     { id: 'zhanzheng',  name: '战争片',      sid: '12' },
     { id: 'guochan',    name: '国产剧',      sid: '13' },
@@ -33,46 +32,17 @@ var CATEGORIES = [
     { id: 'riju',       name: '日剧',        sid: '16' },
     { id: 'gangju',     name: '港剧',        sid: '17' },
     { id: 'taiju',      name: '台剧',        sid: '18' },
-    { id: 'taiju2',     name: '泰剧',        sid: '19' },
     { id: 'jilu',       name: '纪录片',      sid: '20' },
     { id: 'haiwai',     name: '海外剧',      sid: '23' },
     { id: 'daluzy',     name: '大陆综艺',    sid: '25' },
-    { id: 'rihanzy',    name: '日韩综艺',    sid: '26' },
-    { id: 'gangtaizy',  name: '港台综艺',    sid: '27' },
-    { id: 'oumeizy',    name: '欧美综艺',    sid: '28' },
-    { id: 'gcdm',       name: '国产动漫',    sid: '29' },
-    { id: 'rhdm',       name: '日韩动漫',    sid: '30' },
-    { id: 'omdm',       name: '欧美动漫',    sid: '31' },
-    { id: 'donghua',    name: '动画片',      sid: '39' },
-    { id: 'gtdm',       name: '港台动漫',    sid: '44' },
-    { id: 'hwdm',       name: '海外动漫',    sid: '45' },
-    { id: 'yanchang',   name: '演唱会',      sid: '47' },
-    { id: 'lanqiu',     name: '篮球',        sid: '49' },
-    { id: 'zuqiu',      name: '足球',        sid: '50' },
-    { id: 'yugao',      name: '预告片',      sid: '51' },
-    { id: 'jieshuo',    name: '影视解说',    sid: '53' },
-    { id: 'duanju',     name: '爽文短剧',    sid: '54' },
-    { id: 'lunli',      name: '伦理',        sid: '55' },
     { id: 'gtsanji',    name: '港台三级',    sid: '56' },
     { id: 'hglunli',    name: '韩国伦理',    sid: '57' },
     { id: 'xflunli',    name: '西方伦理',    sid: '58' },
     { id: 'rblunli',    name: '日本伦理',    sid: '59' },
-    { id: 'liangxing',  name: '两性课堂',    sid: '60' },
     { id: 'xiezhen',    name: '写真热舞',    sid: '61' },
     { id: 'k4',         name: '4K电影',      sid: '62' },
-    { id: 'ysdm',       name: '有声动漫',    sid: '63' },
-    { id: 'nvpin',      name: '女频恋爱',    sid: '64' },
-    { id: 'fanzhuan',   name: '反转爽剧',    sid: '65' },
-    { id: 'guzhuang',   name: '古装仙侠',    sid: '66' },
-    { id: 'niandai',    name: '年代穿越',    sid: '67' },
-    { id: 'naodong',    name: '脑洞悬疑',    sid: '68' },
-    { id: 'xiandai',    name: '现代都市',    sid: '69' },
     { id: 'shaoshi',    name: '邵氏电影',    sid: '70' },
-    { id: 'netflixmv',  name: 'Netflix电影', sid: '71' },
-    { id: 'netflixtv',  name: 'Netflix自制剧', sid: '72' },
-    { id: 'kepu',       name: '科普学习',    sid: '73' },
-    { id: 'cabian',     name: '擦边短剧',    sid: '74' },
-    { id: 'manju',      name: '漫剧',        sid: '75' }
+    { id: 'netflixtv',  name: 'Netflix自制剧', sid: '72' }
 ];
 
 function textOf(value) {
@@ -223,6 +193,101 @@ function itemOf(raw, idSuffix) {
 
     /* 集数：MacCMS 的 vod_total 实测恒为 0，不能用；由播放串解析后覆盖 */
     return item;
+}
+
+/* ---------- 「全部」：只出保留分类的片 ---------- */
+/*
+ * App 自带的「全部」传空 category，categoryOf 落到 CATEGORIES[0]（sid 为空）。
+ * 站点全站最新里混着已被删掉的分类（恐怖片/篮球/动漫…），所以按保留分类的
+ * type_id 过滤后再吐给 App，删掉的分类的片不再出现在「全部」里。
+ *
+ * 分页换算：逻辑页 N 需要累计 N*20 条过滤后的数据。实测命中率约 48%，
+ * 一页通常要拉 2 个原始页。为免翻页越翻越慢，用 host 缓存保存
+ * 「已扫描到第几原始页 + 尚未消费的条目」，顺序翻页时只补拉缺的那几页。
+ */
+var ALL_CACHE_KEY = 'sd:all:v1';
+var ALL_CACHE_TTL = 600000;
+var ALL_MAX_FETCH = 12;
+
+function keepSids() {
+    var set = {};
+    for (var i = 0; i < CATEGORIES.length; i++) {
+        if (CATEGORIES[i].sid) set[CATEGORIES[i].sid] = 1;
+    }
+    return set;
+}
+
+function readAllState() {
+    var raw = '';
+    try { raw = host.cacheGet(ALL_CACHE_KEY) || ''; } catch (e) { raw = ''; }
+    if (raw) {
+        try {
+            var st = JSON.parse(raw);
+            if (st && typeof st.base === 'number' && typeof st.scanned === 'number' && st.pool instanceof Array) {
+                if (typeof st.pagecount !== 'number') st.pagecount = 0;
+                return st;
+            }
+        } catch (e) { /* 缓存坏了就重建 */ }
+    }
+    return { base: 0, scanned: 0, pagecount: 0, pool: [] };
+}
+
+function writeAllState(state) {
+    try { host.cacheSet(ALL_CACHE_KEY, JSON.stringify(state), ALL_CACHE_TTL); } catch (e) { /* 写缓存失败不影响出数据 */ }
+}
+
+function catalogAllPage(page) {
+    var start = (page - 1) * PAGE_SIZE;
+    var end = page * PAGE_SIZE;
+    var state = readAllState();
+    /* 跳页（下拉刷新回第 1 页、或直接跳页）时缓存对不上，从头重建 */
+    if (start !== state.base) state = { base: 0, scanned: 0, pagecount: 0, pool: [] };
+
+    var keep = keepSids();
+    var pagecount = intOf(state.pagecount);
+    var guard = 0;
+    while (state.base + state.pool.length < end && guard < ALL_MAX_FETCH) {
+        var next = state.scanned + 1;
+        if (pagecount > 0 && next > pagecount) break;
+        var result = fetchJson(listUrl(next, ''));
+        if (!result.ok || !result.data) break;
+        var list = result.data.list || [];
+        pagecount = intOf(result.data.pagecount);
+        state.pagecount = pagecount;
+        if (!list.length) {
+            state.pagecount = next - 1;
+            pagecount = next - 1;
+            break;
+        }
+        state.scanned = next;
+        for (var i = 0; i < list.length; i++) {
+            var raw = list[i];
+            if (!raw) continue;
+            if (!keep[textOf(raw.type_id)]) continue;
+            state.pool.push(itemOf(raw, ''));
+        }
+        guard++;
+        if (pagecount > 0 && next >= pagecount) break;
+    }
+
+    var offset = start - state.base;
+    var items = state.pool.slice(offset, offset + PAGE_SIZE);
+    var total = state.base + state.pool.length;
+    var exhausted = pagecount > 0 ? state.scanned >= pagecount : total <= end;
+    var hasMore = total > end || !exhausted;
+
+    /* 丢弃已消费的条目，避免缓存越滚越大 */
+    if (items.length === PAGE_SIZE) {
+        state.base += PAGE_SIZE;
+        state.pool = state.pool.slice(PAGE_SIZE);
+    }
+    writeAllState(state);
+
+    if (!items.length) {
+        if (page > 1 || exhausted) return { items: [], hasMore: false };
+        throw new Error('闪电该分类暂时没有内容');
+    }
+    return { items: items, hasMore: hasMore };
 }
 
 function pageOf(payload, page) {
@@ -388,6 +453,7 @@ function parseChapterUrl(pageUrl) {
 
 function categoryOf(category) {
     var id = textOf(category);
+    if (id.indexOf('tag:') === 0) id = id.slice(4);
     if (!id) return CATEGORIES[0];
     for (var i = 0; i < CATEGORIES.length; i++) {
         if (CATEGORIES[i].id === id) return CATEGORIES[i];
@@ -405,7 +471,14 @@ module.exports = {
     categories: function () {
         var list = [];
         for (var i = 0; i < CATEGORIES.length; i++) {
-            list.push({ id: CATEGORIES[i].id, name: CATEGORIES[i].name });
+            // 'all' 只作为内部兜底（App 顶部自带的「全部」传空 category 时用），
+            // 不再暴露给分类栏，否则会和 App 自带的「全部」重复显示两个。
+            if (CATEGORIES[i].id === 'all') continue;
+            // tag: 开关：App 见到 tag: 分类就不再从本地剧库追加旧分类（黄桃同款机制）。
+            // 只对「写真热舞」这一个 id 加前缀，CATEGORIES 内部 id 不变，分类功能不受影响。
+            // 1.0.5 起开关从已删除的「擦边短剧」迁到「写真热舞」。
+            var outId = CATEGORIES[i].id === 'xiezhen' ? 'tag:xiezhen' : CATEGORIES[i].id;
+            list.push({ id: outId, name: CATEGORIES[i].name });
         }
         return list;
     },
@@ -414,6 +487,8 @@ module.exports = {
         var current = intOf(page) || 1;
         var target = categoryOf(category);
         if (!target) throw new Error('没有这个分类：' + category);
+        /* 「全部」（sid 为空）按保留分类过滤，站点上已删分类的片不再出现 */
+        if (!target.sid) return catalogAllPage(current);
 
         var result = fetchJson(listUrl(current, target.sid));
         if (!result.ok || !result.data) throw new Error('闪电列表加载失败，请稍后重试');

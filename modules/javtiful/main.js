@@ -3,7 +3,10 @@ const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (
 const REFERER = BASE + '/zh/main';
 const VIDEO_RE = /\/zh\/video\/(\d+)\/([a-z0-9][a-z0-9-]*)/i;
 const CATEGORY_RE = /\/zh\/category\/([^"'?#]+)/i;
-const TICKET_RE = /"playback"\s*:\s*\{[\s\S]{0,400}?"endpoint"\s*:\s*"([^"]+)"[\s\S]{0,400}?"ticket"\s*:\s*"([^"]+)"/i;
+// 站点 2026-12 改版：watch-config 的 playback 里只剩 ticket，
+// endpoint 由前端 watch.js 自己拼成 /video/{videoId}/playback（不再写在页面里）。
+// 旧正则强制要求 "endpoint" 在前，导致整段失配、报「没有播放 ticket」。
+const TICKET_RE = /"playback"\s*:\s*\{[\s\S]{0,400}?"ticket"\s*:\s*"([^"]+)"/i;
 
 function decode(text) {
   const named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
@@ -60,8 +63,11 @@ function parseCards(html) {
     const video = link.match(VIDEO_RE);
     if (!video) continue;
     const sourceId = video[1] + '/' + video[2];
-    if (seen[sourceId]) continue;
-    seen[sourceId] = true;
+    // 站点对同一番号会同时上架「-reducing-mosaic 减码版」和原版：标题/封面相同、
+    // 只有 slug 后缀不同，按完整 sourceId 去重抓不住 → 按番号主干去重，保留先出现的一条。
+    const code = video[2].replace(/-reducing-mosaic$/i, '').toLowerCase();
+    if (seen[code]) continue;
+    seen[code] = true;
     const titleAnchor = block.match(/<a[^>]*class="[^"]*video-card__title[^"]*"[^>]*>([\s\S]*?)<\/a>/i);
     const title = attr(block.match(/<a[^>]*class="[^"]*video-card__title[^"]*"[^>]*>/i)?.[0] || '', 'title') ||
       clean(titleAnchor ? titleAnchor[1] : '') ||
@@ -243,8 +249,11 @@ module.exports = {
     const html = fetchText(url);
     const config = html.match(TICKET_RE);
     if (!config) throw new Error('Javtiful 详情页没有播放 ticket，请重启应用后再试');
-    const endpoint = config[1];
-    const ticket = config[2];
+    const ticket = config[1];
+    // 新站点把 endpoint 从页面移除，前端 watch.js 用 localeBase + /video/{id}/playback。
+    // sourceId 形如 117237/jur-952，videoId 取斜杠前的数字。
+    const videoId = String(sourceId).split('/')[0];
+    const endpoint = '/video/' + encodeURIComponent(videoId) + '/playback';
     const response = host.fetch({
       method: 'POST',
       url: absolute(endpoint),
@@ -252,7 +261,8 @@ module.exports = {
       userAgent: UA,
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
-        'Accept': 'application/json, text/plain, */*',
+        'Accept': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
         'Origin': BASE,
         'Referer': url
       },

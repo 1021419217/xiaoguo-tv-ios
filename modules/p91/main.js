@@ -61,7 +61,10 @@ function saveCsrf(html) {
 // 于是每次请求都抛错、界面反复弹「去验证」，表现成「无限让人验证」。
 function isLoginLimited(html) {
   const text = String(html || '');
-  return /仅限登录用户观看|僅限登錄用戶觀看|游客可以观看\s*7\s*天前|遊客可以觀看\s*7\s*天前/.test(text);
+  // 站点文案会变：早期是「游客可以观看 7 天前」，2026-12 实测已改成
+  // 「游客可以观看 10 天前的视频」，旧的写死 7 的正则完全匹配不上，
+  // 于是登录墙被当成正常页、解析不到播放器就静默"播不了"。用通用数字匹配兜住。
+  return /仅限登录用户观看|僅限登錄用戶觀看|游客(?:可以|可)观看\s*\d+\s*天前|遊客(?:可以|可)觀看\s*\d+\s*天前/.test(text);
 }
 
 // 判定为限制页时抛错。文案带「人机验证」是为了让 App 显示「去验证」按钮，
@@ -947,12 +950,28 @@ module.exports = {
     return !category || CATEGORIES.some(function (entry) { return entry.id === category; });
   },
 
-  // 预抓取：返回这个视频详情页要请求的完整 URL（带会话 c= 令牌）。
-  // App 在调 detail/resolve 之前先用那台已验证的 WebView 把这个 URL 抓进页缓存，
-  // 模块的 host.fetch 就会命中缓存、不再走会被 Cloudflare 拦的 Go 客户端。
+  // 预抓取：返回模块接下来要请求的完整 URL，App 用已验证的 WebView 抓进页缓存，
+  // 模块的 host.fetch 就命中缓存、不再走会被 Cloudflare 拦的 Go 客户端。
   // 这是 iDuanJu「全程用验证过的 WebView 取页」在同步 FFI 架构下的等价实现：
   // 不依赖「失败后再补抓」的时序赛跑，而是取页前就备好真页面。
-  prefetchUrl(sourceId) {
+  //
+  // 两种形态（Go/Dart 侧用第 5 个 kind 参数显式区分）：
+  //   prefetchUrl(dramaId)                       → 详情页 URL（带会话 c= 令牌）
+  //   prefetchUrl('', category, query, page, 'list') → 列表/搜索页 URL
+  // 列表/搜索页不需要 c= 令牌，URL 必须和 catalogPage()/search() 里 get() 的
+  // 字符串**逐字节一致**，否则 WebPage 缓存键对不上、预抓白做。
+  prefetchUrl(sourceId, category, query, page, kind) {
+    // kind='list' 显式标志列表/搜索预抓（首页 category 为空，不能靠它判断）。
+    if (kind === 'list') {
+      const kw = clean(query || '');
+      const cat = clean(category || '');
+      const n = Math.max(1, Number(page) || 1);
+      if (kw) {
+        return SITE + '/search_result.php?search_id=' + encodeURIComponent(kw) +
+          '&search_type=search_videos&page=' + n;
+      }
+      return SITE + listPath(cat, n);
+    }
     const id = String(sourceId || '').match(/[0-9a-f]{12,32}/);
     if (!id) return '';
     return detailUrl(id[0]);
@@ -1014,6 +1033,15 @@ module.exports = {
     const html = loaded.html;
     const pageUrl = loaded.url;
     const meta = detailMeta(html);
+    // 登录墙必须在所有解析之前独立判断（2026-12-14 实测新增）：
+    // 站点对游客的最新视频返回 4 万字符的「仅限登录用户观看，游客可以观看 10 天前」
+    // 页面——它既不是空壳（>3万字符、注释不够多），模板 title 又可能非空，
+    // 原来只在 isEmptyShell / !meta.title 分支里查 requireLogin 会整个漏掉，
+    // 结果页面拿不到播放器地址、静默变成「首页这批永远播不了」，也不提示登录。
+    // 这里第一时间识别，直接抛带「登录」字样的明确错误，让用户去验证登录。
+    if (isLoginLimited(html)) {
+      requireLogin(html, 'detail 登录墙');
+    }
     // 空壳页优先判断，且放在标题判断之前：空壳页的模板标题（Free porn video...）
     // 可能让 meta.title 非空，若等 !meta.title 分支才处理就会漏掉、把英文标题
     // 显示给用户（实测截图）。真页面一定有播放器，不会被误判。

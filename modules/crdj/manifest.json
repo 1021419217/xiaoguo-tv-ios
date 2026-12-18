@@ -1,13 +1,14 @@
 {
   "id": "crdj",
   "name": "91短剧",
-  "version": "1.0.1",
-  "description": "短剧 · 在线搜索",
+  "version": "1.0.2",
+  "description": "短剧 · 在线搜索；封面改用 new2 明文地址（原来 pic 加密图解码失败导致封面忽有忽无、加载很慢）。",
   "runtime": "js",
   "api": 1,
   "adult": true,
   "hosts": [
-    "91crdjai.com"
+    "91crdjai.com",
+    "*.hfdqcn.cn"
   ],
   "capabilities": [
     "search"

@@ -1,0 +1,24 @@
+{
+  "id": "mg2048",
+  "name": "2048核基地",
+  "version": "1.5.0",
+  "description": "2048 核基地（麻豆 AI）：吃瓜帖 + 麻豆原创AI + 成人短剧。搜索改用站点 /api/v1/search，短剧和剧名都能搜到（旧版 /posts?q= 搜不到短剧）；搜剧名自动落到可播的合并剧。短剧跨页按剧名合并，「少妇白洁」分散多页的 21 集归成一部、点进去顺序选集；识别「第N集/中文集/EP/PE/（第N集）」等杂格式，同集去重。索引覆盖 200 页、15 分钟刷新，新剧新集自动并入。播放走 m3u8 解码，封面走 image/proxy。站点换域名频繁，API 与解码基址每次从入口脚本现取。",
+  "runtime": "js",
+  "api": 1,
+  "adult": true,
+  "hosts": [
+    "2048ai1.com",
+    "*.2048ai1.com",
+    "*.work",
+    "*.cloudfront.net"
+  ],
+  "capabilities": [
+    "search"
+  ],
+  "baseUrl": "https://2048ai1.com",
+  "coverAspect": "landscape",
+  "aliases": [
+    "2048ai1.com",
+    "h5.w0f50nmh.work"
+  ]
+}

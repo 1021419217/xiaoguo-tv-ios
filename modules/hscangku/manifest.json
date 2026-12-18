@@ -1,8 +1,8 @@
 {
   "id": "hscangku",
   "name": "黄色仓库",
-  "version": "1.2.6",
-  "description": "黄色仓库（hsck）：日韩AV / 国产系列 / 欧美 / 成人动漫 + 搜索，HLS。1.2.6：修复搜索失败——跳首页检测误把正常搜索页当首页导致所有域名被跳过；域名池按实测搜索页重排，新增可用域名 222.ajuck.cc。",
+  "version": "1.2.7",
+  "description": "黄色仓库 - 最新/日韩/国产/欧美/动漫；首页翻页改用 /vodtype/1/page/N，修复主域名 404 导致的首页第二页空白",
   "runtime": "js",
   "api": 1,
   "adult": true,

@@ -1,8 +1,8 @@
 {
   "id": "javtiful",
   "name": "Javtiful",
-  "version": "1.0.3",
-  "description": "Javtiful：最新、分类、频道、女优与搜索；详情页取 ticket，POST playback 返回 MP4/HLS 线路，播放走宿主媒体代理。",
+  "version": "1.0.5",
+  "description": "Javtiful：最新、分类、频道、女优与搜索；适配站点改版——ticket 仍在 watch-config，播放端点改为前端自拼 /video/{id}/playback，POST 返回 MP4/HLS 线路；列表按番号去重，同片减码版与原版不再重复显示。",
   "runtime": "js",
   "api": 1,
   "adult": true,

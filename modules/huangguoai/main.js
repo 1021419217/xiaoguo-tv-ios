@@ -1,7 +1,9 @@
 const siteBaseUrl = "https://huangguoai.com";
 const userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6 Mobile/15E148 Safari/604.1";
 const channel = "huangguoai.com";
-const searchPageSize = 20;
+// 2026-12-13 实测：网站搜索页 SSR 每页渲染 32 个结果卡片，API 支持 size=32 并返回全部；
+// 此前写死 20 导致每页少 12 条（用户反馈「搜出来的太少，网站对不上」）。改为 32 与网站一致。
+const searchPageSize = 32;
 const edgeProtocol = "dx150-edge-v1";
 const edgePlayback = "playback";
 const edgeMaxSequence = 16384;
@@ -39,31 +41,39 @@ const mirrorDomains = ["agdkczeyx.cc", "lbvrhyir.cc", "aqkmowihz.cc", "xxbgwypx.
 // 标签走 /api/videos/tag/{中文名}，实测必须用中文名（英文 slug 返回空）。
 // tag 项的 apiName 存中文，用于 URL 编码；name 是界面显示名。
 const categories = [
+  // 官网导航第 2 个频道「黄果原创」（/original/）。该频道没有公开 JSON 接口
+  // （/api/videos/category/original 返回「分类不存在」），走官网 SSR 页面解析。
+  { id: "original", name: "黄果原创" },
   // 2026-12-02 实测：ai-huanlian / ai-mogai 在主域名和全部镜像均返回
   // HTTP 410「内容已下线」，站点已撤掉这两个分类；留着只会让用户点进去
   // 看到「暂时无法加载」。等站点恢复再补回来，不硬造空分类。
   { id: "ai-duanju", name: "AI 短剧" },
   { id: "ai-manju", name: "AI 漫剧" },
-  { id: "tag-xiandai", name: "现代", apiName: "现代" },
-  { id: "tag-dushi", name: "都市", apiName: "都市" },
-  { id: "tag-luanlun", name: "乱伦", apiName: "乱伦" },
-  { id: "tag-dananzhu", name: "大男主", apiName: "大男主" },
-  { id: "tag-shunv", name: "熟女", apiName: "熟女" },
-  { id: "tag-lvmao", name: "绿帽", apiName: "绿帽" },
-  { id: "tag-hougong", name: "后宫", apiName: "后宫" },
-  { id: "tag-muzi", name: "母子", apiName: "母子" },
-  { id: "tag-xitong", name: "系统", apiName: "系统" },
-  { id: "tag-xiaoyuan", name: "校园", apiName: "校园" },
-  { id: "tag-gufeng", name: "古风", apiName: "古风" },
-  { id: "tag-zhichang", name: "职场", apiName: "职场" },
-  { id: "tag-tianchong", name: "甜宠", apiName: "甜宠" },
-  { id: "tag-qihuan", name: "奇幻", apiName: "奇幻" },
-  { id: "tag-nixi", name: "逆袭", apiName: "逆袭" },
-  { id: "tag-naodong", name: "脑洞", apiName: "脑洞" },
-  { id: "tag-danvzhu", name: "大女主", apiName: "大女主" },
-  { id: "tag-ntr", name: "NTR", apiName: "ntr" },
-  { id: "tag-chuanyue", name: "穿越", apiName: "穿越" },
-  { id: "tag-nianxia", name: "年下", apiName: "年下" },
+  // 官网首页「热门标签」20 个（顺序同首页）+ 年下；slug 为官网 /tag/<slug>/ 路径。
+  // 2026-12-19 实测：标签接口 /api/videos/tag/{中文名} 默认排序是站内热榜，
+  // 和官网标签页的「综合(热门优先)」顺序对不上（网页 dushi 首条 2833，接口首条 12），
+  // 所以标签分类也改走官网标签页 SSR 解析，样式与首页/原创保持一致。
+  { id: "tag-dushi", name: "都市", apiName: "都市", slug: "dushi" },
+  { id: "tag-xiandai", name: "现代", apiName: "现代", slug: "xiandai" },
+  { id: "tag-shunv", name: "熟女", apiName: "熟女", slug: "shunv" },
+  { id: "tag-luanlun", name: "乱伦", apiName: "乱伦", slug: "luanlun" },
+  { id: "tag-dananzhu", name: "大男主", apiName: "大男主", slug: "dananzhu" },
+  { id: "tag-lvmao", name: "绿帽", apiName: "绿帽", slug: "lvmao" },
+  { id: "tag-hougong", name: "后宫", apiName: "后宫", slug: "hougong" },
+  { id: "tag-muzi", name: "母子", apiName: "母子", slug: "muzi" },
+  { id: "tag-xiaoyuan", name: "校园", apiName: "校园", slug: "xiaoyuan" },
+  { id: "tag-xitong", name: "系统", apiName: "系统", slug: "xitong" },
+  { id: "tag-qihuan", name: "奇幻", apiName: "奇幻", slug: "qihuan" },
+  { id: "tag-gufeng", name: "古风", apiName: "古风", slug: "gufeng" },
+  { id: "tag-naodong", name: "脑洞", apiName: "脑洞", slug: "naodong" },
+  { id: "tag-ntr", name: "NTR", apiName: "ntr", slug: "ntr" },
+  { id: "tag-tianchong", name: "甜宠", apiName: "甜宠", slug: "tianchong" },
+  { id: "tag-zhichang", name: "职场", apiName: "职场", slug: "zhichang" },
+  { id: "tag-danvzhu", name: "大女主", apiName: "大女主", slug: "danvzhu" },
+  { id: "tag-nixi", name: "逆袭", apiName: "逆袭", slug: "nixi" },
+  { id: "tag-tongxue", name: "同学", apiName: "同学", slug: "tongxue" },
+  { id: "tag-chuanyue", name: "穿越", apiName: "穿越", slug: "chuanyue" },
+  { id: "tag-nianxia", name: "年下", apiName: "年下", slug: "nianxia" },
 ];
 const rankingBoards = {
   "huangguo-hot": { name: "热播榜", path: "hot" },
@@ -256,12 +266,29 @@ function resolveUrl(base, ref) {
   return resolved.replace(/^http:/, "https:");
 }
 
-/// 站点封面 URL 带 2 小时时效的 auth_key 签名。App 会缓存剧集数据，
-/// 超过时效后签名失效、图片加载失败变成灰色占位（用户反馈「部分封面不显示」）。
-/// 实测 pic.qnlycc.cn 去掉签名仍可正常返回图片，剥掉 query 让缓存长期有效。
+/// 封面图归一化（2026-12-13 实测，与 91porna 同款图片服务）：
+/// 站点 API 返回的封面是 pic.hfdqcn.cn 上的加密图（content-type: binary/octet-stream，
+/// 字节是强加密，浏览器 <img> 和 App 都显示不了），真实浏览器靠前端 JS 把图片基址
+/// 换成 new2.hfdqcn.cn、并在原路径后追加 .webp 才拿到明文图。
+/// 抓包实证：浏览器首页 24 条图片请求里 17 条是 new2.hfdqcn.cn/<原路径>.webp，仅 1 条 pic。
+/// App 若直接拿到加密地址会解码失败 → 触发超时 + 串行 repair 重试 → 封面加载特别慢。
+/// 这里在模块侧就转换成浏览器同款明文地址，App 拿到即可秒显；同时剥掉 2 小时时效的
+/// auth_key 签名，避免 App 缓存剧集数据过期后图片失效。
 function stableCover(raw) {
   const address = parseAddress(raw);
-  if (!address || !address.hostname || address.query === "") return raw;
+  if (!address || !address.hostname) return raw;
+  const host = address.hostname.toLowerCase();
+  const path = address.path || "";
+  // 只有 hfdqcn 图片域名需要转换；已是 new2 的直接用。
+  if (host.indexOf("hfdqcn.cn") >= 0 && host !== "new2.hfdqcn.cn") {
+    // 转换服务要求「保留原扩展名再追加 .webp」：pic/x.jpg → new2/x.jpg.webp。
+    // 直接替换成 x.webp 会 404（实测）。
+    if (/\.(webp|jpeg|jpg|png|gif)$/i.test(path)) {
+      return address.scheme + "://new2.hfdqcn.cn" + path + ".webp";
+    }
+  }
+  // 其它域名：剥掉 auth_key 查询串让缓存长期有效。
+  if (address.query === "") return raw;
   return address.scheme + "://" + address.host + address.path;
 }
 
@@ -526,6 +553,96 @@ function parseCards(value, pageUrl, category) {
     }
   };
   walk(value);
+  return items;
+}
+
+/// 抓官网 SSR 页面 HTML。官网首页的「黄果原创」板块与 /original/ 频道没有对应
+/// 的公开 JSON 接口（/api/videos/category/original 返回「分类不存在」，
+/// /api/home 也不含原创板块），但服务端渲染的 HTML 里直接带了卡片列表。
+function fetchPageHtml(path) {
+  const address = siteBaseUrl + path;
+  const response = host.fetchText({ url: address, referer: siteBaseUrl + "/", mirrors: urlCandidates(address) });
+  return response.body || "";
+}
+
+function firstMatch(text, pattern) {
+  const matched = pattern.exec(text);
+  return matched ? matched[1] : "";
+}
+
+/// 把 SSR 卡片 HTML 解析成与接口同形的数据行，再交给 dramaFromMap，
+/// 确保封面 new2 明文地址、字段规则和 API 路径完全一致。
+function cardsFromHtml(html, defaultCategory) {
+  const items = [];
+  const seen = new Set();
+  let source = String(html || "");
+  const footerAt = source.indexOf('<div class="hg-footer');
+  if (footerAt > 0) {
+    source = source.slice(0, footerAt);
+  }
+  const chunks = source.split('<div class="hg-drama-card"');
+  for (let index = 1; index < chunks.length; index++) {
+    const chunk = chunks[index];
+    // 只认带 data-track-item-id 的正式卡片：页头隐藏的「搜索建议·猜你喜欢」
+    // 也是 hg-drama-card 结构但没有追踪属性，不能混进列表（会在首页/标签页
+    // 顶部多出几张不属于当前列表的卡片）。
+    const tagEnd = chunk.indexOf(">");
+    if (tagEnd < 0 || chunk.slice(0, tagEnd).indexOf('data-track-item-id="') < 0) {
+      continue;
+    }
+    const idMatch = /\/video\/(\d+)\//.exec(chunk);
+    if (!idMatch) continue;
+    const sourceId = idMatch[1];
+    if (seen.has(sourceId)) continue;
+    let title = htmlUnescape(firstMatch(chunk, /class="hg-drama-card__title"[^>]*>\s*<a[^>]*>([^<]+)<\/a>/)).trim();
+    if (title === "") {
+      title = htmlUnescape(firstMatch(chunk, /data-track-title="([^"]*)"/)).trim();
+    }
+    if (title === "") continue;
+    const cover = htmlUnescape(firstMatch(chunk, /data-src="([^"]+)"/)).trim();
+    const score = firstMatch(chunk, /class="hg-drama-card__score"[^>]*>([^<]+)</).replace(/分$/, "").trim();
+    const episodeText = firstMatch(chunk, /class="hg-drama-card__episode"[^>]*>([^<]+)</).trim();
+    let original = false;
+    const badgeRe = /class="hg-drama-card__badge[^"]*"[^>]*>([^<]+)</g;
+    let badge;
+    while ((badge = badgeRe.exec(chunk)) !== null) {
+      if (htmlUnescape(badge[1]).trim() === "原创") original = true;
+    }
+    const tags = [];
+    const tagRe = /class="hg-tag"[^>]*>([^<]+)</g;
+    let tag;
+    while ((tag = tagRe.exec(chunk)) !== null) {
+      const text = htmlUnescape(tag[1]).trim();
+      if (text !== "" && !tags.includes(text)) tags.push(text);
+    }
+    let episodeCount = "";
+    let finished = "";
+    const totalMatch = /(?:共|全)\s*(\d+)\s*集/.exec(episodeText);
+    const updateMatch = /更新(?:至|到)?\s*(\d+)\s*集/.exec(episodeText);
+    if (totalMatch) {
+      episodeCount = totalMatch[1];
+      finished = "true";
+    } else if (updateMatch) {
+      episodeCount = updateMatch[1];
+      finished = "false";
+    }
+    const typeName = firstMatch(chunk, /data-track-type-name="([^"]*)"/);
+    let categoryName = defaultCategory || "";
+    if (original) {
+      categoryName = "黄果原创";
+    } else if (typeName.indexOf("漫剧") >= 0) {
+      categoryName = "AI 漫剧";
+    } else if (typeName.indexOf("短剧") >= 0) {
+      categoryName = "AI 短剧";
+    }
+    const row = { id: sourceId, title, cover, score, tags, remark: episodeText };
+    if (episodeCount !== "") row.episode_count = episodeCount;
+    if (finished !== "") row.is_finished = finished;
+    const drama = dramaFromMap(row, siteBaseUrl + "/video/" + sourceId + "/", categoryName);
+    if (drama === null) continue;
+    seen.add(sourceId);
+    items.push(drama);
+  }
   return items;
 }
 
@@ -867,6 +984,74 @@ function parseRanking(rows, pageUrl) {
   return { items, totalPages: 1 };
 }
 
+/// 旧版「全部」的聚合逻辑，保留做首页 HTML 解析失败时的兜底。
+function aggregateCategories(page) {
+  let items = [];
+  const failures = [];
+  let more = false;
+  for (const entry of categories) {
+    if (entry.id === "original") {
+      continue;
+    }
+    let found = [];
+    try {
+      // 热门标签走 /api/videos/tag/{中文名}；官方分类走 /api/videos/category/{route}。
+      // 标签接口不能加 sort=new：new 排序下各标签头几部都是同一批全站最新片。
+      const path = entry.apiName
+        ? "/api/videos/tag/" + encodeURIComponent(entry.apiName)
+        : "/api/videos/category/" + encodeURIComponent(entry.id);
+      const body = api(path + "?page=" + page + "&size=24");
+      found = parseCards(body, siteBaseUrl + "/", entry.name);
+    } catch (error) {
+      failures.push(entry.name + ": " + error.message);
+    }
+    items = items.concat(found);
+    more = more || found.length >= 24;
+  }
+  return { items, hasMore: more || failures.length > 0, warning: failures.join("\n") };
+}
+
+/// 官网标签页（/tag/<slug>/，分页 /tag/<slug>/page/N/）：SSR 卡片列表，
+/// 顺序对齐官网页面（综合排序），不再用排序对不上的标签 JSON 接口。
+function tagCatalog(page, entry) {
+  const path = page <= 1
+    ? "/tag/" + entry.slug + "/"
+    : "/tag/" + entry.slug + "/page/" + page + "/";
+  try {
+    const html = fetchPageHtml(path);
+    const items = cardsFromHtml(html, entry.name);
+    if (items.length > 0) {
+      let hasMore = items.length >= 20;
+      const pages = parseInt(firstMatch(html, /data-pages="(\d+)"/), 10);
+      if (Number.isFinite(pages) && pages > 0) {
+        hasMore = page < pages;
+      }
+      return { items, hasMore };
+    }
+  } catch (error) {
+    // 标签页改版/解析不到卡片时退回标签 JSON 接口，别让分类空白。
+  }
+  const body = api("/api/videos/tag/" + encodeURIComponent(entry.apiName) + "?page=" + page + "&size=24");
+  const items = parseCards(body, siteBaseUrl + "/", entry.name);
+  return { items, hasMore: items.length >= 24 };
+}
+
+/// 官网「黄果原创」频道（/original/，分页 /original/2/ …）：页面为 SSR 卡片列表。
+function originalCatalog(page) {
+  const path = page <= 1 ? "/original/" : "/original/" + page + "/";
+  const html = fetchPageHtml(path);
+  const items = cardsFromHtml(html, "黄果原创");
+  if (items.length === 0) {
+    throw new Error("黄果原创列表解析为空");
+  }
+  let hasMore = items.length >= 20;
+  const pages = parseInt(firstMatch(html, /data-pages="(\d+)"/), 10);
+  if (Number.isFinite(pages) && pages > 0) {
+    hasMore = page < pages;
+  }
+  return { items, hasMore };
+}
+
 module.exports = {
   validCategory(category) {
     return categories.some((entry) => entry.id === category);
@@ -877,6 +1062,31 @@ module.exports = {
   },
 
   catalogPage(page, category) {
+    // 「全部」= 官网首页的卡片流（黄果原创 → 精选推荐 → 最近上新 → 热播短剧，
+    // 按页面出现顺序去重）。以前是把 AI短剧/漫剧 + 20 个标签各拉 24 条拼起来，
+    // 前 24 条永远是 AI短剧，和官网首页完全对不上，还一次并发 22 个请求。
+    if (category === "") {
+      if (page > 1) {
+        return { items: [], hasMore: false };
+      }
+      try {
+        const html = fetchPageHtml("/");
+        const home = cardsFromHtml(html, "");
+        if (home.length > 0) {
+          return { items: home, hasMore: false };
+        }
+      } catch (error) {
+        // 官网首页改版/解析不到卡片时，退回旧的分类聚合，别让用户白屏。
+      }
+      return aggregateCategories(page);
+    }
+    if (category === "original") {
+      return originalCatalog(page);
+    }
+    const tagEntry = categories.find((entry) => entry.id === category);
+    if (tagEntry && tagEntry.slug) {
+      return tagCatalog(page, tagEntry);
+    }
     let selected = categories;
     if (category !== "") {
       const found = categories.find((entry) => entry.id === category);
@@ -884,18 +1094,15 @@ module.exports = {
         selected = [found];
       }
     }
+    if (selected.length === categories.length) {
+      return aggregateCategories(page);
+    }
     let items = [];
     const failures = [];
     let more = false;
     for (const entry of selected) {
       let found = [];
       try {
-        // 热门标签走 /api/videos/tag/{中文名}（英文 slug 实测返回空）；
-        // 官方分类仍走 /api/videos/category/{route}。
-        // 2026-12-02：不能用 sort=new。标签接口虽然按标签过滤了（现代 908 /
-        // 都市 855 / 乱伦 241 条），但 new 排序下每个标签的头几部都是同一批
-        // 全站最新片，用户看到「连着几个分类内容一模一样」。站点默认排序
-        // （等同 sort=hot）各标签差异明显，改回默认。
         const path = entry.apiName
           ? "/api/videos/tag/" + encodeURIComponent(entry.apiName)
           : "/api/videos/category/" + encodeURIComponent(entry.id);
@@ -914,6 +1121,27 @@ module.exports = {
     query = query.trim();
     if (query === "" || byteLength(query) > 256) {
       throw new Error("黄果搜索关键词无效");
+    }
+    // 2026-12-19 实测：旧搜索接口 /api/search 默认是「综合」排序（老热剧优先），
+    // 不支持 sort 参数；用户搜常见词总感觉翻来覆去都是老内容。官网搜索页有
+    // 综合/最新/最热 三档（默认综合），App 搜索页没有排序切换，这里改走官网
+    // 搜索页 SSR 的「最新」排序，搜出来的顺序跟官网点「最新」一致、新片靠前。
+    // 请求形如 /search/video/<关键词>/?sort=new，翻页 /search/video/<关键词>/2/?sort=new。
+    const encoded = encodeURIComponent(query);
+    try {
+      const path = "/search/video/" + encoded + "/" + (page > 1 ? page + "/" : "") + "?sort=new";
+      const html = fetchPageHtml(path);
+      if (html.indexOf("hg-search-page") >= 0) {
+        const items = cardsFromHtml(html, "");
+        let hasMore = false;
+        const pages = parseInt(firstMatch(html, /data-pages="(\d+)"/), 10);
+        if (Number.isFinite(pages) && pages > 0) {
+          hasMore = page < pages;
+        }
+        return { items, hasMore };
+      }
+    } catch (error) {
+      // 搜索页改版/解析失败时退回旧搜索接口，别让搜索直接报错。
     }
     const result = api("/api/search?" + encodeQuery({ q: query, page: String(page), size: String(searchPageSize) }));
     if (result !== null && !isRecord(result)) {

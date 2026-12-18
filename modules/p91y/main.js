@@ -45,13 +45,19 @@ function get(path, referer, allowEmpty) {
   const headers = {};
   for (const k in HEADERS) headers[k] = HEADERS[k];
   headers['Referer'] = referer || SITE + '/';
-  const res = host.fetch({ method: 'GET', url: url, headers: headers });
-  if (res.status === 403) throw new Error('91porny 拦了请求（403）');
+  const request = { method: 'GET', url: url, headers: headers };
   // 站点「无搜索结果」页返回 HTTP 404，但正文是完整的「没有找到相关视频」
-  // 页面（不是错误页）。搜索场景放行这种 404，交给 parseCards 得到空结果；
+  // 空结果页（不是错误页）。必须在这里就声明 anyStatus，让底层把状态码和
+  // 正文一起交回来 —— 否则 Go 层遇到非 2xx 会直接抛错，模块根本没机会判断
+  // 这是否是正当的空结果页（症状：搜索无结果时界面直接报「HTTP 404」）。
+  if (allowEmpty) request.anyStatus = true;
+  const res = host.fetch(request);
+  if (res.blocked) throw new Error('91porny 要求浏览器验证或拒绝了请求');
+  if (res.status === 403) throw new Error('91porny 拦了请求（403）');
+  // 搜索场景放行「404 + 完整空结果页」，交给 parseCards 得到空结果；
   // 其它场景仍按 4xx 报错，避免把真正失效的详情页当空列表。
   if (allowEmpty && res.status === 404 &&
-      /没有找到相关视频|没有找到.*视频|not found/i.test(res.body || '')) {
+      /没有找到相关视频|沒有找到相關視頻|未找到相关内容|没有找到.*视频|not found/i.test(res.body || '')) {
     return res.body || '';
   }
   if (res.status < 200 || res.status >= 400) throw new Error('91porny 返回 HTTP ' + res.status);
@@ -67,6 +73,9 @@ function get(path, referer, allowEmpty) {
 function parseCards(html) {
   const out = [];
   const seen = {};
+  // 同一视频在站点挂多个 code（同标题、不同 hash）会重复显示，
+  // 所以除了按 code 去重，再按标题去重（保留先出现的那个 code）。
+  const seenTitle = {};
   const parts = html.split(/<div class="video-elem[^"]*">/);
   for (let i = 1; i < parts.length; i++) {
     const seg = parts[i];
@@ -82,8 +91,14 @@ function parseCards(html) {
     const titleM = seg.match(/<a[^>]*class="title[^"]*"[^>]*>([\s\S]*?)<\/a>/);
     let title = titleM ? clean(titleM[1]) : '';
     if (!title) continue;
+    // 站点偶尔把「视频正在转码」这类占位卡混进结果，不是真视频，跳过。
+    if (/正在转码|转码中|轉碼中|正在處理|处理中|processing|transcod/i.test(title)) continue;
+    // 同标题不同 code 是同一部片，只保留先出现的一条。
+    const titleKey = title.toLowerCase();
+    if (seenTitle[titleKey]) continue;
 
     seen[code] = 1;
+    seenTitle[titleKey] = 1;
     // 封面有两种写法：
     //   精品/蝌蚪类：<div class="img" style="background-image: url('https://…png')">
     //   高清类    ：<img class="img" src="//int.ucloud165.xyz/thumb/….jpg">
@@ -105,6 +120,53 @@ function parseCards(html) {
     });
   }
   return out;
+}
+
+// 取一页搜索结果，并区分「正当的空结果页」和「空壳页（挑战/未加载完）」。
+// 空壳页若当成空结果，界面会显示「没有该结果」，多刷几次又冒出来；
+// 抛错让 App 走「搜索失败→去验证→重试」。
+function searchCards(keyword, page) {
+  const body = get('/search?keywords=' + encodeURIComponent(keyword) + '&page=' + page, SITE + '/', true);
+  const items = parseCards(body || '');
+  if (!items.length && !/没有找到相关视频|沒有找到相關視頻|未找到相关内容|没有找到.*视频|not found/i.test(body || '')) {
+    throw new Error('91porny 搜索结果暂不可用，请重试或去验证');
+  }
+  return items;
+}
+
+// 原词 0 条时的降级重搜。
+// 站点搜索是「把整个输入串拿到标题里找连续相同的一段」，不分词，也没有长度
+// 上限（实测 13 字照样能命中）。所以只要差一个字、或中间多一个「与」把整串
+// 连起来，就一条都搜不到。例：搜「出轨人妻与老公语音通话」0 条，但标题写的
+// 是「出轨人妻与老公外音通话」——差一个「语/外」。这时按比例截短（连续子串
+// 越短越容易命中）或去掉虚词，往往能捞回原本想找的那批。
+// 最多再试 3 次，命中即停；降级期间的网络/验证错误直接跳过，不影响原结果。
+function searchWithFallback(keyword, page) {
+  const chars = keyword.split('');
+  const candidates = [];
+  const ratios = [2 / 3, 1 / 2, 1 / 3];
+  for (const ratio of ratios) {
+    const size = Math.max(3, Math.round(chars.length * ratio));
+    if (size >= chars.length) continue;
+    const cut = chars.slice(0, size).join('').trim();
+    if (cut.length >= 3) candidates.push(cut);
+  }
+  const stripped = keyword.replace(/[与和跟及、，,\s]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (stripped && stripped !== keyword && stripped.length >= 3) candidates.push(stripped);
+  const tried = {};
+  tried[keyword] = 1;
+  let attempts = 0;
+  for (const cand of candidates) {
+    if (tried[cand]) continue;
+    tried[cand] = 1;
+    if (attempts >= 3) break;
+    attempts++;
+    try {
+      const items = searchCards(cand, page);
+      if (items.length) return items;
+    } catch (e) { /* 降级途经的失败直接跳过，保留原词的空结果 */ }
+  }
+  return [];
 }
 
 // ── 作者 / 上传者 ──────────────────────────────────────────────
@@ -252,8 +314,23 @@ function parseAuthor(html, key) {
     }
   }
 
-  // ③ 信息区内投票：出现两次以上才认（出现一次的很可能只是推荐位擦边）
-  const inRegion = voteAuthor(authorCandidates(region));
+  // ③ 信息区内投票。
+  // 关键：信息区是「本条视频自己的信息块」（已在 相关视频/留言 之前截断），
+  // 里面通常只会出现本条作者。所以「区内只有一个作者」就足够认定，不必要求
+  // 出现两次 —— 否则会落到下面的全页投票，被推荐位里高频的合集作者压过去。
+  // 实例：本条作者 nulixuexi 在信息区只出现 1 次，而推荐位的「九色国产」全页
+  // 出现 24 次，全页投票必然选错，界面就显示成「九色国产」。
+  const regionCands = authorCandidates(region);
+  const regionKeys = {};
+  for (const a of regionCands) {
+    const k = String(a.authorId || a.author).toLowerCase();
+    if (k) regionKeys[k] = 1;
+  }
+  if (Object.keys(regionKeys).length === 1) {
+    const only = regionCands[0];
+    if (!authorHistoryLooksBroken(key, only)) return only;
+  }
+  const inRegion = voteAuthor(regionCands);
   if (inRegion.best && inRegion.best.n >= 2) {
     if (authorHistoryLooksBroken(key, inRegion.best.info)) return null;
     return inRegion.best.info;
@@ -330,11 +407,44 @@ function mediaOf(html) {
 // MP4 在 App 里的直读路径不稳（黑屏/连接被重置），所以按已验证的办法
 // 包成「单段 HLS」，让播放器走 HLS 分支；时长从页面 video:duration 取。
 function mp4DurationMs(html) {
-  const m = html.match(/property="video:duration"[^>]*content="(\d+)"/);
-  if (m) return Number(m[1]) * 1000;
-  const iso = html.match(/"duration"\s*:\s*"PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?"/);
-  if (iso) return ((Number(iso[1] || 0) * 3600) + (Number(iso[2] || 0) * 60) + Number(iso[3] || 0)) * 1000;
+  return durationSecondsOf(html) * 1000;
+}
+
+// 详情页时长（铁律：时长统一给 durationText，界面才读得到）
+// 站上三种写法都要认：content="3397"（秒）、content="00:02:18"、JSON-LD "PT56M37S"。
+// 注意：JSON-LD 的 ISO 8601（PT12M18S）精确到秒，必须优先；video:duration 在
+// 部分页面单位是「分钟」（实测 content="12" 实为 12 分 18 秒），直接当秒会把
+// 12 分钟的视频显示成 00:12。所以 ISO 全页只出现一次时才采信它。
+function durationSecondsOf(html) {
+  const isoAll = html.match(/"duration"\s*:\s*"PT[^"]*"/g) || [];
+  if (isoAll.length === 1) {
+    const iso = isoAll[0].match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
+    if (iso) {
+      const sec = Number(iso[1] || 0) * 3600 + Number(iso[2] || 0) * 60 + Number(iso[3] || 0);
+      if (sec > 0) return sec;
+    }
+  }
+  const m = html.match(/property="video:duration"[^>]*content="([^"]+)"/);
+  if (m) {
+    const raw = String(m[1]).trim();
+    if (/^\d+$/.test(raw)) return Number(raw);
+    if (/^\d+(:\d+){1,2}$/.test(raw)) {
+      const parts = raw.split(':').map(Number);
+      return parts.length === 3
+        ? parts[0] * 3600 + parts[1] * 60 + parts[2]
+        : parts[0] * 60 + parts[1];
+    }
+  }
   return 0;
+}
+
+function formatDuration(total) {
+  const sec = Math.max(0, Math.round(total));
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  const pad = (n) => (n < 10 ? '0' : '') + n;
+  return h > 0 ? h + ':' + pad(m) + ':' + pad(s) : pad(m) + ':' + pad(s);
 }
 
 function prepareMedia(html, pageUrl) {
@@ -345,21 +455,13 @@ function prepareMedia(html, pageUrl) {
     return host.prepareWebMedia({ url: url, referer: pageUrl, quality: 720 }, '91porny');
   }
 
-  // MP4：包成单段 HLS
+  // MP4：直接交给播放器（不走 HLS 包装）
+  // 以前包成「单段 HLS」，整片被当成一个分片，快进时播放器只能从片头重读，
+  // 几十上百 MB 的片子要缓冲十几秒才出画面。实测这个 CDN 的 MP4 支持 Range
+  // （远端返回 206，中段 1MB 约 2.5 秒），且文件是 faststart（moov 在头部），
+  // 直读后 seek 只需拉目标位置附近的数据，快进基本秒开。
   const durationMs = mp4DurationMs(html);
-  const seconds = durationMs > 0 ? Math.max(1, Math.round(durationMs / 1000)) : 3600;
-  const playlist = [
-    '#EXTM3U',
-    '#EXT-X-VERSION:3',
-    '#EXT-X-TARGETDURATION:' + seconds,
-    '#EXT-X-MEDIA-SEQUENCE:0',
-    '#EXT-X-PLAYLIST-TYPE:VOD',
-    '#EXTINF:' + seconds + ',',
-    url,
-    '#EXT-X-ENDLIST',
-    ''
-  ].join('\n');
-  return { url: url, playlist: playlist, durationMs: durationMs, referer: pageUrl };
+  return { url: url, durationMs: durationMs, referer: pageUrl, quality: 720 };
 }
 
 function cacheKey(key) {
@@ -382,7 +484,7 @@ module.exports = {
     const raw = parseCards(get('/' + cate + '?page=' + n));
     // 缓存标题/封面，打开详情页时不用再下载页面
     for (const it of raw) {
-      try { host.cacheSet('card:' + it.sourceId, JSON.stringify({ title: it.title, cover: it.cover }), 30 * 60 * 1000); } catch (e) { /* 忽略 */ }
+      try { host.cacheSet('card:' + it.sourceId, JSON.stringify({ title: it.title, cover: it.cover, duration: it.duration || '' }), 30 * 60 * 1000); } catch (e) { /* 忽略 */ }
     }
     return { items: raw.map(toDrama), hasMore: raw.length >= 15 };
   },
@@ -391,29 +493,36 @@ module.exports = {
     const kw = clean(query || '');
     if (!kw) return { items: [], hasMore: false };
     const n = Number(page || 1) < 1 ? 1 : Number(page || 1);
-    const raw = parseCards(get('/search?keywords=' + encodeURIComponent(kw) + '&page=' + n, SITE + '/', true));
+    let raw = searchCards(kw, n);
+    // 只有第 1 页才降级（本站搜索本身不分页），且短词不降级——太短的词
+    // 再截就没意义了，还会搜出一堆不相关。
+    if (!raw.length && n === 1 && kw.split('').length >= 5) {
+      raw = searchWithFallback(kw, n);
+    }
     for (const it of raw) {
-      try { host.cacheSet('card:' + it.sourceId, JSON.stringify({ title: it.title, cover: it.cover }), 30 * 60 * 1000); } catch (e) { /* 忽略 */ }
+      try { host.cacheSet('card:' + it.sourceId, JSON.stringify({ title: it.title, cover: it.cover, duration: it.duration || '' }), 30 * 60 * 1000); } catch (e) { /* 忽略 */ }
     }
     return { items: raw.map(toDrama), hasMore: false };
   },
 
 
-  // App 点「作者」时调用。这个站没有独立作者主页，用作者名站内搜索，
-  // 结果里回填作者字段，方便在二级页继续点。
+  // App 点「作者」时调用。站点有真实作者主页 /author/{名字}，必须抓它，
+  // 不能用作者名去 /search 全文搜索——搜索命中的是「标题里恰好带这个名字」
+  // 的杂片，不是该作者的作品（表现就是点进作者看到一堆不相干的视频）。
   author(authorId, authorName, page) {
     const kw = clean(authorName || '') || String(authorId || '').trim();
     if (!kw) return { items: [], hasMore: false, warning: '缺少作者信息' };
     const n = Number(page || 1) < 1 ? 1 : Number(page || 1);
     try {
-      const raw = parseCards(get('/search?keywords=' + encodeURIComponent(kw) + '&page=' + n, SITE + '/', true));
+      const raw = parseCards(get('/author/' + encodeURIComponent(kw) + '?page=' + n, SITE + '/'));
       const items = raw.map(function (it) {
         it.author = authorName || kw;
         if (authorId) it.authorId = authorId;
         return toDrama(it);
       });
       if (!items.length) return { items: [], hasMore: false, warning: '沒有搜到該作者的作品' };
-      return { items: items, hasMore: false };
+      // 作者页每页 24 条，满 24 就认为还有下一页。
+      return { items: items, hasMore: raw.length >= 15 };
     } catch (e) {
       return { items: [], hasMore: false, warning: e.message };
     }
@@ -427,12 +536,14 @@ module.exports = {
     // 标题/封面优先用列表缓存（详情页秒开）
     let title = '';
     let cover = '';
+    let cardDuration = '';
     try {
       const c = host.cacheGet('card:' + key);
       if (c) {
         const card = JSON.parse(c);
         title = card.title || '';
         cover = card.cover || '';
+        cardDuration = card.duration || '';
       }
     } catch (e) { /* 忽略 */ }
 
@@ -490,6 +601,11 @@ module.exports = {
       cover: cover,
       totalEpisode: 1
     };
+    // 时长按铁律统一叫 durationText（以前只有列表项有，详情读不到）
+    // 详情页没写时长时用列表卡片缓存兜底（麻豆这类页面就是这种情况）
+    const durationSec = html ? durationSecondsOf(html) : 0;
+    if (durationSec > 0) drama.durationText = formatDuration(durationSec);
+    else if (cardDuration) drama.durationText = cardDuration;
     if (author) {
       drama.author = author.author;
       if (author.authorId) drama.authorId = author.authorId;
@@ -521,14 +637,16 @@ module.exports = {
     const page = pageOf(key);
 
     // 详情页预取过：零请求
+    // （MP4 直读没有 playlist，所以只要求 url 存在；以前要求 url+playlist 双满足，
+    //   MP4 源永远命中不了缓存，每次点播放都要重新抓详情页）
     try {
       const ready = host.cacheGet(cacheKey(key));
       if (ready) {
         const m = JSON.parse(ready);
-        if (m.url && m.playlist) {
+        if (m.url) {
           return {
             url: m.url,
-            playlist: m.playlist,
+            playlist: m.playlist || undefined,
             referer: page.url,
             quality: 720,
             durationMs: m.durationMs || 0,

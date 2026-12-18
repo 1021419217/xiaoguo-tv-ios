@@ -1,8 +1,8 @@
 {
   "id": "xchina",
   "name": "小黄书 xChina",
-  "version": "1.4.0",
-  "description": "xChina（小黄书）：最新 + 7 个分类（国产/日本AV/中文AV/模特私拍/电影/AI视频/其他）+ 搜索，单集长视频，HLS（AES-128）。1.4.0 分类对齐站点分类页，补上中文AV(/video-series/197)与模特私拍(/video-series/62)；详情解析用 JSON.parse 取 JSON-LD，多演员全列、有模特页的带 id、修正系列/时长/发行。",
+  "version": "1.7.0",
+  "description": "xChina（小黄书）：最新 + 全部分类（/categories 页 5 个大类：国产/日本AV/电影/AI视频/其他，加 65 个系列厂牌：麻豆/糖心/蜜桃/星空/香蕉/天美/果冻/精东/模特私拍/热舞/直播 等，共 71 个分类）+ 搜索，单集长视频，HLS（AES-128）。1.7.0 分类扩全：按 /categories 页把全部视频分类/系列厂牌做进分类列表（fiction 成人小说、photo 情色套图非视频不收录）。1.6.0 搜索相关性重排（标题含完整关键词置顶，修「美琳」精确结果沉底）。1.5.0 修复搜索/分类无限加载。详情解析用 JSON.parse 取 JSON-LD，多演员全列、有模特页的带 id。",
   "runtime": "js",
   "api": 1,
   "adult": true,

@@ -316,32 +316,47 @@ function playlistLevels(master, referer) {
   return levels;
 }
 
+// 组装一个带 playlist 内容的 media。关键点：只要 media.playlist 非空，
+// App 的 nativeOpen 就会把它当作内存里的播放列表（entry.data），直接用
+// nativeRewrite 改写分片地址，不再发网络请求抓 playlist。
+// 因此命中缓存时绝不能再调用 prepareWebMedia —— 那个函数只要 URL 以
+// .m3u8 结尾就会强制重抓一遍，正是「每次点播都要转 1 秒」的根因。
+function buildMedia(chosen, levels, referer, credentials, playlist, finalUrl) {
+  const variants = levels.map(function (lv) {
+    return { url: lv.url, referer: referer, quality: lv.quality, credentials: credentials };
+  });
+  return {
+    url: finalUrl || chosen.url,
+    referer: referer,
+    playlist: playlist || '',
+    quality: chosen.quality || 0,
+    credentials: credentials,
+    variants: variants,
+  };
+}
+
 function resolveMedia(task) {
   const code = sourceIdOf(task);
   if (code === '') throw new Error('AV8D 缺少影片編號');
   const referer = SITE + '/videos/' + encodeURIComponent(code);
   const credentials = { origin: SITE, referer: referer, userAgent: UA };
 
-  // 命中档位缓存：直接返回已解析好的 720p/480p 地址，零网络请求。
-  // 子地址在第三方 CDN 且不带 token，缓存命中即可秒开。
+  // 命中完整播放缓存（档位 + 子 playlist 内容）：零网络请求、零 prepareWebMedia。
+  // 子 playlist 里的分片地址是相对路径且不带 token，缓存它即可真正秒开。
   try {
-    const cached = JSON.parse(host.cacheGet('levels:' + code) || '[]');
-    if (Array.isArray(cached) && cached.length > 0 && cached[0].url) {
-      const variants = cached.map(function (lv) {
-        return { url: lv.url, referer: referer, quality: lv.quality, credentials: credentials };
-      });
-      const hitMedia = {
-        url: cached[0].url,
-        referer: referer,
-        quality: cached[0].quality,
-        credentials: credentials,
-        variants: variants,
-      };
+    const cached = JSON.parse(host.cacheGet('play:' + code) || 'null');
+    if (cached && cached.url && cached.playlist) {
+      let levels = [];
       try {
-        return host.prepareWebMedia(hitMedia, 'AV8D');
-      } catch (_) {
-        return hitMedia;
+        levels = JSON.parse(host.cacheGet('levels:' + code) || '[]');
+      } catch (_) {}
+      if (!Array.isArray(levels) || levels.length === 0) {
+        levels = [{ url: cached.url, quality: cached.quality || 0 }];
       }
+      return buildMedia(
+        { url: cached.url, quality: cached.quality || 0 },
+        levels, referer, credentials, cached.playlist, cached.url
+      );
     }
   } catch (_) {}
 
@@ -375,27 +390,38 @@ function resolveMedia(task) {
     levels = [];
   }
   if (levels.length > 0) {
-    // 缓存档位，下次点播直接命中、跳过第三方 CDN 的预拉握手。
+    const chosen = levels[0];
+    // 抓一次选中的子 playlist 内容：这次请求会建立到 CDN 的连接，
+    // 之后 App 播放器的首片 / 拖进度分片请求复用同一 transport 连接池，
+    // 不再每次重新 TLS 握手（冷连接 1~2 秒，热连接 0.2 秒）。
+    let playlist = '';
+    let finalUrl = chosen.url;
+    try {
+      const result = host.fetchPlaylist({ url: chosen.url, referer: referer });
+      if (result) {
+        playlist = result.playlist ? String(result.playlist) : '';
+        if (result.url) finalUrl = String(result.url);
+      }
+    } catch (_) {}
+    // 缓存档位 + 子 playlist 内容，下次点播零网络。
     try {
       const slim = levels.map(function (lv) {
         return { url: lv.url, quality: lv.quality };
       });
       host.cacheSet('levels:' + code, JSON.stringify(slim), LEVEL_TTL);
+      if (playlist) {
+        host.cacheSet('play:' + code, JSON.stringify({
+          url: finalUrl, playlist: playlist, quality: chosen.quality,
+        }), LEVEL_TTL);
+      }
     } catch (_) {}
-    const variants = levels.map(function (level) {
-      return { url: level.url, referer: referer, quality: level.quality, credentials: credentials };
-    });
-    const media = {
-      url: levels[0].url,
-      referer: referer,
-      quality: levels[0].quality,
-      credentials: credentials,
-      variants: variants,
-    };
+    const media = buildMedia(chosen, levels, referer, credentials, playlist, finalUrl);
+    if (playlist) return media;
+    // 只在子 playlist 抓取失败时退回 prepareWebMedia 兜底（让它自己抓）。
     try {
-      return host.prepareWebMedia(media, 'AV8D');
+      return host.prepareWebMedia({ url: finalUrl, referer: referer, quality: chosen.quality, credentials: credentials }, 'AV8D');
     } catch (_) {
-      return media;
+      return { url: finalUrl, referer: referer, quality: chosen.quality, credentials: credentials };
     }
   }
 

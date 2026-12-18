@@ -82,7 +82,8 @@ class _ModulesPageState extends State<ModulesPage>
   static ModuleStore? _indexCache;
   static ModuleStore? _personalCache;
 
-  late final _tabs = TabController(length: 5, vsync: this)
+  // 「导入」并入「内置」后共 4 个分类：已安装 / 在线 / 个人仓库 / 内置·导入。
+  late final _tabs = TabController(length: 4, vsync: this)
     ..addListener(_tabChanged);
   List<SourceModule>? _modules = _modulesCache;
   List<String>? _moving;
@@ -145,10 +146,9 @@ class _ModulesPageState extends State<ModulesPage>
   Widget _tabBar() {
     final labels = [
       '已安装 ${_modules?.length ?? 0}',
-      '导入',
       '在线 ${_onlineCount()}',
       '个人仓库 ${_personalIndex?.entries.length ?? 0}',
-      '内置',
+      '内置·导入',
     ];
     final options = [
       for (var i = 0; i < labels.length; i++) ChoiceOption(i, labels[i]),
@@ -848,7 +848,41 @@ class _ModulesPageState extends State<ModulesPage>
     return null;
   }
 
-  Widget _catalogTab({required bool bundled, bool personal = false}) {
+  /// 「导入」并入「内置」后，导入的两个入口（本地文件 / 下载地址）作为
+  /// 内置页顶部的引导卡片出现，不再是独立分类。[withImport] 只对内置页为 true。
+  List<Widget> _importTiles() {
+    final enabled = _canInstall;
+    return [
+      GroupCard(
+        children: [
+          SettingsTile(
+            title: '从本地文件导入',
+            subtitle: '选择一个模块 zip / js 文件安装',
+            icon: Icons.folder_open_rounded,
+            enabled: enabled,
+            onTap: enabled ? _installFile : null,
+          ),
+        ],
+      ),
+      GroupCard(
+        children: [
+          SettingsTile(
+            title: '从下载地址导入',
+            subtitle: '粘贴在线模块地址安装',
+            icon: Icons.link_rounded,
+            enabled: enabled,
+            onTap: enabled ? _installAddress : null,
+          ),
+        ],
+      ),
+    ];
+  }
+
+  Widget _catalogTab({
+    required bool bundled,
+    bool personal = false,
+    bool withImport = false,
+  }) {
     final enabled = _canInstall;
     final source = personal ? _personalIndex : _index;
     final sourceError = personal ? _personalIndexError : _indexError;
@@ -892,6 +926,8 @@ class _ModulesPageState extends State<ModulesPage>
           return a.name.compareTo(b.name);
         });
     return _list([
+      // 内置页顶部：本地文件 / 下载地址两个导入入口（原「导入」分类并入）。
+      if (withImport) ..._importTiles(),
       if (personal && _personalIndexAt != null)
         _Note(
           '索引更新于 ${_agoText(_personalIndexAt!)}'
@@ -933,30 +969,6 @@ class _ModulesPageState extends State<ModulesPage>
     ]);
   }
 
-  Widget _manualTab() {
-    final enabled = _canInstall;
-    return _list([
-      GroupCard(
-        children: [
-          SettingsTile(
-            title: '选择本地文件',
-            enabled: enabled,
-            onTap: enabled ? _installFile : null,
-          ),
-        ],
-      ),
-      GroupCard(
-        children: [
-          SettingsTile(
-            title: '输入下载地址',
-            enabled: enabled,
-            onTap: enabled ? _installAddress : null,
-          ),
-        ],
-      ),
-    ]);
-  }
-
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: _store,
@@ -966,11 +978,11 @@ class _ModulesPageState extends State<ModulesPage>
         actions: [
           // 一键更新的入口收敛到「已安装」页横幅，顶栏只留刷新，
           // 不再和刷新挤在一起（用户反馈两个圆钮挨太近、图标不统一）。
-          if (_tabs.index == 2 || _tabs.index == 3)
+          if (_tabs.index == 1 || _tabs.index == 2)
             BarButton(
               icon: Icons.refresh_rounded,
               tooltip: '刷新',
-              onPressed: _tabs.index == 3
+              onPressed: _tabs.index == 2
                   ? (_personalIndex == null && _personalIndexError == null
                       ? null
                       : () => _loadPersonalIndex(notify: true))
@@ -993,10 +1005,9 @@ class _ModulesPageState extends State<ModulesPage>
               controller: _tabs,
               children: [
                 _installedTab(),
-                _manualTab(),
                 _catalogTab(bundled: false),
                 _catalogTab(bundled: false, personal: true),
-                _catalogTab(bundled: true),
+                _catalogTab(bundled: true, withImport: true),
               ],
             ),
           ),

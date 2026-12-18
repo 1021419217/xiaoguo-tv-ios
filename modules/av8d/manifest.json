@@ -1,15 +1,16 @@
 {
   "id": "av8d",
   "name": "AV8D",
-  "version": "1.0.11",
-  "description": "AV8D - 免費高畫質AV線上看（有碼/無碼/素人/FC2）。1.0.11：修點播要轉很久才播——TikTok SSAI 廣告分片（p19-ad-site-sign-sg.tiktokcdn.com）連不上，播放器每 5 秒重試、position_stalled 後從頭重播；現在代理重寫 m3u8 時直接摘掉ad-site 分片，模組選檔位時也排除廣告域。1.0.10：档位预拉缓存 30 分钟秒开。1.0.9：升版本号确保下发。1.0.8：默认 720p 剔除 1080p 大分片。1.0.7：播放时强制重抓详情页拿新 token。",
+  "version": "1.1.0",
+  "description": "AV8D - 免費高畫質AV線上看。1.1.0：修点播慢/拖进度缓冲久——站点分片已从 PNG 伪装的 .image 换成 .woff(干净TS)、CDN 换成 s1q2105.com；旧逻辑缓存只存子playlist的URL、命中后 prepareWebMedia 仍强制重抓一遍，每次点播都要重新跟CDN握手(冷连1~2秒)。现在把整份子playlist内容一起缓存，命中即零网络、App 直接用内存播放列表，首片/拖进度复用同一连接池。1.0.11：剔除连不上的 TikTok SSAI 广告分片域。1.0.10：档位预拉缓存 30 分钟。1.0.8：默认 720p 剔除 1080p 大分片(15.8MB)。",
   "runtime": "js",
   "api": 1,
   "adult": true,
   "hosts": [
     "av8d.vip",
     "*.av8d.vip",
-    "*.tiktokcdn.com"
+    "*.tiktokcdn.com",
+    "*.s1q2105.com"
   ],
   "capabilities": [
     "search"

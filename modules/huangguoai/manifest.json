@@ -1,8 +1,8 @@
 {
   "id": "huangguoai",
   "name": "黄果 AI",
-  "version": "1.0.7",
-  "description": "AI 短剧：官方 2 个在用分类 + 官网热门标签；按站点默认热度排序避免各分类内容重复；封面去掉时效签名防止缓存过期不显示。",
+  "version": "1.1.2",
+  "description": "搜索改为对齐官网「最新」排序（新片靠前，解决老热剧霸榜；按官网搜索页28条/页翻页）；全部=官网首页卡片流；黄果原创与热门标签分类走官网SSR排序；封面new2明文。",
   "runtime": "js",
   "api": 1,
   "adult": true,
@@ -12,7 +12,8 @@
     "*.xxbgwypx.cc",
     "*.ediayikma.cc",
     "*.agdkczeyx.cc",
-    "*.aqkmowihz.cc"
+    "*.aqkmowihz.cc",
+    "*.hfdqcn.cn"
   ],
   "capabilities": [
     "search",

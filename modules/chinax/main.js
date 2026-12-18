@@ -11,7 +11,9 @@ const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36';
 
 const CATEGORIES = [
-  { id: 'latest', name: '最新更新', path: '/' },
+  // 站点首页 /?page=N 恒返回第一批（2026-12 实测），真正分页在 /vodtype/latest/page/N.html，
+  // 所以「最新」也走 vodtype path，翻页才有内容。
+  { id: 'latest', name: '最新更新', path: '/vodtype/latest/' },
   { id: 'domestic', name: '国产传媒', path: '/vodtype/domestic-media/' },
   { id: 'japanese', name: '日本AV', path: '/vodtype/japanese-av/' },
   { id: 'uncensored', name: '无码视频', path: '/vodtype/uncensored-video/' },
@@ -164,7 +166,17 @@ function listPage(page, keyword, category) {
   for (var i = 0; i < CATEGORIES.length; i++) {
     if (CATEGORIES[i].id === String(category || '')) base = CATEGORIES[i].path;
   }
-  var path = word !== '' ? '/vodsearch/?wd=' + encodeURIComponent(word) : (p > 1 ? base + '?page=' + p : base);
+  // 站点分页是 path 风格 /vodtype/{slug}/page/N.html，不是 ?page=N。
+  // 列表 base 形如 /vodtype/latest/，拼上去得到 /vodtype/latest/page/2/ (补 .html)。
+  var path;
+  if (word !== '') {
+    path = '/vodsearch/?wd=' + encodeURIComponent(word) + (p > 1 ? '&page=' + p : '');
+  } else if (p > 1) {
+    var cleanBase = base.replace(/\/$/, '');
+    path = cleanBase + '/page/' + p + '.html';
+  } else {
+    path = base;
+  }
   var html = fetchPage(path);
   var items = parseCards(html);
   return { items: items, hasMore: items.length >= 16 };

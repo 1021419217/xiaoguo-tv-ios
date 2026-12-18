@@ -1,8 +1,8 @@
 {
   "id": "yesheai",
   "name": "夜社",
-  "version": "1.0.0",
-  "description": "短剧 · 在线搜索",
+  "version": "1.0.1",
+  "description": "短剧 · 在线搜索。列表/搜索卡片角标「N集」解析成 totalEpisode，App 列表直接显示集数（原来只有 remark，列表不显示、要点进详情才看得到）。",
   "runtime": "js",
   "api": 1,
   "adult": true,

@@ -345,7 +345,9 @@ function listPath(category, page) {
   const id = !category ? 'latest' : String(category);
   const meta = CATEGORIES.filter(function (c) { return c.id === id; })[0];
   const base = meta ? meta.path : '/';
-  if (base === '/') return p > 1 ? '/index.php/vod/show/id/1/page/' + p + '.html' : '/';
+  // 首页翻页：旧的 /index.php/vod/show/id/1/page/N.html 主域名已 404（2026-12 实测），
+  // 域名池 fallback 又会返回首页被误判成重定向。改用 /vodtype/1/page/N.html，主域名直接 200 且内容不同。
+  if (base === '/') return p > 1 ? '/vodtype/1/page/' + p + '.html' : '/';
   return base + (p > 1 ? '?page=' + p : '');
 }
 

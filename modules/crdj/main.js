@@ -75,6 +75,24 @@ function absUrl(raw) {
   return SITE + "/" + value;
 }
 
+// 封面图归一化（2026-12-14 实测，与 91porna / 黄果AI 同一个 hfdqcn 图片服务）：
+// 站点接口/SSR 给的封面都是 pic.hfdqcn.cn 上的加密图（content-type: binary/octet-stream，
+// 字节强加密，App 解码失败 → 超时 + 串行 repair 重试 → 封面忽有忽无、陆陆续续才出来）。
+// 真实浏览器走的是 new2.hfdqcn.cn/<原路径>.webp 明文图（保留原扩展名再追加 .webp，
+// 去掉 auth_key 签名），实测 200 image/jpeg 0.2s。这里在模块侧就转成明文地址，App 秒显。
+// 注意：只用于封面，播放地址走 absUrl()，不受影响。
+function normalizeCover(raw) {
+  var url = absUrl(raw);
+  if (url === "") return "";
+  var m = /^(https?):\/\/([^/]+)(\/[^?#]*)/i.exec(url);
+  if (!m) return url;
+  var hostName = m[2].toLowerCase();
+  if (hostName.indexOf("hfdqcn.cn") < 0 || hostName === "new2.hfdqcn.cn") return url;
+  var path = m[3];
+  if (!/\.(webp|jpeg|jpg|png|gif)$/i.test(path)) return url;
+  return m[1] + "://new2.hfdqcn.cn" + path + ".webp";
+}
+
 function asNumber(value, fallback) {
   var parsed = parseInt(String(value), 10);
   return isNaN(parsed) ? fallback : parsed;
@@ -174,7 +192,7 @@ function parseItems(data, label) {
     var extra = { categoryName: label || CHANNEL };
     var tags = normalizeTags(entry.tags);
     if (tags.length > 0) extra.tags = tags;
-    items.push(makeDrama(id, title, absUrl(entry.cover), extra));
+    items.push(makeDrama(id, title, normalizeCover(entry.cover), extra));
   }
   return items;
 }
@@ -211,7 +229,7 @@ function parseCards(body, label) {
       var score = RE_SCORE.exec(clean(scoreMatch[1]));
       if (score) extra.score = score[0];
     }
-    items.push(makeDrama(id, title, coverMatch ? absUrl(coverMatch[1]) : "", extra));
+    items.push(makeDrama(id, title, coverMatch ? normalizeCover(coverMatch[1]) : "", extra));
   }
   return items;
 }
@@ -398,8 +416,8 @@ module.exports = {
     }
     if (title === "") title = id;
 
-    var cover = absUrl(meta.cover);
-    if (cover === "" && play && play.data) cover = absUrl(play.data.poster);
+    var cover = normalizeCover(meta.cover);
+    if (cover === "" && play && play.data) cover = normalizeCover(play.data.poster);
     var description = clean(meta.description);
     if (description === "" && play && play.data) description = clean(play.data.description);
 
