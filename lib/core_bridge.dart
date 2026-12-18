@@ -1210,7 +1210,7 @@ class NativeRepository extends AppRepository {
       // 是中文/空格（local:xxx）或空（全部），直接拼接会让 beginRead 判「标记无效」。
       query.isNotEmpty
           ? 'catalog-$source-search'
-          : 'catalog-$source-$_scopeKey(category)',
+          : 'catalog-$source-${_scopeKey(category)}',
       {
         'action': 'catalog',
         'source': source,
