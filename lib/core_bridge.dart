@@ -290,6 +290,15 @@ class NativeRepository extends AppRepository {
   int _readSequence = 0;
   final _activeReads = <String, int>{};
 
+  /// 把分类 id 转成只含 [0-9a-zA-Z-_:.] 的稳定 key，供 Go native session 使用。
+  /// slug 原样保留（可读）；含中文/空格/其他字符时用其码点 hash 代替，
+  /// 保证不同分类得到不同 session、且都通过 native 的字符集校验。
+  static String _scopeKey(String value) {
+    if (value.isEmpty) return 'all';
+    if (RegExp(r'^[0-9a-zA-Z._-]+$').hasMatch(value)) return value;
+    return 'h${value.hashCode.toUnsigned(32).toRadixString(16)}';
+  }
+
   void _adminPermission() {
     if (access != null && (access!.locked || !access!.profile.admin)) {
       throw AppFailure('仅管理员可修改本机资源设置');
@@ -1191,14 +1200,26 @@ class NativeRepository extends AppRepository {
     String category = '',
     bool force = false,
   }) async => CatalogPage.fromJson(
-    await _read(query.isEmpty ? 'catalog-$source' : 'catalog-$source-search', {
-      'action': 'catalog',
-      'source': source,
-      'page': page,
-      'query': query,
-      'category': category,
-      'force': force,
-    }),
+    await _read(
+      // scope 必须带 category：同一站点的所有分类原先共用 catalog-$source 一个
+      // session，下拉刷新时 _refreshOtherFeeds 批量 reload 多个分类，后发请求
+      // 会在 Go beginRead 里 cancel 掉先发的翻页请求 → context canceled。
+      // 每个分类独立 session 后互不打断；搜索 scope 保持独立且不含 query
+      // （query 可能含中文/空格，不满足 native session 字符集校验）。
+      // category 也要清洗：Go 的 session 只收 [0-9a-zA-Z-_:.]，而分类 id 可能
+      // 是中文/空格（local:xxx）或空（全部），直接拼接会让 beginRead 判「标记无效」。
+      query.isNotEmpty
+          ? 'catalog-$source-search'
+          : 'catalog-$source-$_scopeKey(category)',
+      {
+        'action': 'catalog',
+        'source': source,
+        'page': page,
+        'query': query,
+        'category': category,
+        'force': force,
+      },
+    ),
   );
   @override
   Future<CatalogPage> cached(String source, {String category = ''}) async =>

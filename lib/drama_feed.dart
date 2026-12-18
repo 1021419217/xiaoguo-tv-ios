@@ -82,6 +82,8 @@ class DramaFeed extends ChangeNotifier {
   Future<void> loadMore() async {
     if (_loading || _loadingMore || !_hasMore) return;
     final generation = ++_generation;
+    // 翻页是独立一轮，给一次内部取消的自愈机会（reload 也重置）。
+    _cancelRetried = false;
     _loadingMore = true;
     _error = '';
     _notify();
@@ -110,14 +112,16 @@ class DramaFeed extends ChangeNotifier {
       if (generation != _generation) return;
       final text = error.toString();
       final canceled = text.contains('canceled') || text.contains('Canceled');
-      if (canceled && !more) {
-        // 内部协调取消（切源 / PageView 并发抢占），不是站点失败。
-        // 旧逻辑把 canceled 直接吞掉：error 留空 + loading 收尾 + items 空
-        // = 误报「这里还没有剧」。改为错峰自愈重试一次：release 掉本轮，
-        // 让抢占的请求先落地，再拉一次。重试仍失败则给友好错误态，绝不留空态。
+      if (canceled) {
+        // 内部协调取消（切源 / 同站其他分类批量刷新抢占 / PageView 并发），
+        // 不是站点失败。首屏和翻页都要错峰自愈重试一次；更关键的是绝不把
+        // Go 的原始错误串（context canceled）暴露给用户——那是英文、没意义，
+        // 且点「重试」又会和后台批量刷新互相抢占，看着像点了没用。
         if (!_cancelRetried) {
           _cancelRetried = true;
-          unawaited(_retryAfterCancel(generation, force: force));
+          unawaited(
+            _retryAfterCancel(generation, page: page, force: force, more: more),
+          );
           return;
         }
         _error = '网络请求被打断，请重试';
@@ -134,11 +138,15 @@ class DramaFeed extends ChangeNotifier {
   /// 再重拉一次当前页。generation 变了说明已切源，放弃这次重试。
   Future<void> _retryAfterCancel(
     int generation, {
+    required int page,
     required bool force,
+    required bool more,
   }) async {
-    await Future<void>.delayed(const Duration(milliseconds: 120));
+    await Future<void>.delayed(const Duration(milliseconds: 160));
     if (_disposed || generation != _generation) return;
-    await _fetch(generation, page: 1, force: force, more: false);
+    // 重拉被取消的那一页：翻页被取消时若固定回 page 1，会把已加载内容
+    // 顶掉、跳回顶部，体验更差；保留原 page/more 语义就能无感续上。
+    await _fetch(generation, page: page, force: force, more: more);
   }
 
   void _accept(CatalogPage page, {required bool more, required int requested}) {
