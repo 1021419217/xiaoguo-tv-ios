@@ -1388,18 +1388,10 @@ class _IndexCard extends StatelessWidget {
       version: entry.version,
       id: entry.id,
       body: [
-        if (installedVersion case final version?)
-          Text(
-            version == entry.version
-                ? '已安装 v$version'
-                : '已安装 v$version，仓库是 v${entry.version}',
-            style: TextStyle(color: colors.onSurfaceVariant),
-          ),
-        if (restoreBuiltin)
-          Text(
-            '当前使用手动安装的版本，装回内置版会解除版本锁定',
-            style: TextStyle(color: colors.onSurfaceVariant),
-          ),
+        // 卡片正文和在线页保持完全一致：只放描述 + 待恢复，不再额外塞
+        // 「已安装 vX」「装回内置版会解除版本锁定」这类说明行——它们是
+        // 这几页比在线页高出一截的根因。是否已安装、要不要恢复内置版，
+        // 右侧胶囊按钮的文案（重装 / 更新 / 恢复内置版）本身就能表达。
         if (entry.description.isNotEmpty)
           Text(entry.description, maxLines: 2, overflow: TextOverflow.ellipsis),
         if (records != null)
