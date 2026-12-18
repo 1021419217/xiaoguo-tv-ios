@@ -519,6 +519,12 @@ class _ModulesPageState extends State<ModulesPage>
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: Column(spacing: 10, children: header),
         ),
+      // 一键更新：仅当有模块可更新时显示，绿色高亮，点了先刷新索引再批量更新。
+      if (!_store.locked && _updatableModules().isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(0, 0, 0, 0),
+          child: _buildUpdateBanner(context, _updatableModules().length),
+        ),
       // 原先这里是两张整块 SettingsCard（各占一行图标+标题+副标题+箭头），
       // 加起来一百多像素高。改成一行两个按钮，节省了大部分纵向空间。
       if (!_store.locked)
@@ -594,6 +600,159 @@ class _ModulesPageState extends State<ModulesPage>
               );
             },
     );
+  }
+
+  /// 已安装模块里可更新的集合：同时看官方索引与个人仓库，个人仓库优先（在线源更新更及时）。
+  /// 跳过手动安装(pinned)与加载失败的模块，规则与单个「更新」按钮完全一致。
+  List<({SourceModule module, ModuleIndexEntry entry, bool personal})> _updatableModules() {
+    // 记录每个 id 的最新版本来自哪个仓库，批量更新时才能走对 prepare 接口。
+    // 个人仓库优先：同版本时用它（在线源更新更及时），版本更高时也用它。
+    final latest = <String, ({ModuleIndexEntry entry, bool personal})>{};
+    for (final entry in _index?.entries ?? const <ModuleIndexEntry>[]) {
+      final current = latest[entry.id];
+      if (current == null || isNewerModuleVersion(entry.version, current.entry.version)) {
+        latest[entry.id] = (entry: entry, personal: false);
+      }
+    }
+    for (final entry in _personalIndex?.entries ?? const <ModuleIndexEntry>[]) {
+      final current = latest[entry.id];
+      // 官方更高就保留官方；否则（个人更高或同版本）用个人仓库。
+      if (current == null ||
+          isNewerModuleVersion(entry.version, current.entry.version) ||
+          entry.version == current.entry.version) {
+        latest[entry.id] = (entry: entry, personal: true);
+      }
+    }
+    final result = <({SourceModule module, ModuleIndexEntry entry, bool personal})>[];
+    for (final module in _modules ?? const <SourceModule>[]) {
+      final found = latest[module.id];
+      if (found == null) continue;
+      if (_updateFor(module, found.entry) case final update?) {
+        result.add((
+          module: module,
+          entry: update,
+          personal: found.personal,
+        ));
+      }
+    }
+    return result;
+  }
+
+  /// 一键更新横幅：有更新才显示，配色跟着主题走，和设置页卡片风格一致。
+  Widget _buildUpdateBanner(BuildContext context, int count) {
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: _canInstall ? _updateAll : null,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            color: colors.primaryContainer,
+            border: Border.all(color: colors.primary.withValues(alpha: 0.25)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: colors.primary,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(
+                  Icons.system_update_rounded,
+                  color: colors.onPrimary,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    Text(
+                      '$count 个模块有新版本',
+                      style: TextStyle(
+                        color: colors.onPrimaryContainer,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
+                    ),
+                    Text(
+                      '点此一键更新全部',
+                      style: TextStyle(
+                        color: colors.onPrimaryContainer.withValues(alpha: 0.75),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.arrow_forward_ios_rounded,
+                size: 16,
+                color: colors.onPrimaryContainer.withValues(alpha: 0.7),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 一键更新：先刷新两个索引确保版本最新，列出可更新项，确认后批量安装。
+  Future<void> _updateAll() async {
+    if (!_canInstall) return;
+    _show('正在检查模块更新…');
+    await Future.wait([_loadIndex(), _loadPersonalIndex()]);
+    final updatable = _updatableModules();
+    if (updatable.isEmpty) {
+      _show('所有模块都已是最新版本');
+      return;
+    }
+    if (!mounted) return;
+    final accepted = await showBatchInstallDialog(
+      context,
+      entries: [for (final item in updatable) item.entry],
+      title: '一键更新 ${updatable.length} 个模块？',
+      message: '以下模块有新版本，将依次更新。更新失败会自动跳过，不影响其它模块。',
+    );
+    if (accepted != true || !mounted) return;
+    setState(() => _busy = true);
+    final done = <String>[];
+    final failed = <String>[];
+    try {
+      for (final item in updatable) {
+        try {
+          final entry = item.entry;
+          final module = item.personal
+              ? await _repository.preparePersonalModule(indexed: entry.id)
+              : await _repository.prepareModule(
+                  indexed: entry.id,
+                  bundled: entry.bundled,
+                );
+          final warning = await applyModuleInstall(_repository, _store, module);
+          if (warning == null) {
+            done.add(entry.name);
+          } else {
+            failed.add('${entry.name}：$warning');
+          }
+        } catch (failure) {
+          failed.add('${item.module.name}：$failure');
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+      await _refresh();
+    }
+    if (!mounted) return;
+    _show([
+      '已更新 ${done.length} 个模块',
+      if (failed.isNotEmpty) '${failed.length} 个失败：${failed.join('；')}',
+    ].join('，'));
   }
 
   Future<void> _runSpeedTest() async {
@@ -766,6 +925,17 @@ class _ModulesPageState extends State<ModulesPage>
       appBar: AppBar(
         title: const Text('模块'),
         actions: [
+          // 一键更新：带角标显示可更新数量，任何 tab 都能点。
+          if (_canInstall)
+            Badge(
+              isLabelVisible: _updatableModules().isNotEmpty,
+              label: Text('${_updatableModules().length}'),
+              child: BarButton(
+                icon: Icons.system_update_rounded,
+                tooltip: '一键更新',
+                onPressed: _updateAll,
+              ),
+            ),
           if (_tabs.index == 2 || _tabs.index == 3)
             BarButton(
               icon: Icons.refresh_rounded,
