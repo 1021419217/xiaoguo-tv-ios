@@ -111,12 +111,14 @@ class DramaFeed extends ChangeNotifier {
     } catch (error) {
       if (generation != _generation) return;
       final text = error.toString();
+      final lower = text.toLowerCase();
       final canceled = text.contains('canceled') || text.contains('Canceled');
-      if (canceled) {
-        // 内部协调取消（切源 / 同站其他分类批量刷新抢占 / PageView 并发），
-        // 不是站点失败。首屏和翻页都要错峰自愈重试一次；更关键的是绝不把
-        // Go 的原始错误串（context canceled）暴露给用户——那是英文、没意义，
-        // 且点「重试」又会和后台批量刷新互相抢占，看着像点了没用。
+      // 偶发超时（网络抖动 / 某次请求卡住）和内部取消一样属于瞬时故障：
+      // 都给一次错峰自愈、重拉当前页，不再让用户干等或反复点「重试」。
+      final timedOut = text.contains('超时') ||
+          lower.contains('timeout') ||
+          lower.contains('deadline');
+      if (canceled || timedOut) {
         if (!_cancelRetried) {
           _cancelRetried = true;
           unawaited(
@@ -124,7 +126,8 @@ class DramaFeed extends ChangeNotifier {
           );
           return;
         }
-        _error = '网络请求被打断，请重试';
+        // 自愈后仍失败给明确中文提示，绝不把 Go 的英文原始串露给用户。
+        _error = canceled ? '网络请求被打断，请重试' : '站源响应超时，请重试';
       } else {
         _error = text;
       }
@@ -161,9 +164,14 @@ class DramaFeed extends ChangeNotifier {
       ];
     }
     final failed = page.warning.isNotEmpty;
-    _next = failed ? requested : page.page + 1;
-    _hasMore = page.hasMore || failed;
-    _error = page.warning;
+    // 部分成功（拿到了条目，如"站源响应超时"但已抓到几条）时：正常推进
+    // 页码、不设阻断 error。旧逻辑把 failed 一律钉死 requested + 显示 error，
+    // 于是"只出几条→点重试→又拉同一页→再失败"，看起来像一直加载、原地打转。
+    // 只有一条都没拿到（items 为空）才算真失败，才钉死页码等用户重试。
+    final partial = page.items.isNotEmpty;
+    _next = partial ? page.page + 1 : (failed ? requested : page.page + 1);
+    _hasMore = page.hasMore || (failed && !partial);
+    _error = failed && !partial ? page.warning : '';
   }
 
   /// 用户主动刷新时把进度条保底亮满 [_minProgress]（见字段注释）。
