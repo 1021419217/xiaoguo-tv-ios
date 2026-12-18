@@ -9,6 +9,7 @@ import '../app_scope.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/glass_dialog.dart';
 import 'downloads_page.dart';
+import '../widgets/app_snack_bar.dart';
 
 /// 「去下载」：复用 AppShell 里那份下载概览与转换器，直接打开下载管理页。
 /// 不自己再 new 一个转换器，免得两个转换器抢同一集去转码。
@@ -91,12 +92,10 @@ String formatBytes(int bytes) => bytes >= 1 << 30
 void showMessage(BuildContext context, String text) {
   final accent = Theme.of(context).colorScheme.primary;
   ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
+    appSnackBar(context,
       duration: const Duration(milliseconds: 1600),
-      behavior: SnackBarBehavior.floating,
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 18),
-      backgroundColor: const Color(0xFF232320),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      measureText: text,
+      extraWidth: 28,
       content: Row(
         children: [
           Icon(Icons.check_circle_rounded, size: 18, color: accent),
@@ -123,13 +122,11 @@ Future<bool> downloadEpisodes(
   final messenger = ScaffoldMessenger.of(context);
   final accent = Theme.of(context).colorScheme.primary;
   void notify(String text, {bool error = false}) => messenger.showSnackBar(
-    SnackBar(
+    appSnackBar(context,
       // 带「去下载」时多留一点时间，够手指移过去点。
       duration: Duration(milliseconds: error ? 1600 : 3200),
-      behavior: SnackBarBehavior.floating,
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 18),
-      backgroundColor: const Color(0xFF232320),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      measureText: text,
+      extraWidth: error ? 28 : 116,
       content: Row(
         children: [
           Icon(
@@ -203,7 +200,7 @@ Future<bool> removeDownloads(
     ids,
   );
   messenger.showSnackBar(
-    SnackBar(
+    appSnackBar(context,
       duration: Duration(milliseconds: 1400),
       content: Text(
         result.failures.isEmpty

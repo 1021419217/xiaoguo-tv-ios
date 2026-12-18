@@ -5,12 +5,13 @@ import '../../models.dart';
 import '../theme/motion.dart';
 import 'focus_ring.dart';
 import 'motion/motion_widgets.dart';
+import 'app_snack_bar.dart';
 
 Future<void> _toggle(BuildContext context, LocalStore store, Drama drama) =>
     store.toggleFavorite(drama).catchError((Object failure) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+          appSnackBar(context,
             duration: Duration(milliseconds: 1400),
             content: Text('$failure'),
           ),
@@ -29,7 +30,7 @@ Future<void> quickFollow(
     await store.toggleFavorite(drama);
   } catch (failure) {
     messenger.showSnackBar(
-      SnackBar(
+      appSnackBar(context,
         duration: Duration(milliseconds: 1400),
         content: Text('$failure'),
       ),
@@ -39,7 +40,7 @@ Future<void> quickFollow(
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(
-      SnackBar(
+      appSnackBar(context,
         duration: Duration(milliseconds: 1400),
         persist: false,
         content: Text(
@@ -51,7 +52,7 @@ Future<void> quickFollow(
               .toggleFavorite(drama)
               .catchError(
                 (Object failure) => messenger.showSnackBar(
-                  SnackBar(
+                  appSnackBar(context,
                     duration: Duration(milliseconds: 1400),
                     content: Text('$failure'),
                   ),

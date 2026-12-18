@@ -7,6 +7,7 @@ import '../settings/settings_rows.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/motion/motion_widgets.dart';
 import 'users_view.dart';
+import '../widgets/app_snack_bar.dart';
 
 class UnlockPage extends StatefulWidget {
   const UnlockPage({super.key, required this.store});
@@ -32,7 +33,7 @@ class _UnlockPageState extends State<UnlockPage> {
     }
     if (message != null && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+        appSnackBar(context,
           duration: Duration(milliseconds: 1400),
           content: Text(message),
         ),

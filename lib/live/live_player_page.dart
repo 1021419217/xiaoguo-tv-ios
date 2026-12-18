@@ -9,6 +9,7 @@ import 'live_playback.dart';
 import 'live_repository.dart';
 import 'live_sources.dart';
 import 'live_store.dart';
+import '../ui/widgets/app_snack_bar.dart';
 
 /// 直播全屏播放页。
 ///
@@ -178,7 +179,7 @@ class _LivePlayerPageState extends State<LivePlayerPage> {
     final wasFavourite = widget.store.isFavourite(channel.key);
     unawaited(widget.store.toggleFavourite(channel));
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(
+      appSnackBar(context,
         duration: const Duration(milliseconds: 1200),
         content: Text(wasFavourite ? '已取消收藏' : '已收藏'),
       ),

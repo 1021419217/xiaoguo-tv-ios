@@ -238,3 +238,26 @@ fs.readdirSync('xiaoguo-tv-ios/modules').forEach(id=>{
 - 所有 GitHub 操作（push / sync / build）都要带重试，`ECONNRESET` 是常态
 - 构建失败先看是**编译失败**还是**脚本连不上 GitHub**——两者处理方式完全不同
 - 个人模块索引走 `jsDelivr @latest`（无配额、实时），**不要**把 GitHub API 放第一位（未认证 60 次/小时，连点刷新就 403，然后掉进 12 小时缓存）
+
+## 界面铁律：提示条必须贴合文案宽度（2026-12-19 用户明确要求）
+
+**事故**：全局 `SnackBarThemeData` 是 floating 且不设 `width`，不传 `width` 的 `SnackBar` 会被撑成整行宽（屏宽 − 32）；短文案（「已更新 3 个模块」「已复制」「缓存已清理」…）两侧留下大片黑底留白，用户明确表示"最讨厌这种表现形式"。
+
+### 规矩
+
+1. **禁止再直接写 `SnackBar(...)`**（`const SnackBar(` 也不行）。底部提示一律走 `lib/ui/widgets/app_snack_bar.dart` 的 `appSnackBar(context, content: ...)`：
+   ```dart
+   ScaffoldMessenger.of(context).showSnackBar(
+     appSnackBar(context, content: Text('已复制'), duration: ...),
+   );
+   ```
+2. 助手按主题同样的字体实测单行文字宽，胶囊宽 = 文字宽 + 48（左右内边距 16×2 + 余量 8×2）；超长文案回退整屏宽（−32）自然换行；文字居中。
+3. 自定义 `content`（带图标/按钮的 Row）必须传 `measureText:`（纯文案）和 `extraWidth:`（图标/按钮额外宽），否则会被当未知内容按 160 宽估算。
+4. 带 `action:`（如「撤销」）时助手已自动加动作宽度并保持同行，不折行。
+5. 不要再给 SnackBar 单独设 `margin` / `behavior: floating`（与 `width` 互斥或重复主题）；背景/圆角/描边统一由 `appTheme` 的 `snackBarTheme` 决定。
+6. 新代码若需要新的提示样式，先改 `appSnackBar`，全 App 一起生效，不要单点特例。
+
+### 自动兜底
+
+- `audit_feature_loss.mjs` 全局扫描远程 `lib/**/*.dart`：除 `lib/ui/widgets/app_snack_bar.dart` 外出现裸 `SnackBar(` 构造即 FAIL。
+- 已把 `3.8.8+208` 前全部 24 个文件的 SnackBar 调用统一换成 `appSnackBar`。

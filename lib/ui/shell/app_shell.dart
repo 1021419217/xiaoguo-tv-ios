@@ -24,6 +24,7 @@ import '../widgets/focus_ring.dart';
 import '../widgets/motion/motion_widgets.dart';
 import '../widgets/source_bar.dart';
 import '../../haptics.dart';
+import '../widgets/app_snack_bar.dart';
 
 enum AppTab {
   explore('发现', Icons.explore_outlined, Icons.explore),
@@ -279,7 +280,7 @@ class _AppShellState extends State<AppShell>
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        const SnackBar(content: Text('再按一次返回退出应用'), duration: window),
+        appSnackBar(context, content: Text('再按一次返回退出应用'), duration: window),
       );
   }
 

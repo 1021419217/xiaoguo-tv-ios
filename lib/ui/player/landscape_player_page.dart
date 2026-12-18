@@ -30,6 +30,7 @@ import 'player_video.dart';
 import 'swipe_controls.dart';
 import 'window_fullscreen.dart';
 import '../../haptics.dart';
+import '../widgets/app_snack_bar.dart';
 
 enum _Panel { episodes, settings, speed, quality, fit }
 
@@ -385,7 +386,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
     if (!mounted) return;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(const SnackBar(content: Text('播放偏好未能保存，请重试')));
+    ).showSnackBar(appSnackBar(context, content: Text('播放偏好未能保存，请重试')));
   }
 
   Future<void> _change(Future<void> Function() change) async {

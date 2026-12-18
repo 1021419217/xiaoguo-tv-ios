@@ -9,6 +9,7 @@ import '../core_bridge.dart';
 import '../local_store.dart';
 import 'app_scope.dart';
 import 'widgets/glass_dialog.dart';
+import 'widgets/app_snack_bar.dart';
 
 var _checked = false;
 const _manualCooldown = Duration(seconds: 30);
@@ -66,7 +67,7 @@ Future<void> checkUpdateManually(BuildContext context) async {
     }
   } catch (failure) {
     messenger.showSnackBar(
-      SnackBar(
+      appSnackBar(context,
         duration: Duration(milliseconds: 1400),
         content: Text(
           failure is AppFailure ? '检查更新失败：$failure' : '检查更新失败，请稍后再试',
@@ -77,7 +78,7 @@ Future<void> checkUpdateManually(BuildContext context) async {
   }
   if (update == null) {
     messenger.showSnackBar(
-      const SnackBar(
+      appSnackBar(context,
         duration: Duration(milliseconds: 1400),
         content: Text('已是最新版本'),
       ),
@@ -132,7 +133,7 @@ Future<void> _openRelease(BuildContext context, String url) async {
   await Clipboard.setData(ClipboardData(text: url));
   if (context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+      appSnackBar(context,
         duration: Duration(milliseconds: 1400),
         content: Text('无法打开浏览器，链接已复制'),
       ),

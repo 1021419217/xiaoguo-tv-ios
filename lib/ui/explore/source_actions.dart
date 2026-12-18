@@ -6,6 +6,7 @@ import '../search/search_page.dart';
 import '../modules/modules_page.dart';
 import '../shell/app_shell.dart';
 import '../widgets/choice_panel.dart';
+import '../widgets/app_snack_bar.dart';
 
 Future<void> pickSource(BuildContext anchor, LocalStore store) async {
   final value = await showChoicePanel<String>(
@@ -31,7 +32,7 @@ Future<void> pickSource(BuildContext anchor, LocalStore store) async {
   } catch (_) {
     if (!anchor.mounted) return;
     ScaffoldMessenger.maybeOf(anchor)?.showSnackBar(
-      const SnackBar(
+      appSnackBar(anchor, 
         duration: Duration(milliseconds: 1400),
         content: Text('未能切换站源，请重试'),
       ),

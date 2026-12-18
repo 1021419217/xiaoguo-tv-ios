@@ -30,6 +30,7 @@ import '../widgets/status_view.dart';
 import 'author_page.dart';
 import '../widgets/glass_dialog.dart';
 import '../../haptics.dart';
+import '../widgets/app_snack_bar.dart';
 
 class _Metrics {
   const _Metrics({
@@ -280,7 +281,7 @@ class _DetailPageState extends State<DetailPage> {
     await details.load();
     if (!mounted || details.error == null || details.episodes.isEmpty) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
+      appSnackBar(context,
         duration: Duration(milliseconds: 1400),
         content: Text(details.error!),
       ),
@@ -1726,7 +1727,7 @@ class _DetailPageState extends State<DetailPage> {
     await Clipboard.setData(ClipboardData(text: value));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
+      appSnackBar(context,
         duration: const Duration(milliseconds: 1400),
         content: Text('已复制 $value'),
       ),
@@ -2050,7 +2051,7 @@ class _DetailPageState extends State<DetailPage> {
 
   void _say(String text) {
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(
+      appSnackBar(context,
         duration: const Duration(milliseconds: 1600),
         content: Text(text),
       ),

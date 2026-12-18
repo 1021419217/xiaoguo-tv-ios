@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../diary_service.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/status_view.dart';
+import '../widgets/app_snack_bar.dart';
 
 final _failure = RegExp('err|fail|exception|异常|失败', caseSensitive: false);
 
@@ -55,7 +56,7 @@ class _DiaryViewState extends State<DiaryView> {
     await Clipboard.setData(ClipboardData(text: DiaryService.fullText));
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        appSnackBar(context,
           duration: Duration(milliseconds: 1400),
           content: Text('日记已复制'),
         ),

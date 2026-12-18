@@ -32,6 +32,7 @@ import '../widgets/status_view.dart';
 import 'source_actions.dart';
 import '../widgets/cover_backdrop.dart';
 import '../../haptics.dart';
+import '../widgets/app_snack_bar.dart';
 
 class ExplorePage extends StatefulWidget {
   const ExplorePage({super.key, required this.store});
@@ -663,7 +664,7 @@ class ExplorePageState extends State<ExplorePage> {
 
   void _tell(String text) {
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(
+      appSnackBar(context,
         duration: const Duration(milliseconds: 1800),
         content: Text(text),
       ),

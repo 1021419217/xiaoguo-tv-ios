@@ -25,6 +25,7 @@ import 'diary_view.dart';
 import 'settings_rows.dart';
 import 'storage_view.dart';
 import '../widgets/glass_dialog.dart';
+import '../widgets/app_snack_bar.dart';
 
 enum SettingsGroup {
   appearance('外观', Icons.palette_outlined),
@@ -629,7 +630,7 @@ class SettingsSection extends StatelessWidget {
     await Clipboard.setData(ClipboardData(text: url));
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        appSnackBar(context,
           duration: Duration(milliseconds: 1400),
           content: Text('无法打开浏览器，链接已复制'),
         ),
@@ -702,7 +703,7 @@ class _BackupCardState extends State<_BackupCard> {
     }
     if (message != null && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+        appSnackBar(context,
           duration: Duration(milliseconds: 1400),
           content: Text(message),
         ),
@@ -762,7 +763,7 @@ class _RenderingTileState extends State<_RenderingTile> {
     if (accepted != true || !mounted) return;
     if (!await AppDevice.setCompatibleRendering(enabled) && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        appSnackBar(context,
           duration: Duration(milliseconds: 1400),
           content: Text('兼容渲染模式未能保存，请重试'),
         ),

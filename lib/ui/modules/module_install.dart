@@ -6,6 +6,7 @@ import '../../models.dart';
 import '../../source_modules.dart';
 import '../app_scope.dart';
 import '../widgets/glass_dialog.dart';
+import '../widgets/app_snack_bar.dart';
 
 Future<String?> applyModuleInstall(
   AppRepository repository,
@@ -113,7 +114,7 @@ Future<void> offerRestoredModules(
     ];
   } catch (failure) {
     messenger.showSnackBar(
-      SnackBar(content: Text('无法读取模块仓库，备份里的模块未安装：$failure')),
+      appSnackBar(context, content: Text('无法读取模块仓库，备份里的模块未安装：$failure')),
     );
     return;
   }
@@ -128,14 +129,14 @@ Future<void> offerRestoredModules(
     ].join(''),
   );
   if (accepted != true) return;
-  messenger.showSnackBar(SnackBar(content: Text('正在安装 ${entries.length} 个模块')));
+  messenger.showSnackBar(appSnackBar(context, content: Text('正在安装 ${entries.length} 个模块')));
   final summary = await installIndexedModules(
     repository,
     store,
     entries,
     enable: false,
   );
-  messenger.showSnackBar(SnackBar(content: Text(summary)));
+  messenger.showSnackBar(appSnackBar(context, content: Text(summary)));
 }
 
 /// 批量安装确认：磨砂玻璃 + 可滚动清单，长列表不会把弹窗顶爆。

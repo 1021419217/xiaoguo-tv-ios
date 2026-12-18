@@ -26,6 +26,7 @@ import '../widgets/focus_ring.dart';
 import '../widgets/form_text_field.dart';
 import '../widgets/group_card.dart';
 import '../widgets/glass_dialog.dart';
+import '../widgets/app_snack_bar.dart';
 
 class ModulesPage extends StatefulWidget {
   const ModulesPage({super.key, required this.store});
@@ -233,7 +234,7 @@ class _ModulesPageState extends State<ModulesPage>
     if (messenger == null) return;
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
-      SnackBar(
+      appSnackBar(context,
         duration: const Duration(seconds: 3),
         content: Text(
           failure == null
@@ -309,17 +310,18 @@ class _ModulesPageState extends State<ModulesPage>
         .length;
   }
 
+  /// 底部提示条：统一走 appSnackBar（按文案宽度收窄，禁止拉满整行）。
   void _show(String message) {
-    if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(
-        SnackBar(
-          content: Text(message),
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        appSnackBar(
+          context,
+          content: Text(message, textAlign: TextAlign.center),
           duration: const Duration(milliseconds: 800),
         ),
       );
-    }
   }
 
   Future<void> _run(Future<void> Function() work) async {

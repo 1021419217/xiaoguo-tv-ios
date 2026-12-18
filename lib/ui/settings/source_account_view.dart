@@ -12,6 +12,7 @@ import '../app_scope.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/form_text_field.dart';
 import '../widgets/glass_dialog.dart';
+import '../widgets/app_snack_bar.dart';
 
 String _resolveSourceName(String source, String? sourceName) {
   final given = sourceName?.trim() ?? '';
@@ -109,7 +110,7 @@ class _SourceAccountButtonState extends State<SourceAccountButton> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('$failure')));
+        ).showSnackBar(appSnackBar(context, content: Text('$failure')));
       }
     } finally {
       if (mounted && widget.source == source) setState(() => _busy = false);
@@ -365,7 +366,7 @@ class _SourceLoginDialogState extends State<_SourceLoginDialog> {
     if (mounted) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('无法打开浏览器，链接已复制')));
+      ).showSnackBar(appSnackBar(context, content: Text('无法打开浏览器，链接已复制')));
     }
   }
 

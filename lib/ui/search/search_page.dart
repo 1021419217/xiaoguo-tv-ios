@@ -22,6 +22,7 @@ import '../widgets/motion/motion_widgets.dart';
 import '../widgets/search_field.dart';
 import '../widgets/status_view.dart';
 import '../../haptics.dart';
+import '../widgets/app_snack_bar.dart';
 
 class SearchPage extends StatefulWidget {
   const SearchPage({
@@ -145,7 +146,7 @@ class _SearchPageState extends State<SearchPage> {
 
   void _tell(String text) {
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(
+      appSnackBar(context,
         duration: const Duration(milliseconds: 1800),
         content: Text(text),
       ),

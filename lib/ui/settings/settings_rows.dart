@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_scope.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/group_card.dart';
+import '../widgets/app_snack_bar.dart';
 
 bool settingsSplit(BuildContext context) =>
     switch (AppScope.formFactorOf(context)) {
@@ -18,7 +19,7 @@ Future<void> saveSetting(
 ) => change().catchError((Object failure) {
   if (context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
+      appSnackBar(context,
         duration: Duration(milliseconds: 1400),
         content: Text('$failure'),
       ),

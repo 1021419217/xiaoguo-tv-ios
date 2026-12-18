@@ -14,6 +14,7 @@ import '../widgets/group_card.dart';
 import 'settings_rows.dart';
 import 'source_account_view.dart';
 import '../widgets/glass_dialog.dart';
+import '../widgets/app_snack_bar.dart';
 
 /// 站源管理：开关、拖动排序、删除、测速。
 ///
@@ -399,7 +400,7 @@ class _ChallengeAccountCardState extends State<_ChallengeAccountCard> {
   void _say(String text) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(text), behavior: SnackBarBehavior.floating),
+      appSnackBar(context, content: Text(text)),
     );
   }
 

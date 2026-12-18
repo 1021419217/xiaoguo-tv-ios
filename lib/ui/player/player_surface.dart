@@ -25,6 +25,7 @@ import 'player_status.dart';
 import 'player_video.dart';
 import 'swipe_controls.dart';
 import '../../haptics.dart';
+import '../widgets/app_snack_bar.dart';
 
 String formatClock(Duration value) {
   final seconds = value.inSeconds;
@@ -305,7 +306,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('播放偏好未能保存，请重试')));
+      ).showSnackBar(appSnackBar(context, content: Text('播放偏好未能保存，请重试')));
     }
   }
 
@@ -1276,7 +1277,7 @@ class _PlaybackFailureState extends State<PlaybackFailure> {
       if (!mounted) return;
       if (solved == null) {
         messenger?.showSnackBar(
-          const SnackBar(content: Text('没有拿到通行 cookie，可以再点一次「去验证」')),
+          appSnackBar(context, content: Text('没有拿到通行 cookie，可以再点一次「去验证」')),
         );
         return;
       }
@@ -1303,7 +1304,7 @@ class _PlaybackFailureState extends State<PlaybackFailure> {
       if (!mounted) return;
       if (primed > 0) {
         messenger?.showSnackBar(
-          SnackBar(content: Text('已载入 $primed 页，正在重试播放…')),
+          appSnackBar(context, content: Text('已载入 $primed 页，正在重试播放…')),
         );
       }
       await session.retry();

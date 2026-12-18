@@ -17,6 +17,7 @@ import 'playback_handle.dart';
 import 'player_status.dart';
 import 'player_surface.dart';
 import 'player_video.dart';
+import '../widgets/app_snack_bar.dart';
 
 enum _Menu { speed, quality, fit }
 
@@ -230,7 +231,7 @@ class _TelevisionPlayerPageState extends State<TelevisionPlayerPage>
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        appSnackBar(context,
           duration: Duration(milliseconds: 1400),
           content: Text('播放偏好未能保存，请重试'),
         ),

@@ -10,6 +10,7 @@ import '../widgets/group_card.dart';
 import 'settings_rows.dart';
 import 'storage_view.dart';
 import '../widgets/glass_dialog.dart';
+import '../widgets/app_snack_bar.dart';
 
 class DataCard extends StatefulWidget {
   const DataCard({super.key, required this.store, required this.onCleared});
@@ -46,7 +47,7 @@ class _DataCardState extends State<DataCard> {
     await saveSetting(context, () async {
       await AppScope.of(context).repository.clearCache();
       CoverLoader.invalidate();
-      messenger.showSnackBar(const SnackBar(content: Text('缓存已清理')));
+      messenger.showSnackBar(appSnackBar(context, content: Text('缓存已清理')));
     });
     if (!mounted) return;
     setState(() => _clearing = false);
@@ -102,7 +103,7 @@ class _DataCardState extends State<DataCard> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('$failure')));
+        ).showSnackBar(appSnackBar(context, content: Text('$failure')));
       }
       return;
     }

@@ -6,6 +6,7 @@ import '../app_build.dart';
 import '../local_store.dart';
 import 'app_scope.dart';
 import 'widgets/focus_ring.dart';
+import 'widgets/app_snack_bar.dart';
 
 const termsVersion = 2;
 const _clauses = [
@@ -65,7 +66,7 @@ class _TermsPageState extends State<TermsPage> {
       if (!mounted) return;
       setState(() => _busy = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+        appSnackBar(context,
           duration: Duration(milliseconds: 1400),
           content: Text('保存失败：$failure'),
         ),
