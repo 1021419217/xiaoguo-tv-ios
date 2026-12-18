@@ -73,7 +73,8 @@ SnackBar appSnackBar(
 
   return SnackBar(
     width: width,
-    duration: duration,
+    // SnackBar.duration 是非空参数（默认 4 秒），可空的入参在这里回退到默认值。
+    duration: duration ?? const Duration(milliseconds: 4000),
     content: content,
     action: action,
     persist: persist,
