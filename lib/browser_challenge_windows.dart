@@ -286,28 +286,30 @@ class WindowsBrowserChallenge {
   ///
   /// 旧实现每次都 Page.navigate 到目标页并死等 readyState=complete，
   /// 91porn 这类站的视频/广告资源多，`complete` 迟迟不到 → 软件一直转圈。
+  /// 取页：导航到目标 URL 后直接读渲染好的 outerHTML。
+  ///
+  /// 关键教训（实测）：早先用「页面内 fetch(url)」取原文是想快，
+  /// 但它是一次**额外的网络请求**，会被 Cloudflare 随机拦成 403 → 模块拿到空 HTML
+  /// → 播放报「没有找到播放地址」，表现成时好时坏、刷新一下又好。
+  /// 现在只导航一次，屏蔽图片/视频/字体等资源避免等 complete 转圈，
+  /// 页面脱离挑战态就读 outerHTML（实测 879ms / 75KB / 含 vbG 播放令牌）。
   Future<String?> fetch(String url, String host) async {
     try {
       await _ensure();
-
-      // 快路径：常驻页面已在该站**且没停在挑战页** → 页面内 fetch 带 cookie 取原文。
-      // 关键：当前页若是「请稍候…」挑战页，页面内 fetch 会被 CF 判 403（实测），
-      // 必须走慢路径重新导航推进挑战，不能在这里白取一次。
-      final currentUrl = await _evalString('location.href');
-      final currentTitle = await _evalString('document.title');
-      if (_sameSite(currentUrl, host) && !_looksLikeChallenge(currentTitle)) {
-        final html = await _pageFetch(url);
-        if (html.isNotEmpty && !_htmlLooksLikeChallenge(html)) return html;
-      }
-
-      // 慢路径：首次/跨站/当前页在挑战态 → 导航一次建立同源上下文并推进挑战。
-      // 不等 readyState=complete（视频/广告会拖到几十秒），只要页面同源、
-      // 脱离挑战态就用页面内 fetch 取原文——和 iOS waitAndFetch 同口径。
+      // 屏蔽图片/媒体/字体/CSS：只加载 HTML，避免 91 的视频/广告拖到
+      // readyState=complete 迟迟不到（这是早期「一直转圈」的根因）。
+      await _cdp('Network.enable');
+      await _cdp('Network.setBlockedURLs', {
+        'urls': [
+          '*.png', '*.jpg', '*.jpeg', '*.gif', '*.webp', '*.svg',
+          '*.mp4', '*.m3u8', '*.webm', '*.woff', '*.woff2', '*.ttf', '*.css',
+        ],
+      });
       await _cdp('Page.navigate', {'url': url});
       final deadline = DateTime.now().add(const Duration(seconds: 60));
       var lastNavigate = DateTime.now();
       while (DateTime.now().isBefore(deadline)) {
-        await Future.delayed(const Duration(milliseconds: 500));
+        await Future.delayed(const Duration(milliseconds: 300));
         try {
           final currentUrl = await _evalString('location.href');
           final title = await _evalString('document.title');
@@ -315,30 +317,26 @@ class WindowsBrowserChallenge {
           if (!_sameSite(currentUrl, host) ||
               loading == 'loading' ||
               _looksLikeChallenge(title)) {
-            // 挑战页卡住超过 8 秒没推进，重新导航一次给 CF 挑战新的机会。
-            if (DateTime.now().difference(lastNavigate).inSeconds >= 8) {
+            // 挑战页卡住超过 6 秒没推进，重新导航一次给 CF 挑战新的机会。
+            if (DateTime.now().difference(lastNavigate).inSeconds >= 6) {
               await _cdp('Page.navigate', {'url': url});
               lastNavigate = DateTime.now();
             }
             continue;
           }
-          final html = await _pageFetch(url);
+          final html = await _evalString('document.documentElement.outerHTML');
           if (html.isNotEmpty && !_htmlLooksLikeChallenge(html)) return html;
         } catch (_) {}
       }
       return null;
     } catch (_) {
       return null;
+    } finally {
+      // 恢复资源加载：同一浏览器还要用于其他页面，别一直屏蔽。
+      try {
+        await _cdp('Network.setBlockedURLs', {'urls': <String>[]});
+      } catch (_) {}
     }
-  }
-
-  /// 在页面上下文执行 fetch，带同源 cookie，只取原始文本（不渲染、不加载资源）。
-  Future<String> _pageFetch(String url) async {
-    final encoded = jsonEncode(url);
-    final expression = '(async()=>{try{const r=await fetch($encoded,'
-        '{credentials:"include",cache:"no-store"});return await r.text();}'
-        'catch(e){return "";}})()';
-    return _evalString(expression);
   }
 
   /// 当前页面与目标主机是否同源（含 www / 子域）。
