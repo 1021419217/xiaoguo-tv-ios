@@ -24,6 +24,7 @@ class WindowsBrowserChallenge {
 
   Process? _process;
   WebSocket? _ws;
+  int? _windowId;
   int _nextId = 0;
   final Map<int, Completer<Map<String, dynamic>>> _pending = {};
   Future<void>? _connecting;
@@ -127,9 +128,11 @@ class WindowsBrowserChallenge {
         },
         onDone: () {
           _ws = null;
+          _windowId = null;
         },
         onError: (_) {
           _ws = null;
+          _windowId = null;
         },
       );
       unawaited(_cdp('Page.enable').catchError((_) => <String, dynamic>{}));
@@ -171,6 +174,13 @@ class WindowsBrowserChallenge {
       '--disable-features=msEdgeFirstRunExperience,msEdgeSidebarV2',
       '--disable-background-mode',
       '--window-size=1120,780',
+      // 默认落在屏幕外：抓页（webFetch）全程不可见，不再每开一个新视频就弹浏览器窗口；
+      // 只有手动「去验证」时才用 CDP 把窗口临时挪回屏幕内。
+      '--window-position=-32000,-32000',
+      // 窗口在屏外/失焦时也保持全速，避免隐藏抓页被节流拖到超时。
+      '--disable-background-timer-throttling',
+      '--disable-backgrounding-occluded-windows',
+      '--disable-renderer-backgrounding',
       '--app=about:blank',
     ]);
     _process = process;
@@ -183,6 +193,48 @@ class WindowsBrowserChallenge {
       await Future.delayed(const Duration(milliseconds: 400));
     }
     throw StateError('浏览器启动超时，请重试');
+  }
+
+  Future<int?> _windowIdValue() async {
+    if (_windowId != null) return _windowId;
+    try {
+      final result = await _cdp('Browser.getWindowForTarget');
+      final id = result['windowId'];
+      if (id is int) {
+        _windowId = id;
+        return id;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// 抓页时浏览器窗口全程待在屏幕外（用户看不到任何窗口弹出）；
+  /// 手动「去验证」时再临时挪回屏幕内，让用户能看清页面、必要时点一下挑战。
+  Future<void> _setWindowVisible(bool visible) async {
+    try {
+      final windowId = await _windowIdValue();
+      if (windowId == null) return;
+      if (visible) {
+        await _cdp('Browser.setWindowBounds', {
+          'windowId': windowId,
+          'bounds': {'windowState': 'normal'},
+        });
+        await _cdp('Browser.setWindowBounds', {
+          'windowId': windowId,
+          'bounds': {'left': 120, 'top': 100, 'width': 1120, 'height': 780},
+        });
+      } else {
+        await _cdp('Browser.setWindowBounds', {
+          'windowId': windowId,
+          'bounds': {
+            'left': -32000,
+            'top': -32000,
+            'width': 1120,
+            'height': 780,
+          },
+        });
+      }
+    } catch (_) {}
   }
 
   Future<Map<String, dynamic>> _cdp(
@@ -243,6 +295,8 @@ class WindowsBrowserChallenge {
   Future<({String cookie, String userAgent})?> solve(String url, String host) async {
     try {
       await _ensure();
+      // 手动验证：临时把窗口挪回屏幕，用户能看到页面（必要时可点一下 CF 挑战）。
+      await _setWindowVisible(true);
       await _cdp('Page.navigate', {'url': url});
       final deadline = DateTime.now().add(const Duration(minutes: 4));
       while (DateTime.now().isBefore(deadline)) {
@@ -268,13 +322,17 @@ class WindowsBrowserChallenge {
       return null;
     } catch (_) {
       return null;
+    } finally {
+      await _setWindowVisible(false);
     }
   }
 
   /// 用同一台浏览器打开 url 并取渲染后的 HTML（与验证同 profile、同 cookie、同指纹）。
+  /// 全程在屏幕外进行：用户不会看到浏览器窗口，每开一个新视频也能静默加载。
   Future<String?> fetch(String url, String host) async {
     try {
       await _ensure();
+      await _setWindowVisible(false);
       await _cdp('Page.navigate', {'url': url});
       final deadline = DateTime.now().add(const Duration(seconds: 60));
       while (DateTime.now().isBefore(deadline)) {
