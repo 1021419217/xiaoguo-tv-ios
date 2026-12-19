@@ -157,6 +157,9 @@ class _SettingsPageState extends State<SettingsPage> {
   );
   final _groupFocus = [for (final _ in SettingsGroup.values) FocusNode()];
   final _accountFocus = FocusNode(debugLabel: 'settings-source-accounts');
+  final _modulesFocus = FocusNode(debugLabel: 'settings-modules');
+  final _historyFocus = FocusNode(debugLabel: 'settings-history');
+  final _downloadsFocus = FocusNode(debugLabel: 'settings-downloads');
   late var _group = widget.initialGroup;
   _Subpage? _subpage;
   FocusNode? _opener;
@@ -180,6 +183,9 @@ class _SettingsPageState extends State<SettingsPage> {
       node.dispose();
     }
     _accountFocus.dispose();
+    _modulesFocus.dispose();
+    _historyFocus.dispose();
+    _downloadsFocus.dispose();
     super.dispose();
   }
 
@@ -618,33 +624,82 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  List<Widget> _groupItems(bool television) => [
-    for (final group in SettingsGroup.values)
+  /// 与手机端设置页一致：内容（历史/下载管理）、常用（模块/站源账号/诊断）、其余分组。
+  /// 旧版桌面侧栏直接罗列枚举：模块那组还叫「站源」且内容为空（SettingsSection 无该分支），
+  /// 也没有「模块」页面入口，导致电脑端找不到模块管理。
+  List<Widget> _groupItems(bool television) {
+    Widget entry(String key, String label, FocusNode node, VoidCallback onTap) =>
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: _GroupItem(
+            key: ValueKey(key),
+            label: label,
+            selected: false,
+            focusNode: node,
+            autofocus: false,
+            onTap: onTap,
+            onFocus: null,
+          ),
+        );
+    void openFull(WidgetBuilder builder) => openPage<void>(context, builder);
+    return [
+      if (widget.historyPage != null)
+        entry(
+          'settings-history',
+          '历史',
+          _historyFocus,
+          () => openFull(widget.historyPage!),
+        ),
+      if (widget.downloadsPage != null)
+        entry(
+          'settings-downloads',
+          '下载管理',
+          _downloadsFocus,
+          () => openFull(widget.downloadsPage!),
+        ),
+      entry(
+        'settings-modules',
+        '模块',
+        _modulesFocus,
+        () => openFull((_) => ModulesPage(store: widget.store)),
+      ),
+      entry(
+        'settings-source-accounts',
+        '站源账号',
+        _accountFocus,
+        _openSourceAccounts,
+      ),
       Padding(
         padding: const EdgeInsets.only(top: 4),
         child: _GroupItem(
-          key: ValueKey('settings-${group.name}'),
-          label: group.label,
-          selected: group == _group,
-          focusNode: _groupFocus[group.index],
-          autofocus: television && group == _group,
-          onTap: () => _select(group),
-          onFocus: television ? () => _select(group) : null,
+          key: const ValueKey('settings-diagnostics'),
+          label: SettingsGroup.diagnostics.label,
+          selected: _group == SettingsGroup.diagnostics,
+          focusNode: _groupFocus[SettingsGroup.diagnostics.index],
+          autofocus: television && _group == SettingsGroup.diagnostics,
+          onTap: () => _select(SettingsGroup.diagnostics),
+          onFocus: television
+              ? () => _select(SettingsGroup.diagnostics)
+              : null,
         ),
       ),
-    Padding(
-      padding: const EdgeInsets.only(top: 4),
-      child: _GroupItem(
-        key: const ValueKey('settings-source-accounts'),
-        label: '站源账号',
-        selected: false,
-        focusNode: _accountFocus,
-        autofocus: false,
-        onTap: _openSourceAccounts,
-        onFocus: null,
-      ),
-    ),
-  ];
+      for (final group in SettingsGroup.values)
+        if (group != SettingsGroup.modules &&
+            group != SettingsGroup.diagnostics)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: _GroupItem(
+              key: ValueKey('settings-${group.name}'),
+              label: group.label,
+              selected: group == _group,
+              focusNode: _groupFocus[group.index],
+              autofocus: television && group == _group,
+              onTap: () => _select(group),
+              onFocus: television ? () => _select(group) : null,
+            ),
+          ),
+    ];
+  }
 
   Widget _detail(bool television) {
     final subpage = _subpage;
