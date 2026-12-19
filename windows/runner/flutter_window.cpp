@@ -1,6 +1,7 @@
 #include "flutter_window.h"
 
 #include <commctrl.h>
+#include <imm.h>
 
 #include <algorithm>
 #include <cmath>
@@ -118,6 +119,13 @@ bool FlutterWindow::OnCreate() {
         }
         if (call.method_name() == "windowFrame") {
           result->Success(WindowFrame());
+          return;
+        }
+        if (call.method_name() == "resetIme") {
+          // 输入框获得焦点时由 Dart 调用：恢复默认输入法上下文，
+          // 规避 Flutter 3.47 Windows 候选框不弹出的问题（flutter#190042）。
+          ::ImmAssociateContextEx(GetHandle(), nullptr, IACE_DEFAULT);
+          result->Success();
           return;
         }
         if (call.method_name() == "setWindowFrame") {
@@ -352,6 +360,13 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  // Flutter 3.47 Windows IME workaround (flutter#190042):
+  // 窗口重新获得焦点后，输入法的组合上下文会失效——点搜索框时不弹候选词、
+  // 只能用系统默认英文输入，要手动切输入法。恢复窗口默认输入法上下文即可。
+  if (message == WM_SETFOCUS) {
+    ::ImmAssociateContextEx(hwnd, nullptr, IACE_DEFAULT);
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =

@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../app_device.dart';
 import '../../native_text_input.dart';
 import '../app_scope.dart';
 import 'letter_keyboard.dart';
@@ -78,6 +81,9 @@ class SearchField extends StatelessWidget {
               autofocus: autofocus,
               onChanged: onChanged,
               onSubmitted: onSubmitted,
+              // Windows 上点搜索框时恢复输入法上下文，让微信输入法/微软拼音
+              // 的候选框正常弹出（Flutter 3.47 IME bug，flutter#190042）。
+              onTap: () => unawaited(AppDevice.resetIme()),
               textInputAction: TextInputAction.search,
               style: const TextStyle(fontSize: 14),
               decoration: decoration,

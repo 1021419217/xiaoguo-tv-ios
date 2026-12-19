@@ -14,6 +14,19 @@ class AppDevice {
   final String version;
   static const channel = MethodChannel('duanju/device');
 
+  /// Windows：输入框获得焦点时恢复默认输入法上下文。
+  /// 规避 Flutter 3.47 的 IME bug（flutter#190042）：窗口重新获得焦点后
+  /// 候选框不弹出、只能用系统默认英文输入，用户被迫频繁切换输入法。
+  /// 只在 Windows 调用，其他平台静默返回。
+  static Future<void> resetIme() async {
+    if (defaultTargetPlatform != TargetPlatform.windows) return;
+    try {
+      await channel.invokeMethod<void>('resetIme');
+    } catch (_) {
+      // 老包原生没有该方法时静默忽略。
+    }
+  }
+
   /// 切页轻震：iOS 走原生 UIImpactFeedbackGenerator(.soft)，比 Flutter
   /// 内置 selectionClick（UISelectionFeedbackGenerator）更柔、更短；
   /// 原生不可用时回退内置。抖音/上游同款"轻一下不打扰"的触感。

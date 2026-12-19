@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../app_device.dart';
 import '../../native_text_input.dart';
 import '../app_scope.dart';
 
@@ -54,6 +57,8 @@ class FormTextField extends StatelessWidget {
             if (maxLength != null) LengthLimitingTextInputFormatter(maxLength),
           ],
           onSubmitted: onSubmitted,
+          // Windows 上点任意输入框都恢复输入法上下文，避免候选框不弹出。
+          onTap: () => unawaited(AppDevice.resetIme()),
           decoration: decoration,
         );
 }
