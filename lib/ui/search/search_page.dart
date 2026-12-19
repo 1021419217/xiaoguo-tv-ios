@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app_device.dart';
+import '../../catalog_filter.dart';
 import '../../core_bridge.dart';
 import '../../drama_feed.dart';
 import '../../local_store.dart';
@@ -18,6 +19,8 @@ import '../widgets/glass_app_bar.dart';
 import '../widgets/drama_grid.dart';
 import '../widgets/follow_button.dart';
 import '../widgets/focus_ring.dart';
+import '../widgets/catalog_filter_sheet.dart';
+import '../widgets/catalog_filter_widgets.dart';
 import '../widgets/motion/motion_widgets.dart';
 import '../widgets/search_field.dart';
 import '../widgets/status_view.dart';
@@ -52,6 +55,7 @@ class _SearchPageState extends State<SearchPage> {
   final _shownSuggestions = <Object>{};
   bool _ready = false;
   bool _verifying = false;
+  CatalogFilter _filter = CatalogFilter.none;
 
   @override
   void didChangeDependencies() {
@@ -90,7 +94,9 @@ class _SearchPageState extends State<SearchPage> {
     _results?.dispose();
     final results = _results = DramaFeed(
       load: (page, _) => _catalog.search(query, page: page),
-    )..addListener(() => setState(() {}));
+    );
+    results.setFilter(_filter);
+    results.addListener(() => setState(() {}));
     unawaited(results.reload());
     setState(() {
       _submitted = query;
@@ -176,6 +182,27 @@ class _SearchPageState extends State<SearchPage> {
     (_) => DetailPage(store: widget.store, drama: drama),
   );
 
+  void _applyFilter(CatalogFilter filter) {
+    setState(() => _filter = filter);
+    _results?.setFilter(filter);
+  }
+
+  /// 打开「排序与筛选」面板（搜索框右侧圆钮）。
+  Future<void> _openFilter() async {
+    final results = _results;
+    if (results == null) return;
+    final raw = results.rawItems;
+    final viewsAvailable = raw.any((drama) => parseMetric(drama.views) != null);
+    final applied = await showCatalogFilterSheet(
+      context: context,
+      initial: _filter,
+      viewsAvailable: viewsAvailable,
+      countOf: (filter) => filter.countFor(results.rawItems),
+    );
+    if (applied == null || !mounted) return;
+    _applyFilter(applied);
+  }
+
   @override
   Widget build(BuildContext context) {
     final field = SearchField(
@@ -208,14 +235,24 @@ class _SearchPageState extends State<SearchPage> {
         ),
       );
     }
+    final canFilter = _results != null && _submitted.isNotEmpty;
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: glassAppBar(
         titleSpacing: 0,
         titleWidget: Padding(
-          padding: const EdgeInsets.only(right: 16),
+          padding: EdgeInsets.only(right: canFilter ? 4 : 16),
           child: field,
         ),
+        actions: [
+          if (canFilter)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: Center(
+                child: CatalogFilterButton(onPressed: _openFilter),
+              ),
+            ),
+        ],
       ),
       // SafeArea 已经让出顶栏高度，再叠 kToolbarHeight 会多出空白。
       body: SafeArea(
@@ -228,6 +265,11 @@ class _SearchPageState extends State<SearchPage> {
 
   Widget _body(BuildContext context) {
     final television = AppScope.of(context).television;
+    final inset = television
+        ? televisionInset
+        : AppScope.formFactorOf(context) == FormFactor.phone
+        ? 16.0
+        : 24.0;
     if (_suggestions.isNotEmpty && _controller.text.trim() != _submitted) {
       return ListView(
         key: const ValueKey('suggest'),
@@ -293,6 +335,31 @@ class _SearchPageState extends State<SearchPage> {
               : () => results.reload(force: true),
         );
       }
+      if (_filter.isActive && results.rawCount > 0) {
+        return Column(
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(inset, 8, inset, 0),
+              child: CatalogFilterChipsBar(
+                filter: _filter,
+                rawCount: results.rawCount,
+                shownCount: 0,
+                onChanged: _applyFilter,
+              ),
+            ),
+            Expanded(
+              child: StatusView(
+                key: const ValueKey('filter-empty'),
+                title: '没有符合条件的结果',
+                message: '已加载 ${results.rawCount} 条，换个条件或重置筛选',
+                icon: Icons.filter_alt_off_rounded,
+                action: '重置筛选',
+                onAction: () => _applyFilter(CatalogFilter.none),
+              ),
+            ),
+          ],
+        );
+      }
       return StatusView(
         key: const ValueKey('empty'),
         title: '没有找到「$_submitted」',
@@ -300,17 +367,28 @@ class _SearchPageState extends State<SearchPage> {
         icon: Icons.search_off_rounded,
       );
     }
-    final inset = television
-        ? televisionInset
-        : AppScope.formFactorOf(context) == FormFactor.phone
-        ? 16.0
-        : 24.0;
     return LayoutBuilder(
       key: ValueKey(('results', _submitted)),
       builder: (context, constraints) => AutoLoadMore(
         feed: results,
         child: CustomScrollView(
           slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: inset),
+                child: AnimatedSize(
+                  duration: Motion.of(context, Motion.medium),
+                  curve: Motion.enter,
+                  alignment: Alignment.topCenter,
+                  child: CatalogFilterChipsBar(
+                    filter: _filter,
+                    rawCount: results.rawCount,
+                    shownCount: results.items.length,
+                    onChanged: _applyFilter,
+                  ),
+                ),
+              ),
+            ),
             SliverPadding(
               padding: EdgeInsets.fromLTRB(
                 inset,

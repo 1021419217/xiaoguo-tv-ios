@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../app_scope.dart';
 import '../theme/motion.dart';
 import 'bar_button.dart';
+import 'category_and_filter_chip.dart';
 import 'choice_panel.dart';
 import 'focus_ring.dart';
 
@@ -15,6 +16,7 @@ class CategoryTabs<T> extends StatefulWidget {
     required this.selected,
     required this.onSelected,
     this.onShowAll,
+    this.onOpenFilter,
     this.autoReveal = true,
     this.progress,
     this.pager,
@@ -24,6 +26,9 @@ class CategoryTabs<T> extends StatefulWidget {
   final T selected;
   final ValueChanged<T> onSelected;
   final void Function(BuildContext anchor)? onShowAll;
+
+  /// 分类栏右端两段式胶囊的右半格（排序与筛选）。传了才切成「分类 │ ⚙」。
+  final VoidCallback? onOpenFilter;
   final bool autoReveal;
 
   /// 选中位置的连续进度（0 到 `options.length - 1`）。
@@ -248,7 +253,13 @@ class CategoryTabsState<T> extends State<CategoryTabs<T>> {
           );
         }
       } else {
-        showAll = _AllCategoriesChip(onShowAll: onShowAll);
+        final onOpenFilter = widget.onOpenFilter;
+        showAll = onOpenFilter == null
+            ? _AllCategoriesChip(onShowAll: onShowAll)
+            : CategoryAndFilterChip(
+                onShowAll: onShowAll,
+                onOpenFilter: onOpenFilter,
+              );
       }
     }
     return Container(
