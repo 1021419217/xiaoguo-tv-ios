@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import 'browser_challenge_windows.dart';
 import 'core_bridge.dart';
 import 'haptics.dart';
 
@@ -29,12 +30,15 @@ class AppDevice {
     await Haptics.tick();
   }
 
-  /// 站点人机验证：用原生 WKWebView 打开站点走一遍 Cloudflare 挑战，
-  /// 成功后返回它拿到的 cookie 与 WebView 的真实 UA（cf_clearance 绑 UA）。
+  /// 站点人机验证：iOS 用原生 WKWebView，Windows 拉起本机真实浏览器（Edge/Chrome）
+  /// 走一遍 Cloudflare 挑战，成功后返回拿到的 cookie 与真实 UA（cf_clearance 绑 UA）。
   static Future<({String cookie, String userAgent})?> solveChallenge(
     String url,
     String host,
   ) async {
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      return WindowsBrowserChallenge.instance.solve(url, host);
+    }
     if (defaultTargetPlatform != TargetPlatform.iOS) return null;
     try {
       final data = await channel
@@ -55,9 +59,12 @@ class AppDevice {
     }
   }
 
-  /// 用那台验证过的 WKWebView 抓页面 HTML（指纹与过验证那次一致）。
-  /// 返回原始 HTML；失败返回 null。仅在 iOS 有效。
+  /// 用验证过的那台浏览器抓页面 HTML（指纹与过验证那次一致）。
+  /// 返回原始 HTML；失败返回 null。iOS 走 WKWebView，Windows 走真实浏览器通道。
   static Future<String?> webFetch(String url, String host) async {
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      return WindowsBrowserChallenge.instance.fetch(url, host);
+    }
     if (defaultTargetPlatform != TargetPlatform.iOS) return null;
     try {
       // 91porn 的 Cloudflare 托管挑战实测要 18~24 秒才放行，原生侧还要等标题
