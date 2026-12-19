@@ -264,7 +264,10 @@ class _FilterChip extends StatelessWidget {
           curve: Motion.standard,
           height: 32,
           padding: const EdgeInsets.symmetric(horizontal: 15),
-          alignment: Alignment.center,
+          // 不能用 alignment: Alignment.center——Container 一旦设了 alignment
+          // 又没固定宽度，就会在 Wrap 里撑满整行，变成通栏大按钮（B 版要求
+          // 按内容收缩的小胶囊）。改用 mainAxisSize.min 的 Row 让宽度按文字
+          // 收缩、文字垂直居中。
           decoration: BoxDecoration(
             color: selected ? colors.primary : colors.surfaceContainerHigh,
             borderRadius: BorderRadius.circular(999),
@@ -273,13 +276,18 @@ class _FilterChip extends StatelessWidget {
               width: 0.5,
             ),
           ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-              color: selected ? colors.onPrimary : colors.onSurface,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                  color: selected ? colors.onPrimary : colors.onSurface,
+                ),
+              ),
+            ],
           ),
         ),
       ),
