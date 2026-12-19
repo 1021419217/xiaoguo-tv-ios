@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -143,6 +144,14 @@ abstract final class AppTheme {
       ),
       // 小果 2.0 的页面转场（电视端禁用动画）保持不变。
       pageTransitionsTheme: pageTransitions(television: television),
+      // 手机/平板/电视：全局关闭 Tooltip 长按气泡（触屏没有 hover，长按弹字
+      // 纯属误触，且散落在十几个组件里逐个删不干净）。桌面端保留默认 hover 提示。
+      tooltipTheme: switch (defaultTargetPlatform) {
+        TargetPlatform.windows ||
+        TargetPlatform.macOS ||
+        TargetPlatform.linux => null,
+        _ => const TooltipThemeData(triggerMode: TooltipTriggerMode.manual),
+      },
       cardTheme: glass,
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
