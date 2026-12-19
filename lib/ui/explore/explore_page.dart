@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app_device.dart';
+import '../../catalog_filter.dart';
 import '../../diary_service.dart';
 import '../../drama_feed.dart';
 import '../../explore_feed.dart';
@@ -18,6 +19,8 @@ import '../theme/motion.dart';
 import '../detail/detail_page.dart';
 import '../widgets/bar_button.dart';
 import '../widgets/category_tabs.dart';
+import '../widgets/catalog_filter_sheet.dart';
+import '../widgets/catalog_filter_widgets.dart';
 import 'hero_carousel.dart';
 import '../widgets/choice_panel.dart';
 import '../widgets/drama_grid.dart';
@@ -234,6 +237,25 @@ class ExplorePageState extends State<ExplorePage> {
     }
   }
 
+  /// 打开「排序与筛选」面板（分类栏两段式胶囊的右半格）。
+  Future<void> _openFilter() async {
+    final explore = _explore;
+    if (explore == null) return;
+    final raw = explore.feed?.rawItems ?? const <Drama>[];
+    final viewsAvailable = raw.any(
+      (drama) => parseMetric(drama.views) != null,
+    );
+    final applied = await showCatalogFilterSheet(
+      context: context,
+      initial: explore.filter,
+      viewsAvailable: viewsAvailable,
+      countOf: (filter) =>
+          filter.countFor(explore.feed?.rawItems ?? const <Drama>[]),
+    );
+    if (applied == null || !mounted) return;
+    explore.setFilter(applied);
+  }
+
   void _searchSubmitted(SourceSite source, String query) {
     if (query.trim().isEmpty) return;
     _search.clear();
@@ -325,6 +347,7 @@ class ExplorePageState extends State<ExplorePage> {
                   : null,
               onSelected: _selectTab,
               onShowAll: _pickCategory,
+              onOpenFilter: _openFilter,
             ),
           ),
           Positioned(
@@ -578,6 +601,33 @@ class ExplorePageState extends State<ExplorePage> {
     final hero = isPage ? _heroFor(explore, tabId) : _hero(explore);
     final items = isPage ? explore.itemsFor(tabId) : explore.items;
     if (feed.items.isEmpty) {
+      final filter = explore.filter;
+      if (filter.isActive && feed.rawCount > 0) {
+        return Column(
+          children: [
+            SizedBox(height: topInset),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: inset),
+              child: CatalogFilterChipsBar(
+                filter: filter,
+                rawCount: feed.rawCount,
+                shownCount: 0,
+                onChanged: explore.setFilter,
+              ),
+            ),
+            Expanded(
+              child: StatusView(
+                key: const ValueKey('filter-empty'),
+                title: '没有符合条件的内容',
+                message: '当前已加载 ${feed.rawCount} 条，换个条件或重置筛选',
+                icon: Icons.filter_alt_off_rounded,
+                action: '重置筛选',
+                onAction: () => explore.setFilter(CatalogFilter.none),
+              ),
+            ),
+          ],
+        );
+      }
       final status = FadeSwitcher(child: _status(feed, explore.source));
       return topInset > 0
           ? Padding(
@@ -800,6 +850,22 @@ class ExplorePageState extends State<ExplorePage> {
                         child: heroSection,
                       ),
                     ),
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: inset),
+                child: AnimatedSize(
+                  duration: Motion.of(context, Motion.medium),
+                  curve: Motion.enter,
+                  alignment: Alignment.topCenter,
+                  child: CatalogFilterChipsBar(
+                    filter: explore.filter,
+                    rawCount: feed.rawCount,
+                    shownCount: items.length,
+                    onChanged: explore.setFilter,
+                  ),
+                ),
+              ),
             ),
             SliverPadding(
               padding: EdgeInsets.fromLTRB(inset, desktop ? 20 : 16, inset, 0),

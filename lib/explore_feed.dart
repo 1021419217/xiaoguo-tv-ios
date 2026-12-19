@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'catalog_filter.dart';
 import 'core_bridge.dart';
 import 'drama_feed.dart';
 import 'local_store.dart';
@@ -30,6 +31,7 @@ class ExploreFeed extends ChangeNotifier {
   Map<String, int> _ranks = const {};
   final _feeds = <String, DramaFeed>{};
   final _rankings = <String, Map<String, int>>{};
+  CatalogFilter _filter = CatalogFilter.none;
   bool _disposed = false;
   // 用户主动下拉/点刷新进行中：分类栏进度条靠它亮，且只认这一次前台刷新，
   // 不被后台分批刷新其他分类的 _refreshOtherFeeds 拖长。
@@ -39,6 +41,17 @@ class ExploreFeed extends ChangeNotifier {
   DramaFeed? get feed => _feed;
   CatalogCategory get tab => _tab;
   bool get recommending => _tab.id == recommendTab.id;
+
+  /// 首页/分类页共享的排序筛选条件（每个站源一份，存在 ExploreFeed 上）。
+  CatalogFilter get filter => _filter;
+
+  void setFilter(CatalogFilter value) {
+    _filter = value;
+    for (final feed in _feeds.values) {
+      feed.setFilter(value);
+    }
+    _notify();
+  }
 
   /// 任一分类页正在加载（含切站源时的全量重建、下拉刷新、翻到未加载页）。
   /// 分类栏刷新进度条绑这个，切站源时也能看到缓冲条，与上游一致。
@@ -128,6 +141,7 @@ class ExploreFeed extends ChangeNotifier {
             load: (page, force) =>
                 _saved(catalog.fetch(tab, page: page, force: force)),
           );
+    feed.setFilter(_filter);
     feed.addListener(_notify);
     return feed;
   }
@@ -305,6 +319,7 @@ class ExploreFeed extends ChangeNotifier {
     _rankings.clear();
     _feed = null;
     _ranks = const {};
+    _filter = CatalogFilter.none;
   }
 
   void _notify() {

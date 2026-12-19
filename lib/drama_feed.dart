@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'catalog_filter.dart';
 import 'models.dart';
 
 typedef PageLoader = Future<CatalogPage> Function(int page, bool force);
@@ -13,6 +14,7 @@ class DramaFeed extends ChangeNotifier {
   final bool cumulative;
 
   List<Drama> _items = const [];
+  CatalogFilter _filter = CatalogFilter.none;
   bool _loading = false;
   bool _loadingMore = false;
   // 用户主动刷新（下拉/刷新按钮）单独标记：这类刷新即便已有内容也要显示
@@ -36,7 +38,19 @@ class DramaFeed extends ChangeNotifier {
   bool _cancelRetried = false;
   bool _disposed = false;
 
-  List<Drama> get items => _items;
+  /// 经过当前排序/筛选条件处理后的展示列表。
+  List<Drama> get items => _filter.isActive ? _filter.apply(_items) : _items;
+
+  /// 已经加载到内存的原始条目（未过滤），给筛选面板算命中数用。
+  List<Drama> get rawItems => _items;
+  int get rawCount => _items.length;
+  CatalogFilter get filter => _filter;
+
+  void setFilter(CatalogFilter value) {
+    if (identical(value, _filter)) return;
+    _filter = value;
+    _notify();
+  }
   bool get loading => _loading;
   bool get loadingMore => _loadingMore;
   /// 是否处于用户主动刷新中（下拉/刷新按钮触发）。
