@@ -824,6 +824,10 @@ class _SideItemState extends State<_SideItem> {
         curve: Curves.easeOut,
         child: Material(
           type: MaterialType.transparency,
+          // 必须保留胶囊裁剪：否则 InkWell 的悬停/按压高亮会画成整块方形，
+          // 套在选中胶囊外面像多了一个灰方块。
+          shape: const StadiumBorder(),
+          clipBehavior: Clip.antiAlias,
           child: InkWell(
             key: ValueKey('nav-${widget.tab.name}'),
             onTap: widget.onTap,

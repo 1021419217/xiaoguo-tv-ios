@@ -136,6 +136,8 @@ class PlaybackPreferences {
     this.showClock = true,
     this.showNetworkSpeed = true,
     this.autoHideControls = true,
+    // 电脑端：不隐藏播控（播控栏恒显，不再 0.5 秒后自动收起）。
+    this.keepControls = false,
     this.hideSystemBars = true,
     this.portraitStyleForWide = false,
     this.autoLandscapeForWide = false,
@@ -177,6 +179,9 @@ class PlaybackPreferences {
   final bool showClock;
   final bool showNetworkSpeed;
   final bool autoHideControls;
+
+  /// 电脑端不隐藏播控：开启后播放时播控栏一直显示，不自动隐藏。
+  final bool keepControls;
   final bool hideSystemBars;
   final bool portraitStyleForWide;
 
@@ -216,6 +221,7 @@ class PlaybackPreferences {
     bool? showClock,
     bool? showNetworkSpeed,
     bool? autoHideControls,
+    bool? keepControls,
     bool? hideSystemBars,
     bool? portraitStyleForWide,
     bool? autoLandscapeForWide,
@@ -250,6 +256,7 @@ class PlaybackPreferences {
     showClock: showClock ?? this.showClock,
     showNetworkSpeed: showNetworkSpeed ?? this.showNetworkSpeed,
     autoHideControls: autoHideControls ?? this.autoHideControls,
+    keepControls: keepControls ?? this.keepControls,
     hideSystemBars: hideSystemBars ?? this.hideSystemBars,
     portraitStyleForWide: portraitStyleForWide ?? this.portraitStyleForWide,
     autoLandscapeForWide: autoLandscapeForWide ?? this.autoLandscapeForWide,
@@ -286,6 +293,7 @@ class PlaybackPreferences {
     'showClock': showClock,
     'showNetworkSpeed': showNetworkSpeed,
     'autoHideControls': autoHideControls,
+    'keepControls': keepControls,
     'hideSystemBars': hideSystemBars,
     'portraitStyleForWide': portraitStyleForWide,
     'autoLandscapeForWide': autoLandscapeForWide,
@@ -358,6 +366,7 @@ class PlaybackPreferences {
       showClock: value['showClock'] as bool? ?? true,
       showNetworkSpeed: value['showNetworkSpeed'] as bool? ?? true,
       autoHideControls: value['autoHideControls'] as bool? ?? true,
+      keepControls: value['keepControls'] as bool? ?? false,
       hideSystemBars: value['hideSystemBars'] as bool? ?? true,
       portraitStyleForWide: value['portraitStyleForWide'] as bool? ?? false,
       autoLandscapeForWide: value['autoLandscapeForWide'] as bool? ?? false,

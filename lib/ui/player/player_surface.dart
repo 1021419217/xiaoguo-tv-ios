@@ -152,11 +152,19 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
     if (mounted) setState(() {});
   }
 
+  /// 电脑端「不隐藏播控」开启时播控栏恒显（设置 › 播放 › 不隐藏播控）。
+  bool get _keepControls => _session.store.playbackPreferences.keepControls;
+
   bool get _controlsVisible =>
-      _visible || _session.paused || _session.stalled || !_session.ready;
+      _keepControls ||
+      _visible ||
+      _session.paused ||
+      _session.stalled ||
+      !_session.ready;
 
   void _scheduleHide() {
     _hideTimer?.cancel();
+    if (_keepControls) return;
     _hideTimer = Timer(Duration(milliseconds: widget.touch ? 3000 : 500), () {
       final state = _session.player.state;
       if (!mounted ||
@@ -205,6 +213,10 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
   }
 
   void _toggleControls() {
+    if (_keepControls) {
+      _show();
+      return;
+    }
     if (_visible && !_session.paused && _session.ready && !_session.stalled) {
       _hideTimer?.cancel();
       setState(() => _visible = false);

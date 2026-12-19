@@ -387,6 +387,13 @@ class SettingsSection extends StatelessWidget {
       if (Platform.isWindows || Platform.isMacOS)
         SettingsCard(
           children: [
+            SwitchTile(
+              title: '不隐藏播控',
+              subtitle: '开启后播放时底部播控栏始终显示，不再自动隐藏（仅电脑端）',
+              value: preferences.keepControls,
+              onChanged: (value) =>
+                  savePreferences(preferences.copyWith(keepControls: value)),
+            ),
             ValueListenableBuilder(
               valueListenable: windowOnTop,
               builder: (context, enabled, _) => SwitchTile(
