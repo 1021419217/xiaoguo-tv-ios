@@ -357,15 +357,15 @@ class _ModulesPageState extends State<ModulesPage>
       context: context,
       title: _moduleDialogTitle(module, true),
       content: _moduleDetails(context, module, install: true),
-      actions: [
+      actionsBuilder: (dialogContext) => [
         GlassAction(
           label: '取消',
-          onPressed: () => Navigator.pop<bool>(context, false),
+          onPressed: () => Navigator.pop<bool>(dialogContext, false),
         ),
         GlassAction(
           label: module.installed ? '更新' : '安装',
           primary: true,
-          onPressed: () => Navigator.pop<bool>(context, true),
+          onPressed: () => Navigator.pop<bool>(dialogContext, true),
         ),
       ],
     );
@@ -448,8 +448,11 @@ class _ModulesPageState extends State<ModulesPage>
     context: context,
     title: module.name,
     content: _moduleDetails(context, module, install: false),
-    actions: [
-      GlassAction(label: '关闭', onPressed: () => Navigator.pop<void>(context)),
+    actionsBuilder: (dialogContext) => [
+      GlassAction(
+        label: '关闭',
+        onPressed: () => Navigator.pop<void>(dialogContext),
+      ),
     ],
   );
 

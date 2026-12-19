@@ -104,7 +104,7 @@ Future<_UpdateChoice?> _askUpdate(
     message: manual
         ? '当前版本 $current。'
         : '当前版本 $current。选「不再提醒」后可在设置 › 关于中重新打开检查更新。',
-    actions: [
+    actionsBuilder: (dialogContext) => [
       for (final (choice, label) in [
         if (!manual) (_UpdateChoice.mute, '不再提醒'),
         if (!manual) (_UpdateChoice.skip, '忽略此版本'),
@@ -112,13 +112,14 @@ Future<_UpdateChoice?> _askUpdate(
       ])
         GlassAction(
           label: label,
-          onPressed: () => Navigator.pop<_UpdateChoice>(context, choice),
+          onPressed: () =>
+              Navigator.pop<_UpdateChoice>(dialogContext, choice),
         ),
       GlassAction(
         label: '更新',
         primary: true,
         onPressed: () =>
-            Navigator.pop<_UpdateChoice>(context, _UpdateChoice.download),
+            Navigator.pop<_UpdateChoice>(dialogContext, _UpdateChoice.download),
       ),
     ],
   );

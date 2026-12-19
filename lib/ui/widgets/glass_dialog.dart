@@ -47,6 +47,11 @@ Future<T?> showGlassCard<T>({
   String? message,
   Widget? content,
   List<Widget> actions = const [],
+  // 需要 pop 弹窗的动作必须用这里拿到的 dialogContext 来 Navigator.pop：
+  // showDialog 默认挂在根 Navigator 上，而电脑端设置/模块等页面位于 tab 自己的
+  // Navigator，用页面外层 context 去 pop 会把整个页面弹掉（界面跳回上一页/黑屏），
+  // 弹窗留在根导航上且外层 context 已失效，按钮从此点不动。
+  List<Widget> Function(BuildContext dialogContext)? actionsBuilder,
   bool loading = false,
   bool barrierDismissible = true,
 }) => showDialog<T>(
@@ -60,7 +65,7 @@ Future<T?> showGlassCard<T>({
     cancelLabel: '取消',
     confirmLabel: '确定',
     danger: false,
-    actions: actions,
+    actions: actionsBuilder?.call(dialogContext) ?? actions,
     loading: loading,
     defaultActions: false,
   ),

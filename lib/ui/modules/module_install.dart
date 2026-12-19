@@ -172,15 +172,15 @@ Future<bool?> showBatchInstallDialog(
         const Text('安装失败的会跳过，完成后提示结果。'),
       ],
     ),
-    actions: [
+    actionsBuilder: (dialogContext) => [
       GlassAction(
         label: '取消',
-        onPressed: () => Navigator.pop<bool>(context, false),
+        onPressed: () => Navigator.pop<bool>(dialogContext, false),
       ),
       GlassAction(
         label: '全部安装',
         primary: true,
-        onPressed: () => Navigator.pop<bool>(context, true),
+        onPressed: () => Navigator.pop<bool>(dialogContext, true),
       ),
     ],
   );
