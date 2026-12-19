@@ -14,6 +14,7 @@ import '../widgets/follow_button.dart';
 import 'episode_grid.dart';
 import 'mini_player.dart';
 import 'playback_handle.dart';
+import 'playback_sheets.dart';
 import 'player_surface.dart';
 import 'window_fullscreen.dart';
 
@@ -152,6 +153,38 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     _hintTimer = Timer(const Duration(milliseconds: 1200), () {
       _hint.value = '';
     });
+  }
+
+  /// 播放设置面板（与手机端同款）：倍速、清晰度、画面比例、定时停止、弹幕样式、小窗与投屏。
+  /// 桌面窗口形态的 PlayerPage 原本没有这个入口，功能比手机端少一截，这里补齐。
+  Future<void> _openSettings() {
+    final theme = playerTheme(context);
+    return showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Theme(
+        data: theme,
+        child: Dialog(
+          backgroundColor: theme.colorScheme.surfaceContainerLow,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420, maxHeight: 640),
+            child: PlaybackSettings(
+              session: _playback,
+              onFailure: () => _say('设置保存失败'),
+              onMiniWindow: widget.onMiniWindow == null
+                  ? null
+                  : () {
+                      Navigator.pop(dialogContext);
+                      widget.onMiniWindow!.call();
+                    },
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   void _seek(int seconds) {
@@ -359,6 +392,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                 drama: _drama,
                 radius: 10,
                 onToggled: _focus.requestFocus,
+              ),
+              IconButton(
+                onPressed: _openSettings,
+                icon: const Icon(Icons.settings_rounded),
+                tooltip: '播放设置',
+                style: IconButton.styleFrom(fixedSize: const Size.square(44)),
               ),
               Semantics(
                 label: '下载选集',

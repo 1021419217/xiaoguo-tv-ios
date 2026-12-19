@@ -535,11 +535,14 @@ class FocusPill extends StatelessWidget {
             duration: duration,
             decoration: ShapeDecoration(
               shape: const StadiumBorder(),
+              // 选中时保留 secondaryContainer 自带的透明度（深色为白色 14%、浅色为黑色 8%）；
+              // 旧代码写 withValues(alpha: 1) 会把半透明白改写成 100% 纯白，
+              // 文字 onSecondaryContainer 也是白色 → 桌面端设置页选中项白底白字看不见。
               color: focused
                   ? colors.primary
-                  : colors.secondaryContainer.withValues(
-                      alpha: selected ? 1 : 0,
-                    ),
+                  : selected
+                  ? colors.secondaryContainer
+                  : colors.secondaryContainer.withValues(alpha: 0),
             ),
             child: Material(
               type: MaterialType.transparency,

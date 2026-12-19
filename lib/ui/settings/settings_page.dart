@@ -187,7 +187,9 @@ class _SettingsPageState extends State<SettingsPage> {
     final store = widget.store;
     final scope = AppScope.of(context);
     return switch (group) {
-      SettingsGroup.appearance => themeModes[store.themeMode] ?? '跟随系统',
+      SettingsGroup.appearance =>
+        '${themeModes[store.themeMode] ?? '跟随系统'} · '
+            '${displayModes[platformDisplayMode(store.displayMode)]}',
       SettingsGroup.playback => '倍速、清晰度、解码与手势',
       SettingsGroup.download =>
         Platform.isAndroid ? '默认画质、同时下载数量、自动导出' : '默认画质、VIP 集、同时下载数量',

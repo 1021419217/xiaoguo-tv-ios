@@ -229,10 +229,16 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
     _resetRoutes(store);
     // 同步全局震动开关到静态门闩，所有 Haptics 调用点统一受控。
     Haptics.enabled = store?.hapticsEnabled ?? true;
-    // 手机端固定手机布局（不再跟随界面模式/设备形态切换）；
-    // 桌面端（Windows/macOS/Linux）放开自动形态：宽度 ≥600 自动切 FormFactor.window，
-    // 启用左侧边栏 + 宽屏详情/探索/追剧/历史等桌面布局。传 null 让 formFactorOf 按宽度判定。
-    final FormFactor? formFactor = desktopPlatform ? null : FormFactor.phone;
+    // 界面形态跟随「外观 · 界面模式」设置（用户可在设置里手动切换设备形态）。
+    // auto：电视端走电视形态，其余交给 formFactorOf 按屏幕宽度自动识别
+    // （桌面 ≥600 → window 宽屏；手机竖屏 → phone；大屏平板 → pad）。
+    final formFactor = switch (store?.displayMode) {
+      'television' => FormFactor.television,
+      'phone' => FormFactor.phone,
+      'pad' => FormFactor.pad,
+      'window' => desktopPlatform ? FormFactor.window : FormFactor.pad,
+      _ => widget.television ? FormFactor.television : null,
+    };
     final television = formFactor == FormFactor.television;
     if (television != _television) {
       unawaited(AppDevice.setTelevisionMode(television));
