@@ -235,8 +235,10 @@ elif options.platform == 'windows':
     if missing:
         raise SystemExit('Windows 安装包缺少文件：' + ', '.join(missing))
     built = windows_product_name(bundle / bundle_executable)
-    if built != app.bundle_identifier:
-        raise SystemExit(f'构建产物是 {built or "未知版本"}，与要打包的 {app.bundle_identifier} 不符，'
+    # Runner.rc 把 ProductName 写成显示名（小果影视），不是包名；校验应与显示名比对。
+    # 旧代码错拿 app.bundle_identifier（com.xg.liutv）比对，Windows 打包永远失败。
+    if built != app.display_name:
+        raise SystemExit(f'构建产物是 {built or "未知版本"}，与要打包的 {app.display_name} 不符，'
                          '请先用 build_windows.py 以相同参数重新构建。')
     target = output / f'{app.slug}-{version}-windows-x64.zip'
     with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED) as archive:
