@@ -134,21 +134,21 @@ class _SourceSwitcher extends StatelessWidget {
     final ink = dark ? Colors.white : colors.onSurface;
     final glass = dark ? Colors.white : colors.onSurface;
     return Builder(
-      builder: (anchor) => Tooltip(
-        message: '切换站源',
-        child: Semantics(
-          button: true,
-          label: '当前站源 $source，点击切换',
-          child: Material(
-            color: Colors.transparent,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(22),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () => onSwitchSource(anchor),
-              borderRadius: BorderRadius.circular(22),
-              splashColor: glass.withValues(alpha: 0.10),
+      builder: (anchor) => Semantics(
+        button: true,
+        label: '当前站源 $source，点击切换',
+        child: Material(
+          color: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => onSwitchSource(anchor),
+            borderRadius: BorderRadius.circular(22),
+            splashColor: Colors.transparent,
+            highlightColor: Colors.transparent,
+            hoverColor: Colors.transparent,
               child: Container(
                 height: 42,
                 padding: const EdgeInsets.fromLTRB(8, 0, 12, 0),
@@ -209,8 +209,7 @@ class _SourceSwitcher extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
+      );
   }
 }
 
@@ -230,20 +229,20 @@ class _SearchPill extends StatelessWidget {
     final dark = theme.brightness == Brightness.dark;
     final ink = dark ? Colors.white : theme.colorScheme.onSurface;
     final glass = dark ? Colors.white : theme.colorScheme.onSurface;
-    return Tooltip(
-      message: tooltip,
-      child: Semantics(
-        button: true,
-        label: tooltip,
-        child: Material(
-          color: Colors.transparent,
+    return Semantics(
+      button: true,
+      label: tooltip,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(21),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
           borderRadius: BorderRadius.circular(21),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onPressed,
-            borderRadius: BorderRadius.circular(21),
-            splashColor: glass.withValues(alpha: 0.10),
-            child: ClipRRect(
+          splashColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+          hoverColor: Colors.transparent,
+          child: ClipRRect(
               borderRadius: BorderRadius.circular(21),
               child: BackdropFilter(
                 filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
@@ -295,7 +294,6 @@ class _SearchPill extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
+      );
   }
 }
