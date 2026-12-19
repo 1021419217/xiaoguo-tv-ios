@@ -596,9 +596,12 @@ class _FollowPageState extends State<FollowPage> {
       // （分区标题、海报归属、空状态）都得按本页自己的列表重算。
       // focused 只给当前选中的那页，否则多页会同时挂同一个 entryFocus。
       Widget page(_View v, {bool focused = false}) {
+      final form = AppScope.formFactorOf(context);
+      final phoneMasonry = form == FormFactor.phone;
       final masonry =
-          AppScope.formFactorOf(context) == FormFactor.phone &&
+          form != FormFactor.television &&
           v.shown.any((drama) => CoverShapes.isMixed(drama.source));
+      final masonryColumns = phoneMasonry ? 2 : columns;
       final updated = [
         for (final drama in v.shown)
           if (widget.store.following(drama.id)?.hasUpdates ?? false) drama,
@@ -695,6 +698,8 @@ class _FollowPageState extends State<FollowPage> {
                         ),
                         width: width,
                         count: dramas.length,
+                        columns: masonryColumns,
+                        spacing: gap,
                         heightAt: (index, cellWidth) {
                           final drama = dramas[index];
                           return ProgressPoster.extentFor(
@@ -712,7 +717,7 @@ class _FollowPageState extends State<FollowPage> {
                             skipTraversal: true,
                             onKeyEvent: (_, event) => wrapGridRow(
                               index,
-                              2,
+                              masonryColumns,
                               dramas.length,
                               event,
                             ),

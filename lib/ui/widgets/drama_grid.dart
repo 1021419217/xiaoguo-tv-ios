@@ -97,7 +97,8 @@ double posterAspect(String source, String dramaId) {
   return ratio;
 }
 
-/// 两列瀑布流：两栏各一条 SliverList，只构建进入视口的格子。
+/// 多列瀑布流：每列一条 SliverList，按当前累计高度贪心落位，只构建进入视口的格子。
+/// 手机默认两列；电脑按可用宽度计算列数，和普通网格的列宽观感保持一致。
 class PosterMasonry extends StatelessWidget {
   const PosterMasonry({
     super.key,
@@ -105,6 +106,7 @@ class PosterMasonry extends StatelessWidget {
     required this.count,
     required this.heightAt,
     required this.itemBuilder,
+    this.columns = 2,
     this.spacing = 10,
     this.padding = EdgeInsets.zero,
   });
@@ -114,25 +116,25 @@ class PosterMasonry extends StatelessWidget {
   final double Function(int index, double tileWidth) heightAt;
   final Widget Function(BuildContext context, int index, double tileWidth)
   itemBuilder;
+  final int columns;
   final double spacing;
   final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
-    final tileWidth = (width - padding.horizontal - spacing) / 2;
-    final left = <int>[];
-    final right = <int>[];
-    var leftHeight = 0.0;
-    var rightHeight = 0.0;
+    final columnCount = math.max(1, columns);
+    final tileWidth =
+        (width - padding.horizontal - spacing * (columnCount - 1)) /
+        columnCount;
+    final buckets = List.generate(columnCount, (_) => <int>[]);
+    final heights = List.filled(columnCount, 0.0);
     for (var index = 0; index < count; index++) {
-      final height = heightAt(index, tileWidth) + spacing;
-      if (leftHeight <= rightHeight) {
-        left.add(index);
-        leftHeight += height;
-      } else {
-        right.add(index);
-        rightHeight += height;
+      var target = 0;
+      for (var c = 1; c < columnCount; c++) {
+        if (heights[c] < heights[target]) target = c;
       }
+      buckets[target].add(index);
+      heights[target] += heightAt(index, tileWidth) + spacing;
     }
     Widget column(List<int> indices) => SliverList.builder(
       // 删除一条后列内索引会整体前移；给 sliver 换 key 强制重建，
@@ -151,12 +153,14 @@ class PosterMasonry extends StatelessWidget {
       padding: padding,
       sliver: SliverCrossAxisGroup(
         slivers: [
-          SliverCrossAxisExpanded(flex: 1, sliver: column(left)),
-          SliverConstrainedCrossAxis(
-            maxExtent: spacing,
-            sliver: SliverToBoxAdapter(child: SizedBox(width: spacing)),
-          ),
-          SliverCrossAxisExpanded(flex: 1, sliver: column(right)),
+          for (var c = 0; c < columnCount; c++) ...[
+            if (c > 0)
+              SliverConstrainedCrossAxis(
+                maxExtent: spacing,
+                sliver: SliverToBoxAdapter(child: SizedBox(width: spacing)),
+              ),
+            SliverCrossAxisExpanded(flex: 1, sliver: column(buckets[c])),
+          ],
         ],
       ),
     );
@@ -197,7 +201,8 @@ class DramaSliverGrid extends StatelessWidget {
   Widget _layout(BuildContext context) {
     final mixed =
         items.isNotEmpty && CoverShapes.isMixed(items.first.source);
-    if (AppScope.formFactorOf(context) == FormFactor.phone && mixed) {
+    // 电脑/平板与手机一致：横竖封面混合的站源走瀑布流（电视保持普通网格）。
+    if (AppScope.formFactorOf(context) != FormFactor.television && mixed) {
       return _masonry(context);
     }
     return _grid(context);
@@ -223,13 +228,19 @@ class DramaSliverGrid extends StatelessWidget {
   }
 
   Widget _masonry(BuildContext context) {
+    final phone = AppScope.formFactorOf(context) == FormFactor.phone;
+    // 手机维持两列；电脑沿用普通网格的列数（约 178 宽一列）与 18 间距。
+    final columns = phone ? 2 : _gridLayout(context, width).$1;
+    final spacing = phone ? 10.0 : 18.0;
     final heroIndex = heroScope == null
         ? const <String, int>{}
         : firstIndexById(items, (drama) => drama.id);
     return PosterMasonry(
       width: width,
       count: items.length,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      columns: columns,
+      spacing: spacing,
+      padding: EdgeInsets.symmetric(horizontal: phone ? 10 : 0),
       heightAt: (index, tileWidth) {
         final drama = items[index];
         final aspect = posterAspect(drama.source, drama.id);
@@ -243,7 +254,7 @@ class DramaSliverGrid extends StatelessWidget {
         context,
         index,
         aspect: posterAspect(items[index].source, items[index].id),
-        columns: 2,
+        columns: columns,
         heroIndex: heroIndex,
       ),
     );

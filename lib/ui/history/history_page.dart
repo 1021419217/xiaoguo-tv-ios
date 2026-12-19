@@ -568,9 +568,12 @@ class _HistoryPageState extends State<HistoryPage> {
       // （分时段标题、海报归属、空状态）都得按本页自己的列表重算。
       // focused 只给当前选中的那页，否则多页会同时挂同一个 firstPoster。
       Widget page(_View v, {bool focused = false}) {
+      final form = AppScope.formFactorOf(context);
+      final phoneMasonry = form == FormFactor.phone;
       final masonry =
-          AppScope.formFactorOf(context) == FormFactor.phone &&
+          form != FormFactor.television &&
           v.shown.any((entry) => CoverShapes.isMixed(entry.drama.source));
+      final masonryColumns = phoneMasonry ? 2 : columns;
       final now = DateTime.now();
       final periods = <WatchPeriod, List<WatchEntry>>{};
       for (final entry in v.shown) {
@@ -641,6 +644,8 @@ class _HistoryPageState extends State<HistoryPage> {
                         ),
                         width: width,
                         count: entries.length,
+                        columns: masonryColumns,
+                        spacing: gap,
                         heightAt: (index, cellWidth) => ProgressPoster.extentFor(
                           context,
                           cellWidth,
@@ -658,7 +663,7 @@ class _HistoryPageState extends State<HistoryPage> {
                             skipTraversal: true,
                             onKeyEvent: (_, event) => wrapGridRow(
                               index,
-                              2,
+                              masonryColumns,
                               entries.length,
                               event,
                             ),

@@ -836,12 +836,15 @@ class _DownloadsPageState extends State<DownloadsPage>
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth - inset * 2;
+        final form = AppScope.formFactorOf(context);
+        final phoneMasonry = form == FormFactor.phone;
         final masonry =
-            AppScope.formFactorOf(context) == FormFactor.phone &&
+            form != FormFactor.television &&
             view.downloaded.any(
               (item) => CoverShapes.isMixed(item.drama.source),
             );
         final (columns, gap, runGap) = _grid(context, width);
+        final masonryColumns = phoneMasonry ? 2 : columns;
         final tile = (width - gap * (columns - 1)) / columns;
         DateTime? dateOf(DownloadedDrama item) {
           final watch = widget.store.watched(item.drama.id);
@@ -876,6 +879,8 @@ class _DownloadsPageState extends State<DownloadsPage>
                     ),
                     width: constraints.maxWidth,
                     count: view.downloaded.length,
+                    columns: masonryColumns,
+                    spacing: phoneMasonry ? 10 : gap,
                     padding: EdgeInsets.fromLTRB(inset, 12, inset, 0),
                     heightAt: (index, cellWidth) {
                       final item = view.downloaded[index];
@@ -893,7 +898,7 @@ class _DownloadsPageState extends State<DownloadsPage>
                         item,
                         view,
                         index,
-                        2,
+                        masonryColumns,
                         cellWidth,
                         posterAspect(item.drama.source, item.drama.id),
                         dateLabelOf(item),

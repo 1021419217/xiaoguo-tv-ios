@@ -815,6 +815,8 @@ class _DetailPageState extends State<DetailPage> {
     final gap = desktop ? 40.0 : 32.0;
     final side = desktop ? 420.0 : 380.0;
     final drama = details.drama;
+    final quality = _qualitySection(m);
+    final heroPoster = desktop ? _wideHeroPoster(drama) : null;
     final info = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -826,7 +828,13 @@ class _DetailPageState extends State<DetailPage> {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: _enter(0, _followingHeadline(details, m, 4)),
+                child: _enter(
+                  0,
+                  // 电脑端：追剧按钮并入下方操作栏，标题区只留标题/来源/人物。
+                  desktop
+                      ? _headline(details, m)
+                      : _followingHeadline(details, m, 4),
+                ),
               ),
             ),
           ],
@@ -841,22 +849,34 @@ class _DetailPageState extends State<DetailPage> {
             padding: const EdgeInsets.only(top: 10),
             child: _enter(2, tags),
           ),
+        // 电脑端重排：清晰度(画质)提到资料表之前，资料表后统一放操作按钮行。
+        if (desktop && quality != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: _enter(5, quality),
+          ),
         if (_infoSheet(drama, m) case final info?)
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: _enter(4, info),
           ),
-        Padding(
-          padding: EdgeInsets.only(top: desktop ? 22 : 20),
-          child: Row(
-            spacing: 12,
-            children: [
-              Expanded(child: _playButton(details, m)),
-              if (_canDownload) _downloadButton(m),
-            ],
+        if (desktop)
+          Padding(
+            padding: const EdgeInsets.only(top: 20),
+            child: _wideActions(details, m),
+          )
+        else
+          Padding(
+            padding: EdgeInsets.only(top: desktop ? 22 : 20),
+            child: Row(
+              spacing: 12,
+              children: [
+                Expanded(child: _playButton(details, m)),
+                if (_canDownload) _downloadButton(m),
+              ],
+            ),
           ),
-        ),
-        if (_qualitySection(m) case final quality?)
+        if (!desktop && quality != null)
           Padding(
             padding: const EdgeInsets.only(top: 18),
             child: _enter(5, quality),
@@ -914,6 +934,13 @@ class _DetailPageState extends State<DetailPage> {
             child: _seasonRow(details, m),
           ),
         FadeSwitcher(alignment: Alignment.topCenter, child: episodeList),
+        // 电脑端：选集下面原本是大片空白，补一块大海报（模糊封面氛围底 +
+        // 居中放大原封面）把右侧空间填满；单集/电影时尤其明显。
+        if (heroPoster != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 24),
+            child: heroPoster,
+          ),
       ],
     );
     return Scaffold(
@@ -943,6 +970,99 @@ class _DetailPageState extends State<DetailPage> {
                     ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  /// 电脑端操作栏：立即播放 / 下载选集 / 追剧 统一一行、同高 48，
+  /// 不再把追剧塞在标题下面、下载按钮孤零零挂在左侧。
+  Widget _wideActions(DramaDetails details, _Metrics m) => Row(
+    spacing: 12,
+    crossAxisAlignment: CrossAxisAlignment.center,
+    children: [
+      Expanded(flex: 3, child: _playButton(details, m)),
+      if (_canDownload) Expanded(flex: 2, child: _downloadButton(m)),
+      FollowPill(store: widget.store, drama: details.drama, height: m.button),
+    ],
+  );
+
+  /// 电脑端右侧大海报：模糊封面铺底 + 居中放大展示原封面（竖版 2:3 / 横版 16:9）。
+  Widget _wideHeroPoster(Drama drama) {
+    if (drama.cover.isEmpty || DramaCover.imagesDisabled) {
+      return const SizedBox.shrink();
+    }
+    final surface = Theme.of(context).colorScheme.surface;
+    final landscape = CoverShapes.isLandscape(drama.source);
+    final height = landscape ? 340.0 : 470.0;
+    const radius = 24.0;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final posterRadius = radius - 6;
+    final shadow = BoxDecoration(
+      borderRadius: BorderRadius.circular(posterRadius),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x66000000),
+          blurRadius: 30,
+          offset: Offset(0, 14),
+        ),
+      ],
+    );
+    final Widget foreground = landscape
+        ? Padding(
+            padding: const EdgeInsets.all(20),
+            child: AspectRatio(
+              aspectRatio: 16 / 9,
+              child: DecoratedBox(
+                decoration: shadow,
+                child: DramaCover(
+                  drama: drama,
+                  radius: posterRadius,
+                  details: false,
+                  decodeWidth: (dpr * 640).round().clamp(520, 1600),
+                ),
+              ),
+            ),
+          )
+        : Center(
+            child: SizedBox(
+              height: height - 36,
+              child: AspectRatio(
+                aspectRatio: 2 / 3,
+                child: DecoratedBox(
+                  decoration: shadow,
+                  child: DramaCover(
+                    drama: drama,
+                    radius: posterRadius,
+                    details: false,
+                    decodeWidth: (dpr * 520).round().clamp(480, 1600),
+                  ),
+                ),
+              ),
+            ),
+          );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: SizedBox(
+        height: height,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            CoverBackdrop(
+              drama: drama,
+              sigma: 42,
+              opacity: 0.42,
+              overlay: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  surface.withValues(alpha: 0.30),
+                  surface.withValues(alpha: 0.55),
+                ],
+              ),
+            ),
+            foreground,
+          ],
         ),
       ),
     );
