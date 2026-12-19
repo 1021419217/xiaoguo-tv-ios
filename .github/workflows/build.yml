@@ -89,11 +89,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - &checkout-hongguo
-        uses: actions/checkout@v4
-        with:
-          repository: guoapp-modules/hongguo
-          path: bundled-modules/hongguo
+      # 上游官方包内置的红果模块（guoapp-modules/hongguo）仓库已不存在，且本分支
+      # 内置模块走仓库自带 modules/（BUNDLED_MODULES=modules），此检出无人消费，移除。
       - &setup-python
         uses: actions/setup-python@v5
         with:
@@ -167,7 +164,6 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - *checkout-hongguo
       - *setup-go
       - *setup-python
       - *setup-flutter
@@ -199,7 +195,6 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - *checkout-hongguo
       - *setup-python
       - *setup-go
       - *setup-flutter
@@ -233,7 +228,6 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - *checkout-hongguo
       - *setup-python
       - *setup-go
       - *setup-flutter
