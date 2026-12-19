@@ -10,13 +10,31 @@
 //   bad.news 已并入 whos.tv，两者内容一致。
 
 const SITE = 'https://whos.tv';
+// 站点在 Cloudflare 后面：只带 iPhone UA 的简单请求会被拦（403 CF 挑战页
+// "Just a moment..."，实测 2026-12-19）。必须带完整 Chrome 浏览器指纹：
+// UA + sec-ch-ua + Sec-Fetch-* 全套，实测各入口（列表/翻页/排行榜/搜索/详情）稳定 200。
 const UA =
-  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const BROWSER_HEADERS = {
+  'User-Agent': UA,
+  Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+  'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
+  'sec-ch-ua': '"Chromium";v="131", "Not_A Brand";v="24", "Google Chrome";v="131"',
+  'sec-ch-ua-mobile': '?0',
+  'sec-ch-ua-platform': '"Windows"',
+  'Sec-Fetch-Dest': 'document',
+  'Sec-Fetch-Mode': 'navigate',
+  'Sec-Fetch-Site': 'none',
+  'Sec-Fetch-User': '?1',
+  'Upgrade-Insecure-Requests': '1',
+};
 const PAGE_TTL = 10 * 60 * 1000;
 
 const CATEGORIES = [
   { id: 'latest', name: '最新', path: '/videos', page: '/page-<n>' },
-  { id: 'ranking', name: '排行榜', path: '/ranking/video', page: '/page-<n>' },
+  // 排行榜只有一页 50 条：?page=N 只改 canonical 不改内容、/page-N 是 404。
+  // 不设 page，catalogPage 对 page>1 直接返回空，避免无限拉同一页。
+  { id: 'ranking', name: '排行榜', path: '/ranking/video' },
 ];
 
 function decodeEntities(value) {
@@ -58,12 +76,7 @@ function get(path, referer) {
     response = host.fetch({
       method: 'GET',
       url: url,
-      headers: {
-        'User-Agent': UA,
-        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-        'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
-        Referer: referer || SITE + '/',
-      },
+      headers: Object.assign({}, BROWSER_HEADERS, { Referer: referer || SITE + '/' }),
       anyStatus: true,
       followRedirects: true,
       timeoutMs: 20000,
@@ -72,6 +85,12 @@ function get(path, referer) {
     throw new Error('whos.tv 连接失败：' + String((error && error.message) || error));
   }
   const status = response.status || 0;
+  if (status === 403 || status === 429) {
+    // 注意：不带"验证/人机"字样，避免误触发 App 的「去验证」入口（本站不需要）。
+    // 完整 Chrome 指纹下正常不会走到这里；若仍出现，多半是临时限流或 CF 升级，
+    // 不要引导用户去验证，也不要谎报一定是频率问题。
+    throw new Error('whos.tv 暂时无法访问，请稍后重试（HTTP ' + status + '）');
+  }
   if (status < 200 || status >= 300) {
     throw new Error('whos.tv 返回 HTTP ' + status + '（' + path + '）');
   }
@@ -84,7 +103,22 @@ function listPath(category, page) {
       return item.id === category;
     })[0] || CATEGORIES[0];
   if (!page || page <= 1) return entry.path;
+  if (!entry.page) return entry.path;
   return entry.path + entry.page.replace('<n>', page);
+}
+
+// 从页面分页链接取最大页码：/videos/page-N（列表）、/result/page-N（搜索）。
+// 末页靠它判断 hasMore（旧 items.length>=10 在末页 11 条时误判 true，再翻就拿空）。
+function maxPageLink(html) {
+  const text = String(html || '');
+  let max = 0;
+  const re = /\/(?:videos|result)\/page-(\d+)/g;
+  let matched;
+  while ((matched = re.exec(text)) !== null) {
+    const n = Number(matched[1]);
+    if (n > max) max = n;
+  }
+  return max;
 }
 
 function parseCards(html) {
@@ -264,15 +298,28 @@ module.exports = {
   },
 
   catalogPage(page, category) {
-    const response = get(listPath(category, page));
+    const entry =
+      CATEGORIES.filter(function (item) {
+        return item.id === category;
+      })[0] || CATEGORIES[0];
+    const target = page && page > 1 ? Number(page) : 1;
+    // 没有分页的分类（排行榜只有一页）：page>1 直接返回空，别反复拿同一页。
+    if (!entry.page && target > 1) return { items: [], hasMore: false };
+    const response = get(listPath(category, target));
     const items = parseCards(response.text).map(toDrama);
     if (items.length === 0) {
+      // 越界页返回 0 卡片：给空结果让 App 停止，不抛错（抛错会触发重试/转圈）。
+      if (target > 1) return { items: [], hasMore: false };
       const peek = String(response.text || '').replace(/\s+/g, ' ').slice(0, 200);
       throw new Error(
         '列表没有解析到内容｜' + response.text.length + ' 字节｜' + peek
       );
     }
-    return { items: items, hasMore: items.length >= 10 };
+    // 用页面分页链接最大页码判断末页（末页 11 条时旧 items.length>=10 会误判 true）。
+    // 排行榜没有分页（entry.page 不存在）：永远 hasMore=false，避免反复拉同一页。
+    if (!entry.page) return { items: items, hasMore: false };
+    const maxPage = maxPageLink(response.text);
+    return { items: items, hasMore: maxPage > 0 ? maxPage > target : items.length >= 10 };
   },
 
   search(page, query) {
@@ -290,7 +337,8 @@ module.exports = {
       const response = get(path);
       const items = parseCards(response.text).map(toDrama);
       if (items.length > 0) {
-        return { items: items, hasMore: items.length >= 10 };
+        const maxPage = maxPageLink(response.text);
+        return { items: items, hasMore: maxPage > 0 ? maxPage > current : items.length >= 10 };
       }
     }
     return { items: [], hasMore: false };

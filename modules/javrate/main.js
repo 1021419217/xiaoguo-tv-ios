@@ -12,13 +12,17 @@ const UA =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
 const PAGE_TTL = 10 * 60 * 1000;
 
+// 站点翻页链接格式：{path}/{分类ID}-2-{页码}（第一段是固定分类ID，第三段才是页码）。
+// 旧代码把页码放第一段、第三段写死 1（如 /menu/censored/2-2-1/），
+// 站点会当成「分类ID=2 的第1页」，越界后静默回退首页 → App 反复拿到同一批 → 加载按钮疯狂转圈。
+// 分类ID 与总页数均从各分类第一页的 data-page-info / 末页链接实测得到。
 const CATEGORIES = [
-  { id: 'latest', name: '最新', path: '/movie/new', page: '/<n>-2-2/' },
-  { id: 'today', name: '今日優選', path: '/movie/new/1-2-1/' },
-  { id: 'popular', name: '最多人看', path: '/movie/new/3-2-1/' },
-  { id: 'uncensored', name: '無碼', path: '/menu/uncensored', page: '/<n>-2-1/' },
-  { id: 'censored', name: '有碼', path: '/menu/censored', page: '/<n>-2-1/' },
-  { id: 'chinese', name: '中文字幕', path: '/menu/chinese', page: '/<n>-2-1/' },
+  { id: 'latest', name: '最新', path: '/movie/new/2-2-1/', catId: '2', pages: 2 },
+  { id: 'today', name: '今日優選', path: '/movie/new/1-2-1/', catId: '1', pages: 2 },
+  { id: 'popular', name: '最多人看', path: '/movie/new/3-2-1/', catId: '3', pages: 2 },
+  { id: 'uncensored', name: '無碼', path: '/menu/uncensored', catId: '5', pages: 163 },
+  { id: 'censored', name: '有碼', path: '/menu/censored', catId: '5', pages: 1510 },
+  { id: 'chinese', name: '中文字幕', path: '/menu/chinese', catId: '5', pages: 85 },
 ];
 
 function decodeEntities(value) {
@@ -97,6 +101,16 @@ function searchPath(page, query) {
   return '/search/' + encodeURIComponent('A片') + '/' + word + '/?tab=movie&page=' + target;
 }
 
+// 从页面 data-page-info 读真实总页数（「第 X 頁 / 共 N 頁」，N 为 HTML 实体编码）。
+// 站点对越界页码会静默回退首页且仍返回 20 条，只能靠这个总数准确判断末页。
+function totalPages(html) {
+  const m = /data-page-info="([^"]*)"/.exec(String(html || ''));
+  if (!m) return 0;
+  const text = decodeEntities(m[1]);
+  const n = /共\s*(\d+)\s*頁/.exec(text);
+  return n ? Number(n[1]) : 0;
+}
+
 // 从页面分页链接里读最大页码，避免「满 40 条其实已到最后一页」误判 hasMore
 function maxPageLink(html) {
   let max = 1;
@@ -114,9 +128,11 @@ function listPath(category, page) {
     CATEGORIES.filter(function (item) {
       return item.id === category;
     })[0] || CATEGORIES[0];
-  if (!page || page <= 1) return entry.path;
-  if (!entry.page) return entry.path;
-  return entry.path + entry.page.replace('<n>', page);
+  const target = !page || page <= 1 ? 1 : Number(page);
+  // 第一页用分类入口路径；翻页用 {base}/{catId}-2-{target}（第三段才是页码）。
+  const base = entry.path.replace(/\d+-2-\d+\/?$/, '').replace(/\/$/, '');
+  if (target === 1) return entry.path;
+  return base + '/' + entry.catId + '-2-' + target;
 }
 
 function parseCards(html) {
@@ -439,18 +455,23 @@ module.exports = {
   },
 
   catalogPage(page, category) {
+    const target = !page || page <= 1 ? 1 : Number(page);
     const path = listPath(category, page);
     const response = get(path);
+    const entry =
+      CATEGORIES.filter(function (item) {
+        return item.id === category;
+      })[0] || CATEGORIES[0];
+    // 用页面 page-info 的真实总页数判断边界；站点对越界页码静默回退首页，
+    // 若还按 items.length>=20 判 hasMore，App 会无限加载同一批 → 按钮疯狂转圈。
+    let total = totalPages(response.text) || entry.pages || 0;
+    if (target > total) return { items: [], hasMore: false };
     const items = parseCards(response.text).map(toDrama);
     if (items.length === 0) {
       const peek = String(response.text || '').replace(/\s+/g, ' ').slice(0, 200);
       throw new Error('列表没有解析到内容｜' + response.text.length + ' 字节｜' + peek);
     }
-    const entry =
-      CATEGORIES.filter(function (item) {
-        return item.id === category;
-      })[0] || CATEGORIES[0];
-    return { items: items, hasMore: Boolean(entry.page) && items.length >= 20 };
+    return { items: items, hasMore: target < total && items.length >= 20 };
   },
 
   search(page, query) {

@@ -152,6 +152,8 @@ function cardsOf(initials) {
   // 分类页的 pagesCategoryComponent 在顶层（不在 layoutPage 里），两种都兼容
   const pcc = lp.pagesCategoryComponent || initials.pagesCategoryComponent;
   if (!arr) arr = pcc && pcc.trendingVideoListProps && pcc.trendingVideoListProps.videoThumbProps;
+  // /hd、/4k 等筛选页卡片在 layoutPage.trendingVideoListProps 里（实测 50 条）
+  if (!arr) arr = lp.trendingVideoListProps && lp.trendingVideoListProps.videoThumbProps;
   if (!arr) arr = initials.searchResult && initials.searchResult.videoThumbProps;
   return Array.isArray(arr) ? arr : [];
 }
@@ -188,17 +190,23 @@ function toDrama(card) {
   return drama;
 }
 
+// 站点翻页一律路径式 /{path}/{n}（实测 /newest/2、/best/weekly/2、/hd/2、
+// /4k/2、/categories/milf/2、首页 /2；旧的 ?page=N 会被站点忽略，永远返回第 1 页）。
 function listPath(category, page) {
   const entry = CATEGORIES.filter((item) => item.id === category)[0] || CATEGORIES[0];
   const index = Math.max(1, Number(page || 1) < 1 ? 1 : Math.floor(Number(page || 1)));
-  if (entry.path === '/' || entry.path === '/hd' || pathHasQuery(entry.path)) {
-    if (index <= 1) return entry.path;
-    return entry.path.replace(/\?/, '?page=' + index + '&') + (entry.path.indexOf('?') < 0 ? '?page=' + index : '');
-  }
   if (index <= 1) return entry.path;
-  return entry.path + '/' + index;
+  return entry.path === '/' ? '/' + index : entry.path + '/' + index;
 }
-function pathHasQuery(p) { return p.indexOf('?') >= 0; }
+
+// 从 initials 取站点分页信息：列表/首页在 layoutPage，分类页在 pagesCategoryComponent。
+function paginationOf(initials) {
+  if (!initials) return null;
+  const fromCategory =
+    initials.pagesCategoryComponent && initials.pagesCategoryComponent.paginationProps;
+  const fromLayout = initials.layoutPage && initials.layoutPage.paginationProps;
+  return fromCategory || fromLayout || null;
+}
 
 
 module.exports = {
@@ -214,20 +222,28 @@ module.exports = {
     if (!this.validCategory(category)) throw new Error('没有分类 ' + category);
     const entry = CATEGORIES.filter((x) => x.id === category)[0] || CATEGORIES[0];
     const p = Math.max(1, Number(page || 1) < 1 ? 1 : Math.floor(Number(page || 1)));
-    let path = entry.path;
-    if (p > 1) {
-      if (entry.id === 'featured') path = '/' + p;
-      else if (entry.path.indexOf('?') >= 0) path = entry.path + '&page=' + p;
-      else path = entry.path + '?page=' + p;
+    const path = p > 1 ? listPath(category, p) : entry.path;
+    let html;
+    try {
+      html = get(path);
+    } catch (e) {
+      // 超过末页站点返回 404：翻页越界当作没有更多，不要抛给用户
+      if (p > 1 && e && (e.status === 404 || e.status === 410)) {
+        return { items: [], hasMore: false };
+      }
+      throw e;
     }
-    const html = get(path);
-    const raw = cardsOf(initialsOf(html));
+    const initials = initialsOf(html);
+    const raw = cardsOf(initials);
     const items = raw.filter((v) => idFromUrl(v.pageURL)).map(toDrama);
     for (const it of items) {
       try { host.cacheSet('card:' + it.sourceId, JSON.stringify(it), 30 * 60 * 1000); } catch (e) {}
     }
-    // 列表 46 条即认为有下一页
-    return { items, hasMore: items.length >= 20 };
+    // 用站点真实末页号判 hasMore（旧 items.length>=20 每页 46 条永远 true，
+    // 一过末页就无限 404/重复加载）。没有分页信息时退回按条数估算。
+    const last = Number((paginationOf(initials) || {}).lastPageNumber) || 0;
+    const hasMore = last > 0 ? p < last : items.length >= 20;
+    return { items, hasMore };
   },
 
   search(page, query) {
@@ -237,12 +253,17 @@ module.exports = {
     const path = '/search/' + encodeURIComponent(kw.replace(/\s+/g, '+')) + '?page=' + p;
     let html = '';
     try { html = get(path); } catch (e) { return { items: [], hasMore: false }; }
-    const raw = cardsOf(initialsOf(html));
+    const initials = initialsOf(html);
+    const raw = cardsOf(initials);
     const items = raw.filter((v) => idFromUrl(v.pageURL)).map(toDrama);
     for (const it of items) {
       try { host.cacheSet('card:' + it.sourceId, JSON.stringify(it), 30 * 60 * 1000); } catch (e) {}
     }
-    return { items, hasMore: items.length >= 20 };
+    // 搜索页分页信息在 initials.pagination（maxPages 为总页数）；无则按条数估算。
+    const paging = initials && initials.pagination;
+    const maxPages = paging ? Number(paging.maxPages) : 0;
+    const hasMore = maxPages > 0 ? p < maxPages : items.length >= 20;
+    return { items, hasMore };
   },
 
   detail(sourceId) {

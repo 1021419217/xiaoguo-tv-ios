@@ -1,8 +1,8 @@
 {
   "id": "whostv",
   "name": "whos.tv",
-  "version": "1.0.4",
-  "description": "whos.tv（原 bad.news）- 日本AV在線看，含排行榜",
+  "version": "1.0.6",
+  "description": "whos.tv（原 bad.news）- 日本AV在線看，含排行榜。1.0.6：修复打开即 403（站点升级 Cloudflare，简单 iPhone UA 被拦「Just a moment」）——改带完整 Chrome 浏览器指纹（UA+sec-ch-ua+Sec-Fetch 全套）+ browserFingerprint，403 不再误报「请求太频繁」；分页改用页面最大页码判 hasMore（末页正确停止、越界返回空不抛错），排行榜本身不分页故 hasMore=false。",
   "runtime": "js",
   "api": 1,
   "adult": true,
@@ -24,5 +24,6 @@
   "aliases": [
     "whos.tv",
     "bad.news"
-  ]
+  ],
+  "browserFingerprint": true
 }
