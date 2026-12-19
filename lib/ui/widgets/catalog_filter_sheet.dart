@@ -55,6 +55,7 @@ class _CatalogFilterSheetState extends State<_CatalogFilterSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final count = widget.countOf(_draft);
     return SafeArea(
       top: false,
@@ -82,6 +83,16 @@ class _CatalogFilterSheetState extends State<_CatalogFilterSheet> {
                   child: const Text('重置'),
                 ),
               ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                '仅筛选已加载内容 · 当前符合 $count 条 · 下滑继续筛选',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontSize: 11,
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
             ),
             Flexible(
               child: SingleChildScrollView(
@@ -162,8 +173,7 @@ class _CatalogFilterSheetState extends State<_CatalogFilterSheet> {
                 ),
               ),
             ),
-            const SizedBox(height: 10),
-            const SizedBox(height: 6),
+            const SizedBox(height: 12),
             SizedBox(
               height: 48,
               child: FilledButton(
@@ -173,14 +183,14 @@ class _CatalogFilterSheetState extends State<_CatalogFilterSheet> {
                 },
                 style: FilledButton.styleFrom(
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(999),
                   ),
                   textStyle: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                child: Text('查看 $count 条结果'),
+                child: Text('应用筛选 · 已加载中符合 $count 条'),
               ),
             ),
           ],
@@ -241,7 +251,10 @@ class _FilterChip extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(999),
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        hoverColor: Colors.transparent,
         onTap: () {
           unawaited(Haptics.tick());
           onTap();
@@ -249,12 +262,12 @@ class _FilterChip extends StatelessWidget {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
           curve: Motion.standard,
-          height: 34,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          height: 32,
+          padding: const EdgeInsets.symmetric(horizontal: 15),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: selected ? colors.primary : colors.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(999),
             border: Border.all(
               color: selected ? colors.primary : colors.outlineVariant,
               width: 0.5,
@@ -264,7 +277,7 @@ class _FilterChip extends StatelessWidget {
             label,
             style: TextStyle(
               fontSize: 13,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
               color: selected ? colors.onPrimary : colors.onSurface,
             ),
           ),

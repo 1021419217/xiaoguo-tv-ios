@@ -16,41 +16,40 @@ class CatalogFilterButton extends StatelessWidget {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     final ink = dark ? Colors.white : theme.colorScheme.onSurface;
-    return Tooltip(
-      message: '排序与筛选',
-      child: Semantics(
-        button: true,
-        label: '排序与筛选',
-        child: Material(
-          color: Colors.transparent,
+    return Semantics(
+      button: true,
+      label: '排序与筛选',
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(19),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () {
+            unawaited(Haptics.tick());
+            onPressed();
+          },
           borderRadius: BorderRadius.circular(19),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () {
-              unawaited(Haptics.tick());
-              onPressed();
-            },
+          splashColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+          hoverColor: Colors.transparent,
+          child: ClipRRect(
             borderRadius: BorderRadius.circular(19),
-            splashColor: ink.withValues(alpha: 0.10),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(19),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                child: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: ink.withValues(alpha: dark ? 0.09 : 0.06),
-                    borderRadius: BorderRadius.circular(19),
-                    border: Border.all(
-                      color: ink.withValues(alpha: dark ? 0.12 : 0.10),
-                    ),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+              child: Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: ink.withValues(alpha: dark ? 0.09 : 0.06),
+                  borderRadius: BorderRadius.circular(19),
+                  border: Border.all(
+                    color: ink.withValues(alpha: dark ? 0.12 : 0.10),
                   ),
-                  child: Icon(
-                    Icons.tune_rounded,
-                    size: 18,
-                    color: ink.withValues(alpha: 0.92),
-                  ),
+                ),
+                child: Icon(
+                  Icons.tune_rounded,
+                  size: 18,
+                  color: ink.withValues(alpha: 0.92),
                 ),
               ),
             ),
@@ -113,7 +112,7 @@ class CatalogFilterChipsBar extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            '已加载 $rawCount 条 · 符合 $shownCount 条',
+            '已加载 $rawCount 条 · 符合 $shownCount 条 · 下滑继续筛选',
             style: theme.textTheme.bodySmall?.copyWith(
               fontSize: 11,
               color: colors.onSurfaceVariant,

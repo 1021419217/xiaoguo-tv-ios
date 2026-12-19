@@ -10,6 +10,9 @@ import '../../haptics.dart';
 /// 外框沿用旧「全部分类」胶囊的全部规格：高 38、圆角 19、图标 16、低对比
 /// 磨砂。只把文字从「全部分类」缩成「分类」并在右半格 32px 放进筛选
 /// 图标，总宽约 96.6px 与顶栏搜索胶囊等宽，右留白 16 与搜索胶囊右缘对齐。
+/// 点击区：两半各自撑满 38px 整高、splash/highlight 全透明——去掉点击时
+/// 浮出的灰色矩形（旧 splashColor），也去掉 Tooltip 长按与点击的手势竞争，
+/// 解决「点下去有阴影、有时点不到」。
 class CategoryAndFilterChip extends StatelessWidget {
   const CategoryAndFilterChip({
     super.key,
@@ -54,19 +57,24 @@ class CategoryAndFilterChip extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Tooltip(
-                          message: '全部分类',
-                          child: Semantics(
-                            button: true,
-                            label: '全部分类',
-                            child: InkWell(
-                              onTap: () => onShowAll(anchor),
-                              splashColor: ink.withValues(alpha: 0.10),
-                              child: Padding(
-                                padding: const EdgeInsets.only(
-                                  left: 10,
-                                  right: 6,
-                                ),
+                        Semantics(
+                          button: true,
+                          label: '全部分类',
+                          child: InkWell(
+                            onTap: () {
+                              unawaited(Haptics.tick());
+                              onShowAll(anchor);
+                            },
+                            splashColor: Colors.transparent,
+                            highlightColor: Colors.transparent,
+                            hoverColor: Colors.transparent,
+                            child: Padding(
+                              padding: const EdgeInsets.only(
+                                left: 10,
+                                right: 6,
+                              ),
+                              child: SizedBox(
+                                height: 38,
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
@@ -96,26 +104,25 @@ class CategoryAndFilterChip extends StatelessWidget {
                           height: 22,
                           color: ink.withValues(alpha: dark ? 0.14 : 0.10),
                         ),
-                        Tooltip(
-                          message: '排序与筛选',
-                          child: Semantics(
-                            button: true,
-                            label: '排序与筛选',
-                            child: SizedBox(
-                              width: 32,
-                              height: 38,
-                              child: InkWell(
-                                onTap: () {
-                                  unawaited(Haptics.tick());
-                                  onOpenFilter();
-                                },
-                                splashColor: ink.withValues(alpha: 0.10),
-                                child: Center(
-                                  child: Icon(
-                                    Icons.tune_rounded,
-                                    size: 16,
-                                    color: ink.withValues(alpha: 0.92),
-                                  ),
+                        Semantics(
+                          button: true,
+                          label: '排序与筛选',
+                          child: SizedBox(
+                            width: 32,
+                            height: 38,
+                            child: InkWell(
+                              onTap: () {
+                                unawaited(Haptics.tick());
+                                onOpenFilter();
+                              },
+                              splashColor: Colors.transparent,
+                              highlightColor: Colors.transparent,
+                              hoverColor: Colors.transparent,
+                              child: Center(
+                                child: Icon(
+                                  Icons.tune_rounded,
+                                  size: 16,
+                                  color: ink.withValues(alpha: 0.92),
                                 ),
                               ),
                             ),
