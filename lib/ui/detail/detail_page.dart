@@ -838,40 +838,34 @@ class _DetailPageState extends State<DetailPage> {
     );
   }
 
+  /// 平板宽屏版式（≥840 宽）：电脑窗口用上面的 _desktopPage，这里只保留平板布局。
   Widget _widePage(DramaDetails details, {required bool desktop}) {
-    final m = desktop ? _desktop : _pad;
+    const m = _pad;
     final top = MediaQuery.paddingOf(context).top + 64;
-    final inset = desktop ? 32.0 : 24.0;
-    final gap = desktop ? 40.0 : 32.0;
-    final side = desktop ? 420.0 : 380.0;
+    const inset = 24.0;
+    const gap = 32.0;
+    const side = 380.0;
     final drama = details.drama;
     final quality = _qualitySection(m);
-    final heroPoster = desktop ? _wideHeroPoster(drama) : null;
     final info = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: desktop ? 20 : 18,
+          spacing: 18,
           children: [
             _cover(drama, m),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: _enter(
-                  0,
-                  // 电脑端：追剧按钮并入下方操作栏，标题区只留标题/来源/人物。
-                  desktop
-                      ? _headline(details, m)
-                      : _followingHeadline(details, m, 4),
-                ),
+                child: _enter(0, _followingHeadline(details, m, 4)),
               ),
             ),
           ],
         ),
         if (_stats(drama, m) case final stats?)
           Padding(
-            padding: EdgeInsets.only(top: desktop ? 18 : 16),
+            padding: const EdgeInsets.only(top: 16),
             child: _enter(1, stats),
           ),
         if (_tags(drama, m) case final tags?)
@@ -879,41 +873,29 @@ class _DetailPageState extends State<DetailPage> {
             padding: const EdgeInsets.only(top: 10),
             child: _enter(2, tags),
           ),
-        // 电脑端重排：清晰度(画质)提到资料表之前，资料表后统一放操作按钮行。
-        if (desktop && quality != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: _enter(5, quality),
-          ),
         if (_infoSheet(drama, m) case final info?)
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: _enter(4, info),
           ),
-        if (desktop)
-          Padding(
-            padding: const EdgeInsets.only(top: 20),
-            child: _wideActions(details, m),
-          )
-        else
-          Padding(
-            padding: EdgeInsets.only(top: desktop ? 22 : 20),
-            child: Row(
-              spacing: 12,
-              children: [
-                Expanded(child: _playButton(details, m)),
-                if (_canDownload) _downloadButton(m),
-              ],
-            ),
+        Padding(
+          padding: const EdgeInsets.only(top: 20),
+          child: Row(
+            spacing: 12,
+            children: [
+              Expanded(child: _playButton(details, m)),
+              if (_canDownload) _downloadButton(m),
+            ],
           ),
-        if (!desktop && quality != null)
+        ),
+        if (quality != null)
           Padding(
             padding: const EdgeInsets.only(top: 18),
             child: _enter(5, quality),
           ),
         if (drama.description.isNotEmpty)
           Padding(
-            padding: EdgeInsets.only(top: desktop ? 22 : 20),
+            padding: const EdgeInsets.only(top: 20),
             child: _enter(3, _description(drama, m)),
           ),
         if (details.warning.isNotEmpty)
@@ -964,13 +946,6 @@ class _DetailPageState extends State<DetailPage> {
             child: _seasonRow(details, m),
           ),
         FadeSwitcher(alignment: Alignment.topCenter, child: episodeList),
-        // 电脑端：选集下面原本是大片空白，补一块大海报（模糊封面氛围底 +
-        // 居中放大原封面）把右侧空间填满；单集/电影时尤其明显。
-        if (heroPoster != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 24),
-            child: heroPoster,
-          ),
       ],
     );
     return Scaffold(
