@@ -327,28 +327,82 @@ class WindowsBrowserChallenge {
     }
   }
 
-  /// 用同一台浏览器打开 url 并取渲染后的 HTML（与验证同 profile、同 cookie、同指纹）。
-  /// 全程在屏幕外进行：用户不会看到浏览器窗口，每开一个新视频也能静默加载。
+  /// 取页：优先复用常驻浏览器，在页面上下文里发 fetch（和手机端 WKWebView 同款），
+  /// 只拿原始 HTML 文本、不加载视频/广告/图片，毫秒级完成；
+  /// 只有当前页面与站点不同源（首次/跨站）才完整导航一次建立同源上下文。
+  ///
+  /// 旧实现每次都 Page.navigate 到目标页并死等 readyState=complete，
+  /// 91porn 这类站的视频/广告资源多，`complete` 迟迟不到 → 软件一直转圈。
   Future<String?> fetch(String url, String host) async {
     try {
       await _ensure();
       await _setWindowVisible(false);
+
+      // 快路径：常驻页面已在该站 → 页面内 fetch 带 cookie 直接取原文。
+      final currentUrl = await _evalString('location.href');
+      if (_sameSite(currentUrl, host)) {
+        final html = await _pageFetch(url);
+        if (html.isNotEmpty && !_htmlLooksLikeChallenge(html)) return html;
+      }
+
+      // 慢路径：首次或跨站，导航一次建立同源上下文。
+      // 不等 readyState=complete（视频/广告会拖到几十秒），只要页面同源、
+      // 脱离挑战态就立刻用页面内 fetch 取原文——和 iOS waitAndFetch 同口径。
       await _cdp('Page.navigate', {'url': url});
       final deadline = DateTime.now().add(const Duration(seconds: 60));
       while (DateTime.now().isBefore(deadline)) {
-        await Future.delayed(const Duration(milliseconds: 800));
+        await Future.delayed(const Duration(milliseconds: 400));
         try {
-          final ready = await _evalString('document.readyState');
+          final currentUrl = await _evalString('location.href');
           final title = await _evalString('document.title');
-          if (ready != 'complete' || _looksLikeChallenge(title)) continue;
-          final html = await _evalString('document.documentElement.outerHTML');
-          if (html.isNotEmpty) return html;
+          final loading = await _evalString('document.readyState');
+          if (!_sameSite(currentUrl, host) ||
+              loading == 'loading' ||
+              _looksLikeChallenge(title)) {
+            continue;
+          }
+          final html = await _pageFetch(url);
+          if (html.isNotEmpty && !_htmlLooksLikeChallenge(html)) return html;
         } catch (_) {}
       }
       return null;
     } catch (_) {
       return null;
     }
+  }
+
+  /// 在页面上下文执行 fetch，带同源 cookie，只取原始文本（不渲染、不加载资源）。
+  Future<String> _pageFetch(String url) async {
+    final encoded = jsonEncode(url);
+    final expression = '(async()=>{try{const r=await fetch($encoded,'
+        '{credentials:"include",cache:"no-store"});return await r.text();}'
+        'catch(e){return "";}})()';
+    return _evalString(expression);
+  }
+
+  /// 当前页面与目标主机是否同源（含 www / 子域）。
+  bool _sameSite(String currentUrl, String host) {
+    final uri = Uri.tryParse(currentUrl);
+    if (uri == null) return false;
+    final left = uri.host.toLowerCase().replaceFirst('www.', '');
+    final right = host.toLowerCase().replaceFirst('www.', '');
+    if (left.isEmpty || right.isEmpty) return false;
+    return left == right || left.endsWith('.$right') || right.endsWith('.$left');
+  }
+
+  /// 粗判取回的 HTML 是否还是 Cloudflare 挑战页（只看前 8000 字）。
+  bool _htmlLooksLikeChallenge(String html) {
+    final head = html.length > 8000 ? html.substring(0, 8000) : html;
+    final lower = head.toLowerCase();
+    if (lower.contains('cf_chl_opt') ||
+        lower.contains('cf-chl-opt') ||
+        lower.contains('just a moment') ||
+        lower.contains('challenge-form') ||
+        lower.contains('attention required') ||
+        lower.contains('checking your browser')) {
+      return true;
+    }
+    return lower.contains('请稍候') && lower.contains('cf-');
   }
 
   Future<void> dispose() async {
