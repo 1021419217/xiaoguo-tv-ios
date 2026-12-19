@@ -138,9 +138,8 @@ class WindowsBrowserChallenge {
       unawaited(_cdp('Page.enable').catchError((_) => <String, dynamic>{}));
       unawaited(_cdp('Runtime.enable').catchError((_) => <String, dynamic>{}));
       unawaited(_cdp('Network.enable').catchError((_) => <String, dynamic>{}));
-      // headless 的 UA 带 HeadlessChrome，cf_clearance 绑 UA；伪装成普通 Edge，
-      // 让验证时拿到的 cookie 与核心模块后续请求用同一个 UA，不会被二次拦截。
-      unawaited(_disguiseUserAgent());
+      // 不做 UA 伪装：profile 里的 cf_clearance 是浏览器原始 UA 签发的，
+      // 改 UA 会让 cookie 与新 UA 不匹配 → Cloudflare 反复挑战、页面内 fetch 403。
       return true;
     } catch (_) {
       return false;
@@ -177,7 +176,6 @@ class WindowsBrowserChallenge {
       '--disable-features=msEdgeFirstRunExperience,msEdgeSidebarV2',
       '--disable-background-mode',
       // 无头模式：Edge/Chrome 完全不创建可见窗口，任务栏不再出现 91porn 浏览器图标。
-      // 实测 91 首页与搜索页在无头下都能正常取页（200/24 卡片）。
       '--headless=new',
       '--disable-gpu',
       '--window-size=1120,780',
@@ -193,23 +191,6 @@ class WindowsBrowserChallenge {
       await Future.delayed(const Duration(milliseconds: 400));
     }
     throw StateError('浏览器启动超时，请重试');
-  }
-
-  /// headless 的 navigator.userAgent 里带 HeadlessChrome，Cloudflare 的 cf_clearance
-  /// 绑 UA：如果用这个 UA 过验证、核心模块却报普通 Edge UA，会被二次拦。
-  /// 这里用 CDP 把 UA 里的 HeadlessChrome 去掉，伪装成普通 Edge。
-  Future<void> _disguiseUserAgent() async {
-    try {
-      final ua = await _evalString('navigator.userAgent');
-      if (ua.isEmpty) return;
-      const desktop = 'Windows NT 10.0; Win64; x64';
-      final clean = ua.replaceAll('HeadlessChrome/', 'Chrome/');
-      await _cdp('Emulation.setUserAgentOverride', {
-        'userAgent': clean,
-        'acceptLanguage': 'zh-CN,zh;q=0.9',
-        'platform': desktop,
-      });
-    } catch (_) {}
   }
 
   Future<Map<String, dynamic>> _cdp(
@@ -278,7 +259,8 @@ class WindowsBrowserChallenge {
           final title = await _evalString('document.title');
           final cookies = await _cookies(host);
           final clearance = cookies['cf_clearance'];
-          if ((clearance == null || clearance.isEmpty) || _looksLikeChallenge(title)) {
+          if ((clearance == null || clearance.isEmpty) ||
+              _looksLikeChallenge(title)) {
             continue;
           }
           final ready = await _evalString('document.readyState');
@@ -308,20 +290,24 @@ class WindowsBrowserChallenge {
     try {
       await _ensure();
 
-      // 快路径：常驻页面已在该站 → 页面内 fetch 带 cookie 直接取原文。
+      // 快路径：常驻页面已在该站**且没停在挑战页** → 页面内 fetch 带 cookie 取原文。
+      // 关键：当前页若是「请稍候…」挑战页，页面内 fetch 会被 CF 判 403（实测），
+      // 必须走慢路径重新导航推进挑战，不能在这里白取一次。
       final currentUrl = await _evalString('location.href');
-      if (_sameSite(currentUrl, host)) {
+      final currentTitle = await _evalString('document.title');
+      if (_sameSite(currentUrl, host) && !_looksLikeChallenge(currentTitle)) {
         final html = await _pageFetch(url);
         if (html.isNotEmpty && !_htmlLooksLikeChallenge(html)) return html;
       }
 
-      // 慢路径：首次或跨站，导航一次建立同源上下文。
+      // 慢路径：首次/跨站/当前页在挑战态 → 导航一次建立同源上下文并推进挑战。
       // 不等 readyState=complete（视频/广告会拖到几十秒），只要页面同源、
-      // 脱离挑战态就立刻用页面内 fetch 取原文——和 iOS waitAndFetch 同口径。
+      // 脱离挑战态就用页面内 fetch 取原文——和 iOS waitAndFetch 同口径。
       await _cdp('Page.navigate', {'url': url});
       final deadline = DateTime.now().add(const Duration(seconds: 60));
+      var lastNavigate = DateTime.now();
       while (DateTime.now().isBefore(deadline)) {
-        await Future.delayed(const Duration(milliseconds: 400));
+        await Future.delayed(const Duration(milliseconds: 500));
         try {
           final currentUrl = await _evalString('location.href');
           final title = await _evalString('document.title');
@@ -329,6 +315,11 @@ class WindowsBrowserChallenge {
           if (!_sameSite(currentUrl, host) ||
               loading == 'loading' ||
               _looksLikeChallenge(title)) {
+            // 挑战页卡住超过 8 秒没推进，重新导航一次给 CF 挑战新的机会。
+            if (DateTime.now().difference(lastNavigate).inSeconds >= 8) {
+              await _cdp('Page.navigate', {'url': url});
+              lastNavigate = DateTime.now();
+            }
             continue;
           }
           final html = await _pageFetch(url);
