@@ -5,12 +5,15 @@ import 'dart:io';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
-/// 电脑端（Windows）人机验证：直接拉起系统自带的真实浏览器（Edge，其次 Chrome），
-/// 用独立 profile + 本地 CDP 调试端口，做和 iOS WKWebView 等价的事：
-/// 1. 打开目标站让 Cloudflare 挑战真正通过（必要时用户可在浏览器窗口里点一下）；
+/// 电脑端（Windows）人机验证：拉起系统自带的真实浏览器（Edge，其次 Chrome）的
+/// **无头实例**（--headless，不产生任何可见窗口/任务栏图标），用独立 profile +
+/// 本地 CDP 调试端口，做和 iOS WKWebView 等价的事：
+/// 1. 打开目标站让 Cloudflare 挑战真正通过（自动 JS 挑战；不依赖用户点窗口）；
 /// 2. 通过 CDP 读取该站 cookie（含 HttpOnly 的 cf_clearance）与 navigator.userAgent；
-/// 3. 需要抓页面 HTML 时让同一浏览器导航过去，取 document 的 outerHTML 写进页缓存。
+/// 3. 抓页面 HTML 时在页面上下文直接 fetch（和 iOS 同款），只取原文、不加载视频/广告。
 ///
+/// 用无头是关键：旧版用有头窗口，每开一个视频任务栏就弹一个 91 浏览器图标、
+/// 还放不大；把窗口挪到屏幕外更是任务栏留个点不开的幽灵图标。无头彻底没有窗口。
 /// iOS 的 WKWebView 挑战只在 AppDelegate.swift 实现；Android/Windows 原先直接返回 null，
 /// 导致 91porn 在电脑端登录/播放永远失败。这里给 Windows 补上真实浏览器通道。
 class WindowsBrowserChallenge {
@@ -24,7 +27,6 @@ class WindowsBrowserChallenge {
 
   Process? _process;
   WebSocket? _ws;
-  int? _windowId;
   int _nextId = 0;
   final Map<int, Completer<Map<String, dynamic>>> _pending = {};
   Future<void>? _connecting;
@@ -128,16 +130,17 @@ class WindowsBrowserChallenge {
         },
         onDone: () {
           _ws = null;
-          _windowId = null;
         },
         onError: (_) {
           _ws = null;
-          _windowId = null;
         },
       );
       unawaited(_cdp('Page.enable').catchError((_) => <String, dynamic>{}));
       unawaited(_cdp('Runtime.enable').catchError((_) => <String, dynamic>{}));
       unawaited(_cdp('Network.enable').catchError((_) => <String, dynamic>{}));
+      // headless 的 UA 带 HeadlessChrome，cf_clearance 绑 UA；伪装成普通 Edge，
+      // 让验证时拿到的 cookie 与核心模块后续请求用同一个 UA，不会被二次拦截。
+      unawaited(_disguiseUserAgent());
       return true;
     } catch (_) {
       return false;
@@ -173,15 +176,12 @@ class WindowsBrowserChallenge {
       '--no-default-browser-check',
       '--disable-features=msEdgeFirstRunExperience,msEdgeSidebarV2',
       '--disable-background-mode',
+      // 无头模式：Edge/Chrome 完全不创建可见窗口，任务栏不再出现 91porn 浏览器图标。
+      // 实测 91 首页与搜索页在无头下都能正常取页（200/24 卡片）。
+      '--headless=new',
+      '--disable-gpu',
       '--window-size=1120,780',
-      // 默认落在屏幕外：抓页（webFetch）全程不可见，不再每开一个新视频就弹浏览器窗口；
-      // 只有手动「去验证」时才用 CDP 把窗口临时挪回屏幕内。
-      '--window-position=-32000,-32000',
-      // 窗口在屏外/失焦时也保持全速，避免隐藏抓页被节流拖到超时。
-      '--disable-background-timer-throttling',
-      '--disable-backgrounding-occluded-windows',
-      '--disable-renderer-backgrounding',
-      '--app=about:blank',
+      'about:blank',
     ]);
     _process = process;
     unawaited(process.stdout.drain<void>().catchError((_) {}));
@@ -195,45 +195,20 @@ class WindowsBrowserChallenge {
     throw StateError('浏览器启动超时，请重试');
   }
 
-  Future<int?> _windowIdValue() async {
-    if (_windowId != null) return _windowId;
+  /// headless 的 navigator.userAgent 里带 HeadlessChrome，Cloudflare 的 cf_clearance
+  /// 绑 UA：如果用这个 UA 过验证、核心模块却报普通 Edge UA，会被二次拦。
+  /// 这里用 CDP 把 UA 里的 HeadlessChrome 去掉，伪装成普通 Edge。
+  Future<void> _disguiseUserAgent() async {
     try {
-      final result = await _cdp('Browser.getWindowForTarget');
-      final id = result['windowId'];
-      if (id is int) {
-        _windowId = id;
-        return id;
-      }
-    } catch (_) {}
-    return null;
-  }
-
-  /// 抓页时浏览器窗口全程待在屏幕外（用户看不到任何窗口弹出）；
-  /// 手动「去验证」时再临时挪回屏幕内，让用户能看清页面、必要时点一下挑战。
-  Future<void> _setWindowVisible(bool visible) async {
-    try {
-      final windowId = await _windowIdValue();
-      if (windowId == null) return;
-      if (visible) {
-        await _cdp('Browser.setWindowBounds', {
-          'windowId': windowId,
-          'bounds': {'windowState': 'normal'},
-        });
-        await _cdp('Browser.setWindowBounds', {
-          'windowId': windowId,
-          'bounds': {'left': 120, 'top': 100, 'width': 1120, 'height': 780},
-        });
-      } else {
-        await _cdp('Browser.setWindowBounds', {
-          'windowId': windowId,
-          'bounds': {
-            'left': -32000,
-            'top': -32000,
-            'width': 1120,
-            'height': 780,
-          },
-        });
-      }
+      final ua = await _evalString('navigator.userAgent');
+      if (ua.isEmpty) return;
+      const desktop = 'Windows NT 10.0; Win64; x64';
+      final clean = ua.replaceAll('HeadlessChrome/', 'Chrome/');
+      await _cdp('Emulation.setUserAgentOverride', {
+        'userAgent': clean,
+        'acceptLanguage': 'zh-CN,zh;q=0.9',
+        'platform': desktop,
+      });
     } catch (_) {}
   }
 
@@ -295,8 +270,6 @@ class WindowsBrowserChallenge {
   Future<({String cookie, String userAgent})?> solve(String url, String host) async {
     try {
       await _ensure();
-      // 手动验证：临时把窗口挪回屏幕，用户能看到页面（必要时可点一下 CF 挑战）。
-      await _setWindowVisible(true);
       await _cdp('Page.navigate', {'url': url});
       final deadline = DateTime.now().add(const Duration(minutes: 4));
       while (DateTime.now().isBefore(deadline)) {
@@ -322,8 +295,6 @@ class WindowsBrowserChallenge {
       return null;
     } catch (_) {
       return null;
-    } finally {
-      await _setWindowVisible(false);
     }
   }
 
@@ -336,7 +307,6 @@ class WindowsBrowserChallenge {
   Future<String?> fetch(String url, String host) async {
     try {
       await _ensure();
-      await _setWindowVisible(false);
 
       // 快路径：常驻页面已在该站 → 页面内 fetch 带 cookie 直接取原文。
       final currentUrl = await _evalString('location.href');
