@@ -13,7 +13,9 @@ env:
   GOPROXY: https://proxy.golang.org,direct
   GOSUMDB: sum.golang.org
   UPDATE_SERVER_URL: ${{ vars.UPDATE_SERVER_URL }}
-  PACKAGE_NAME: ${{ vars.PACKAGE_NAME }}
+  # 独立 Bundle ID：与上游官方包区分开（与 ios-only.yml 保持一致）。
+  # 不用 vars.PACKAGE_NAME：仓库变量未设置时会回退成上游 com.guoapp.app，导致电脑端与 iOS 版互不相同。
+  PACKAGE_NAME: com.xg.liutv
   BUNDLED_MODULES: modules
   PYTHONUTF8: '1'
   PROJECT_URL: ${{ vars.PROJECT_URL }}
