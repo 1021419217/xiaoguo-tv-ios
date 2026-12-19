@@ -139,6 +139,35 @@ const _desktop = _Metrics(
   cellText: 16,
   cellGap: 10,
   cellWidth: 72,
+  follow: 52,
+);
+
+/// 电脑端新版详情页指标：更大的标题/按钮/选集格，配合右侧超大封面。
+const _desktopHero = _Metrics(
+  cover: Size(160, 240),
+  coverRadius: 14,
+  title: 34,
+  meta: 15,
+  tag: 12,
+  note: 13,
+  body: 15,
+  bodyHeight: 1.75,
+  button: 52,
+  buttonText: 16,
+  buttonIcon: 24,
+  section: 20,
+  summary: 13,
+  chip: 36,
+  chipRadius: 10,
+  chipText: 14,
+  chipPadding: 16,
+  cell: 56,
+  cellRadius: 12,
+  cellText: 17,
+  cellGap: 10,
+  // 通栏选集约 10 列，避免整行 14 个小格子过密。
+  cellWidth: 100,
+  follow: 52,
 );
 
 const _pad = _Metrics(
@@ -568,7 +597,8 @@ class _DetailPageState extends State<DetailPage> {
       if (form == FormFactor.phone || MediaQuery.sizeOf(context).width < 840) {
         return _phonePage(details);
       }
-      return _widePage(details, desktop: form == FormFactor.window);
+      if (form == FormFactor.window) return _desktopPage(details);
+      return _widePage(details, desktop: false);
     },
   );
 
@@ -975,11 +1005,133 @@ class _DetailPageState extends State<DetailPage> {
     );
   }
 
-  /// 电脑端操作栏：立即播放 / 下载选集 / 追剧 统一一行、同高 48，
-  /// 不再把追剧塞在标题下面、下载按钮孤零零挂在左侧。
-  Widget _wideActions(DramaDetails details, _Metrics m) => Row(
+  /// 电脑端详情页：整套桌面版式——左侧信息区（标题/资料/操作栏/画质/简介），
+  /// 右侧把封面做成超大主视觉（真封面铺满右栏，竖版 2:3 / 横版 16:9），
+  /// 选集在下方通栏铺开；不再是大片空白里塞一个小封面。
+  Widget _desktopPage(DramaDetails details) {
+    const m = _desktopHero;
+    final top = MediaQuery.paddingOf(context).top + 64;
+    final drama = details.drama;
+    final landscape = CoverShapes.isLandscape(drama.source);
+    final quality = _qualitySection(m);
+    final info = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _enter(0, _headline(details, m)),
+        if (_stats(drama, m) case final stats?)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: _enter(1, stats),
+          ),
+        if (_tags(drama, m) case final tags?)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: _enter(2, tags),
+          ),
+        Padding(
+          padding: const EdgeInsets.only(top: 22),
+          child: _desktopActions(details, m),
+        ),
+        if (quality != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 20),
+            child: _enter(5, quality),
+          ),
+        if (_infoSheet(drama, m) case final sheet?)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: _enter(4, sheet),
+          ),
+        if (drama.description.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 18),
+            child: _enter(3, _description(drama, m)),
+          ),
+        if (details.warning.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: _warning(details.warning, m),
+          ),
+      ],
+    );
+    final episodeList = details.episodes.isEmpty
+        ? SizedBox(
+            key: const ValueKey('status'),
+            height: 260,
+            child: _episodeStatus(details),
+          )
+        : Column(
+            key: const ValueKey('episodes'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(height: 48, child: _episodeHeader(details, m)),
+              if (details.groupCount > 1)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (var group = 0; group < details.groupCount; group++)
+                        _groupChip(details, m, group),
+                    ],
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.only(top: 14),
+                child: _grid(details, m),
+              ),
+            ],
+          );
+    return Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: _appBar(details, 64),
+      body: _withBackdrop(
+        drama,
+        top + (landscape ? 420 : 640),
+        SingleChildScrollView(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(40, top + 8, 40, 56),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1240),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 44,
+                      children: [
+                        Expanded(flex: landscape ? 5 : 6, child: info),
+                        Expanded(
+                          flex: landscape ? 5 : 4,
+                          child: _hugePoster(drama, landscape: landscape),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 36),
+                    if (details.seasons.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: _seasonRow(details, m),
+                      ),
+                    FadeSwitcher(
+                      alignment: Alignment.topCenter,
+                      child: episodeList,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 电脑端操作栏：立即播放 / 下载选集 / 追剧 同高一行，主次分明。
+  Widget _desktopActions(DramaDetails details, _Metrics m) => Row(
     spacing: 12,
-    crossAxisAlignment: CrossAxisAlignment.center,
     children: [
       Expanded(flex: 3, child: _playButton(details, m)),
       if (_canDownload) Expanded(flex: 2, child: _downloadButton(m)),
@@ -987,82 +1139,33 @@ class _DetailPageState extends State<DetailPage> {
     ],
   );
 
-  /// 电脑端右侧大海报：模糊封面铺底 + 居中放大展示原封面（竖版 2:3 / 横版 16:9）。
-  Widget _wideHeroPoster(Drama drama) {
+  /// 右侧超大封面主视觉：按封面朝向铺满右栏（竖版 2:3 / 横版 16:9），
+  /// 真封面完整放大展示（带投影），不再是模糊底板里的一张小小图。
+  Widget _hugePoster(Drama drama, {required bool landscape}) {
     if (drama.cover.isEmpty || DramaCover.imagesDisabled) {
       return const SizedBox.shrink();
     }
-    final surface = Theme.of(context).colorScheme.surface;
-    final landscape = CoverShapes.isLandscape(drama.source);
-    final height = landscape ? 340.0 : 470.0;
-    const radius = 24.0;
+    const radius = 22.0;
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final posterRadius = radius - 6;
-    final shadow = BoxDecoration(
-      borderRadius: BorderRadius.circular(posterRadius),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x66000000),
-          blurRadius: 30,
-          offset: Offset(0, 14),
-        ),
-      ],
-    );
-    final Widget foreground = landscape
-        ? Padding(
-            padding: const EdgeInsets.all(20),
-            child: AspectRatio(
-              aspectRatio: 16 / 9,
-              child: DecoratedBox(
-                decoration: shadow,
-                child: DramaCover(
-                  drama: drama,
-                  radius: posterRadius,
-                  details: false,
-                  decodeWidth: (dpr * 640).round().clamp(520, 1600),
-                ),
-              ),
-            ),
-          )
-        : Center(
-            child: SizedBox(
-              height: height - 36,
-              child: AspectRatio(
-                aspectRatio: 2 / 3,
-                child: DecoratedBox(
-                  decoration: shadow,
-                  child: DramaCover(
-                    drama: drama,
-                    radius: posterRadius,
-                    details: false,
-                    decodeWidth: (dpr * 520).round().clamp(480, 1600),
-                  ),
-                ),
-              ),
-            ),
-          );
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: SizedBox(
-        height: height,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            CoverBackdrop(
-              drama: drama,
-              sigma: 42,
-              opacity: 0.42,
-              overlay: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  surface.withValues(alpha: 0.30),
-                  surface.withValues(alpha: 0.55),
-                ],
-              ),
-            ),
-            foreground,
-          ],
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x73000000),
+            blurRadius: 42,
+            offset: Offset(0, 18),
+          ),
+        ],
+      ),
+      child: AspectRatio(
+        aspectRatio: landscape ? 16 / 9 : 2 / 3,
+        child: DramaCover(
+          drama: drama,
+          radius: radius,
+          details: false,
+          heroScope: 'drama',
+          decodeWidth: (dpr * 560).round().clamp(560, 1600),
         ),
       ),
     );

@@ -614,14 +614,15 @@ class _SideBarState extends State<_SideBar> {
                     ),
                   ),
                 ),
-                _SideTabs(
-                  tabs: widget.tabs,
-                  selected: widget.selected,
-                  expanded: expanded,
-                  metrics: metrics,
-                  badged: widget.badged,
-                  onSelect: widget.onSelect,
-                ),
+                for (final tab in widget.tabs)
+                  _SideItem(
+                    tab: tab,
+                    selected: tab == widget.selected,
+                    expanded: expanded,
+                    metrics: metrics,
+                    badged: widget.badged,
+                    onTap: () => widget.onSelect(tab),
+                  ),
               ],
             ),
           ),
@@ -631,139 +632,9 @@ class _SideBarState extends State<_SideBar> {
   }
 }
 
-/// 桌面侧栏的导航项容器：移植手机端玻璃底栏的三段动效
-/// ① 选中胶囊在各项间上下滑动 + 点击瞬间挤压（x1.15 / y0.85，140ms 撑开 + 420ms 回弹）；
-/// ② 图标选中放大到 1.04 弹簧回弹（蜡笔图标重新描绘）；
-/// ③ 按下整项缩小到 0.94 + 透明度 0.85。
-class _SideTabs extends StatefulWidget {
-  const _SideTabs({
-    required this.tabs,
-    required this.selected,
-    required this.expanded,
-    required this.metrics,
-    required this.badged,
-    required this.onSelect,
-  });
-  final List<AppTab> tabs;
-  final AppTab selected;
-  final bool expanded;
-  final _SideMetrics metrics;
-  final Widget Function(AppTab tab, Widget icon) badged;
-  final ValueChanged<AppTab> onSelect;
-
-  @override
-  State<_SideTabs> createState() => _SideTabsState();
-}
-
-class _SideTabsState extends State<_SideTabs>
-    with SingleTickerProviderStateMixin {
-  static const _capsuleCurve = Cubic(0.32, 0.72, 0, 1);
-
-  /// 胶囊挤压：token 防连点，140ms 撑开 → 420ms 回弹（与手机底栏同参数）。
-  late final AnimationController _stretch = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 560),
-  );
-  late final Animation<double> _stretchX = TweenSequence<double>([
-    TweenSequenceItem(
-      tween: Tween(begin: 1.0, end: 1.15).chain(
-        CurveTween(curve: const Interval(0, 0.25, curve: Curves.easeOut)),
-      ),
-      weight: 25,
-    ),
-    TweenSequenceItem(
-      tween: Tween(begin: 1.15, end: 1.0).chain(
-        CurveTween(curve: const Interval(0, 1, curve: _capsuleCurve)),
-      ),
-      weight: 75,
-    ),
-  ]).animate(_stretch);
-  late final Animation<double> _stretchY = TweenSequence<double>([
-    TweenSequenceItem(
-      tween: Tween(begin: 1.0, end: 0.85).chain(
-        CurveTween(curve: const Interval(0, 0.25, curve: Curves.easeOut)),
-      ),
-      weight: 25,
-    ),
-    TweenSequenceItem(
-      tween: Tween(begin: 0.85, end: 1.0).chain(
-        CurveTween(curve: const Interval(0, 1, curve: _capsuleCurve)),
-      ),
-      weight: 75,
-    ),
-  ]).animate(_stretch);
-
-  @override
-  void dispose() {
-    _stretch.dispose();
-    super.dispose();
-  }
-
-  void _pick(AppTab tab) {
-    if (tab != widget.selected && !Motion.reduced(context)) {
-      _stretch.forward(from: 0);
-    }
-    widget.onSelect(tab);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final metrics = widget.metrics;
-    final index = widget.tabs.indexOf(widget.selected);
-    final step = metrics.itemHeight + metrics.spacing;
-    final height = widget.tabs.isEmpty
-        ? 0.0
-        : widget.tabs.length * metrics.itemHeight +
-              (widget.tabs.length - 1) * metrics.spacing;
-    return SizedBox(
-      height: height,
-      child: Stack(
-        children: [
-          if (index >= 0)
-            AnimatedPositioned(
-              left: 0,
-              right: 0,
-              top: index * step,
-              height: metrics.itemHeight,
-              duration: Motion.of(context, const Duration(milliseconds: 420)),
-              curve: _capsuleCurve,
-              child: AnimatedBuilder(
-                animation: _stretch,
-                builder: (context, pill) => Transform.scale(
-                  scaleX: _stretchX.value,
-                  scaleY: _stretchY.value,
-                  child: pill,
-                ),
-                child: DecoratedBox(
-                  decoration: ShapeDecoration(
-                    shape: const StadiumBorder(),
-                    color: colors.secondaryContainer,
-                  ),
-                ),
-              ),
-            ),
-          Column(
-            children: [
-              for (final (i, tab) in widget.tabs.indexed) ...[
-                if (i > 0) SizedBox(height: metrics.spacing),
-                _SideItem(
-                  tab: tab,
-                  selected: tab == widget.selected,
-                  expanded: widget.expanded,
-                  metrics: metrics,
-                  badged: widget.badged,
-                  onTap: () => _pick(tab),
-                ),
-              ],
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
+/// 桌面侧栏导航项：选中项原地短促高亮成胶囊（120ms 颜色过渡）。
+/// 不做跨项滑动跟随/挤压 —— 旧胶囊与新滑块叠在一起发虚、拖沓发卡（用户反馈）；
+/// 图标保留与手机底栏同款蜡笔字形：选中重绘 + 轻弹 1.04。
 class _SideItem extends StatefulWidget {
   const _SideItem({
     required this.tab,
@@ -785,8 +656,6 @@ class _SideItem extends StatefulWidget {
 }
 
 class _SideItemState extends State<_SideItem> {
-  bool _pressed = false;
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -797,12 +666,11 @@ class _SideItemState extends State<_SideItem> {
     final color = selected
         ? colors.onSecondaryContainer
         : colors.onSurfaceVariant;
-    // 图标与手机端底栏同款：手绘蜡笔字形，选中重绘 + 弹簧放大到 1.04。
     final icon = widget.badged(
       widget.tab,
       AnimatedScale(
         scale: selected ? 1.04 : 1.0,
-        duration: Motion.of(context, const Duration(milliseconds: 220)),
+        duration: Motion.of(context, const Duration(milliseconds: 180)),
         curve: Curves.easeOutBack,
         child: _CrayonTabIcon(
           glyph: _glyphFor(widget.tab),
@@ -813,72 +681,67 @@ class _SideItemState extends State<_SideItem> {
         ),
       ),
     );
-    final duration = Motion.of(context, Motion.medium);
-    final item = AnimatedScale(
-      scale: _pressed ? 0.94 : 1.0,
-      duration: Motion.of(context, const Duration(milliseconds: 160)),
-      curve: Curves.easeOut,
-      child: AnimatedOpacity(
-        opacity: _pressed ? 0.85 : 1.0,
-        duration: Motion.of(context, const Duration(milliseconds: 160)),
-        curve: Curves.easeOut,
-        child: Material(
-          type: MaterialType.transparency,
-          // 必须保留胶囊裁剪：否则 InkWell 的悬停/按压高亮会画成整块方形，
-          // 套在选中胶囊外面像多了一个灰方块。
-          shape: const StadiumBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            key: ValueKey('nav-${widget.tab.name}'),
-            onTap: widget.onTap,
-            onHighlightChanged: reduced
-                ? null
-                : (value) => setState(() => _pressed = value),
-            child: SizedBox(
-              height: metrics.itemHeight,
-              child: Padding(
-                padding: EdgeInsets.only(left: metrics.labelPadding.left),
-                child: Row(
-                  children: [
-                    icon,
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: ExcludeSemantics(
-                        excluding: !widget.expanded,
-                        child: AnimatedOpacity(
-                          opacity: widget.expanded ? 1 : 0,
-                          alwaysIncludeSemantics: true,
-                          duration: Motion.of(context, Motion.short),
-                          curve: widget.expanded
-                              ? const Interval(0.4, 1, curve: Motion.enter)
-                              : Motion.exit,
-                          child: AnimatedDefaultTextStyle(
-                            duration: duration,
-                            curve: Motion.standard,
-                            style: theme.textTheme.titleSmall!.copyWith(
-                              fontSize: metrics.labelSize,
-                              fontWeight: selected
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                              color: color,
+    final duration = Motion.of(context, Motion.short);
+    final item = AnimatedContainer(
+      duration: duration,
+      curve: Motion.standard,
+      clipBehavior: Clip.antiAlias,
+      decoration: ShapeDecoration(
+        shape: const StadiumBorder(),
+        color: selected ? colors.secondaryContainer : Colors.transparent,
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        // 保持胶囊裁剪：InkWell 悬停/按压高亮也要跟着胶囊形状走，不能露方块。
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: ValueKey('nav-${widget.tab.name}'),
+          onTap: widget.onTap,
+          child: SizedBox(
+            height: metrics.itemHeight,
+            child: Padding(
+              padding: EdgeInsets.only(left: metrics.labelPadding.left),
+              child: Row(
+                children: [
+                  icon,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ExcludeSemantics(
+                      excluding: !widget.expanded,
+                      child: AnimatedOpacity(
+                        opacity: widget.expanded ? 1 : 0,
+                        alwaysIncludeSemantics: true,
+                        duration: duration,
+                        curve: widget.expanded
+                            ? const Interval(0.4, 1, curve: Motion.enter)
+                            : Motion.exit,
+                        child: AnimatedDefaultTextStyle(
+                          duration: duration,
+                          curve: Motion.standard,
+                          style: theme.textTheme.titleSmall!.copyWith(
+                            fontSize: metrics.labelSize,
+                            fontWeight: selected
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: color,
+                          ),
+                          child: Padding(
+                            padding: EdgeInsets.only(
+                              right: metrics.labelPadding.right,
                             ),
-                            child: Padding(
-                              padding: EdgeInsets.only(
-                                right: metrics.labelPadding.right,
-                              ),
-                              child: Text(
-                                widget.tab.label,
-                                maxLines: 1,
-                                softWrap: false,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                            child: Text(
+                              widget.tab.label,
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
