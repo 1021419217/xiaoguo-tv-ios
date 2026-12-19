@@ -455,7 +455,9 @@ class _HistoryPageState extends State<HistoryPage> {
   }
 
   Widget _wide(BuildContext context, _View view) => Scaffold(
-    body: SafeArea(
+    body: Stack(
+      children: [
+        SafeArea(
       bottom: false,
       child: _content(
         context,
@@ -488,6 +490,10 @@ class _HistoryPageState extends State<HistoryPage> {
           ?_sources(view, inset: 24),
         ],
       ),
+            ),
+        if (view.selection != null)
+          Positioned(left: 0, right: 0, bottom: 0, child: _manageBar(view)),
+      ],
     ),
   );
 

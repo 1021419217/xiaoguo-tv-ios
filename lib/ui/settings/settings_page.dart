@@ -587,12 +587,9 @@ class _SettingsPageState extends State<SettingsPage> {
             child: Row(
               spacing: 4,
               children: [
-                if (!television)
-                  BarButton(
-                    icon: Icons.arrow_back_rounded,
-                    tooltip: '返回',
-                    onPressed: () => Navigator.pop(context),
-                  ),
+                // 分栏形态（电脑/电视）不再放返回键：这里 pop 的是设置 tab 自己的
+                // 根路由，点了整页被弹空成全黑（侧栏还在、内容区永远黑了）。
+                // 电脑端左侧主导航可随时切走，电视端由遥控器返回键/焦点导航处理。
                 Padding(
                   padding: EdgeInsets.only(left: television ? 8 : 0),
                   child: Text(
@@ -628,52 +625,77 @@ class _SettingsPageState extends State<SettingsPage> {
   /// 旧版桌面侧栏直接罗列枚举：模块那组还叫「站源」且内容为空（SettingsSection 无该分支），
   /// 也没有「模块」页面入口，导致电脑端找不到模块管理。
   List<Widget> _groupItems(bool television) {
-    Widget entry(String key, String label, FocusNode node, VoidCallback onTap) =>
-        Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: _GroupItem(
-            key: ValueKey(key),
-            label: label,
-            selected: false,
-            focusNode: node,
-            autofocus: false,
-            onTap: onTap,
-            onFocus: null,
-          ),
-        );
+    Widget entry({
+      required String key,
+      required String label,
+      required IconData icon,
+      required Color color,
+      required FocusNode node,
+      required VoidCallback onTap,
+    }) => Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: _GroupItem(
+        key: ValueKey(key),
+        label: label,
+        icon: icon,
+        iconColor: color,
+        selected: false,
+        focusNode: node,
+        autofocus: false,
+        onTap: onTap,
+        onFocus: null,
+      ),
+    );
     void openFull(WidgetBuilder builder) => openPage<void>(context, builder);
+    // 与手机端设置主页同一套分组与彩色圆图标（配色同 _tileColors）。
+    final groups = [
+      for (final group in SettingsGroup.values)
+        if (group != SettingsGroup.modules &&
+            group != SettingsGroup.diagnostics)
+          group,
+    ];
     return [
       if (widget.historyPage != null)
         entry(
-          'settings-history',
-          '历史',
-          _historyFocus,
-          () => openFull(widget.historyPage!),
+          key: 'settings-history',
+          label: '历史',
+          icon: Icons.history_rounded,
+          color: _tileColors[0],
+          node: _historyFocus,
+          onTap: () => openFull(widget.historyPage!),
         ),
       if (widget.downloadsPage != null)
         entry(
-          'settings-downloads',
-          '下载管理',
-          _downloadsFocus,
-          () => openFull(widget.downloadsPage!),
+          key: 'settings-downloads',
+          label: '下载管理',
+          icon: Icons.download_rounded,
+          color: _tileColors[1],
+          node: _downloadsFocus,
+          onTap: () => openFull(widget.downloadsPage!),
         ),
       entry(
-        'settings-modules',
-        '模块',
-        _modulesFocus,
-        () => openFull((_) => ModulesPage(store: widget.store)),
+        key: 'settings-modules',
+        label: '模块',
+        icon: Icons.extension_outlined,
+        color: _tileColors[0],
+        node: _modulesFocus,
+        onTap: () => openFull((_) => ModulesPage(store: widget.store)),
       ),
       entry(
-        'settings-source-accounts',
-        '站源账号',
-        _accountFocus,
-        _openSourceAccounts,
+        key: 'settings-source-accounts',
+        label: '站源账号',
+        icon: Icons.manage_accounts_outlined,
+        color: _tileColors[3],
+        node: _accountFocus,
+        onTap: _openSourceAccounts,
       ),
       Padding(
         padding: const EdgeInsets.only(top: 4),
         child: _GroupItem(
           key: const ValueKey('settings-diagnostics'),
           label: SettingsGroup.diagnostics.label,
+          icon: SettingsGroup.diagnostics.icon,
+          iconColor: _tileColors[2],
           selected: _group == SettingsGroup.diagnostics,
           focusNode: _groupFocus[SettingsGroup.diagnostics.index],
           autofocus: television && _group == SettingsGroup.diagnostics,
@@ -683,21 +705,21 @@ class _SettingsPageState extends State<SettingsPage> {
               : null,
         ),
       ),
-      for (final group in SettingsGroup.values)
-        if (group != SettingsGroup.modules &&
-            group != SettingsGroup.diagnostics)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: _GroupItem(
-              key: ValueKey('settings-${group.name}'),
-              label: group.label,
-              selected: group == _group,
-              focusNode: _groupFocus[group.index],
-              autofocus: television && group == _group,
-              onTap: () => _select(group),
-              onFocus: television ? () => _select(group) : null,
-            ),
+      for (final (index, group) in groups.indexed)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: _GroupItem(
+            key: ValueKey('settings-${group.name}'),
+            label: group.label,
+            icon: group.icon,
+            iconColor: _tileColors[index % _tileColors.length],
+            selected: group == _group,
+            focusNode: _groupFocus[group.index],
+            autofocus: television && group == _group,
+            onTap: () => _select(group),
+            onFocus: television ? () => _select(group) : null,
           ),
+        ),
     ];
   }
 
@@ -868,6 +890,8 @@ class _GroupItem extends StatelessWidget {
     required this.autofocus,
     required this.onTap,
     required this.onFocus,
+    this.icon,
+    this.iconColor,
   });
   final String label;
   final bool selected;
@@ -875,6 +899,10 @@ class _GroupItem extends StatelessWidget {
   final bool autofocus;
   final VoidCallback onTap;
   final VoidCallback? onFocus;
+
+  /// 分栏侧栏的彩色圆图标（与手机端设置主页同一套 36→28 圆形色块）。
+  final IconData? icon;
+  final Color? iconColor;
 
   @override
   Widget build(BuildContext context) {
@@ -899,9 +927,30 @@ class _GroupItem extends StatelessWidget {
         },
         child: Container(
           height: 48,
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: EdgeInsets.only(left: icon == null ? 20 : 14, right: 16),
           alignment: Alignment.centerLeft,
-          child: Text(label),
+          child: Row(
+            spacing: 10,
+            children: [
+              if (icon case final icon?)
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: iconColor ?? theme.colorScheme.primary,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(icon, size: 16, color: Colors.white),
+                ),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

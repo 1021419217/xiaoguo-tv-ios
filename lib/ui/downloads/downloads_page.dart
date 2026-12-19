@@ -630,7 +630,9 @@ class _DownloadsPageState extends State<DownloadsPage>
   }
 
   Widget _wide(BuildContext context, _View view, Widget body) => Scaffold(
-    body: SafeArea(
+    body: Stack(
+      children: [
+        SafeArea(
       bottom: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -676,6 +678,10 @@ class _DownloadsPageState extends State<DownloadsPage>
           Expanded(child: body),
         ],
       ),
+            ),
+        if (view.selection != null)
+          Positioned(left: 0, right: 0, bottom: 0, child: _manageBar(view)),
+      ],
     ),
   );
 
