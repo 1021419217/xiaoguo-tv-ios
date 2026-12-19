@@ -69,6 +69,14 @@ class AppearanceSettings extends StatelessWidget {
               onChanged: (value) =>
                   saveSetting(context, () => store.setHapticsEnabled(value)),
             ),
+            const Divider(indent: 16, endIndent: 16),
+            SwitchTile(
+              title: '长按封面追剧',
+              subtitle: '长按视频封面快速加入或取消追剧；关闭后仍可点详情页的追剧按钮',
+              value: store.longPressFollow,
+              onChanged: (value) =>
+                  saveSetting(context, () => store.setLongPressFollow(value)),
+            ),
           ],
         ),
         GroupCard(

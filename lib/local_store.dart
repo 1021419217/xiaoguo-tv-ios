@@ -41,6 +41,7 @@ const _backupFlags = {
   'televisionKeyboard',
   'historyTab',
   'pureBlack',
+  'longPressFollow',
   'blurCoversButton',
   'blurCoversOnLaunch',
   'blurAllCovers',
@@ -579,6 +580,8 @@ class LocalStore extends ChangeNotifier {
   bool get televisionKeyboard => _flag('televisionKeyboard', false);
   bool get historyTab => _flag('historyTab', true);
   bool get pureBlack => _flag('pureBlack', false);
+  /// 长按封面快速追剧，默认开启；关闭后长按封面不再加入/取消追剧。
+  bool get longPressFollow => _flag('longPressFollow', true);
   /// 全局震动开关：控制 App 内所有触觉反馈，默认开启。
   bool get hapticsEnabled => _flag('hapticsEnabled', true);
   /// 首页顶部轮播大海报，默认开启。
@@ -737,6 +740,8 @@ class LocalStore extends ChangeNotifier {
     return _setting('hapticsEnabled', value);
   }
   Future<void> setShowHero(bool value) => _setting('showHero', value);
+  Future<void> setLongPressFollow(bool value) =>
+      _setting('longPressFollow', value);
   Future<void> setBlurCoversButton(bool value) =>
       _setting('blurCoversButton', value);
   Future<void> setBlurCoversLaunch(String value) =>
@@ -1208,6 +1213,7 @@ class LocalStore extends ChangeNotifier {
       'followSystemColor': followSystemColor,
       'themeColor': themeColor.name,
       'pureBlack': pureBlack,
+      'longPressFollow': longPressFollow,
       'blurCoversButton': blurCoversButton,
       'blurCoversLaunch': blurCoversLaunch,
       'blurAllCovers': blurAllCovers,

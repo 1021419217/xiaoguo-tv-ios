@@ -24,6 +24,9 @@ Future<void> quickFollow(
   LocalStore store,
   Drama drama,
 ) async {
+  // 外观设置里的「长按封面追剧」开关：关闭后封面长按/右键不再快速追剧，
+  // 详情页的追剧按钮（FollowPill）不受影响。
+  if (!store.longPressFollow) return;
   final messenger = ScaffoldMessenger.of(context);
   final followed = store.isFavorite(drama.id);
   try {
@@ -37,17 +40,33 @@ Future<void> quickFollow(
     );
     return;
   }
+  // 紧凑浮动提示：图标 + 短文案 + 方括号撤销，宽度只包内容不铺满屏幕。
+  // 标题过长时旧版「已追剧「超长标题」」会把胶囊撑到接近全宽，很难看；
+  // 这里不再拼接标题，measureText 只量短文案，extraWidth 补图标宽度。
+  final label = followed ? '已取消追剧' : '已加入追剧';
+  final colors = Theme.of(context).colorScheme;
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(
       appSnackBar(context,
-        duration: Duration(milliseconds: 1400),
+        duration: Duration(milliseconds: 1800),
         persist: false,
-        content: Text(
-          followed ? '已取消追剧「${drama.title}」' : '已追剧「${drama.title}」',
+        measureText: label,
+        extraWidth: 26,
+        content: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              followed ? Icons.bookmark_border_rounded : Icons.bookmark_rounded,
+              size: 17,
+              color: colors.onSurface,
+            ),
+            const SizedBox(width: 9),
+            Text(label),
+          ],
         ),
         action: SnackBarAction(
-          label: '撤销',
+          label: '[撤销]',
           onPressed: () => store
               .toggleFavorite(drama)
               .catchError(
