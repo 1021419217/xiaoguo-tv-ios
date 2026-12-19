@@ -81,7 +81,7 @@ class CatalogFilterChipsBar extends StatelessWidget {
     final colors = theme.colorScheme;
     final chips = filter.activeChips;
     return Padding(
-      padding: const EdgeInsets.only(top: 2, bottom: 4),
+      padding: const EdgeInsets.only(top: 5, bottom: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
