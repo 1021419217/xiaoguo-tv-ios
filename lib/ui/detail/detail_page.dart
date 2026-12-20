@@ -12,6 +12,7 @@ import '../../local_store.dart';
 import '../../models.dart';
 import '../../verify_repair.dart';
 import '../app_scope.dart';
+import '../explore/source_actions.dart';
 import '../downloads/download_actions.dart';
 import '../downloads/download_picker_page.dart';
 import '../player/playback_handle.dart';
@@ -1697,6 +1698,14 @@ class _DetailPageState extends State<DetailPage> {
   String _personKey(String value) =>
       value.replaceAll(RegExp(r'\s'), '').toLowerCase();
 
+  /// 详情页标签直接按原文搜同站内容，和顶部搜索共用一套结果页。
+  void _openTagSearch(String source, String tag) {
+    final query = tag.trim();
+    if (query.isEmpty) return;
+    unawaited(Haptics.tick());
+    openSearch(context, widget.store, SourceSite.byId(source), query: query);
+  }
+
   /// 详情页全部可点人物入口：主作者 + 每位女优 + 站源附加人物（如 viral 上传者）。
   ///
   /// 一部片常有多位女优，站点给的是 actors 名字数组，逐个做成胶囊；
@@ -1836,14 +1845,28 @@ class _DetailPageState extends State<DetailPage> {
       runSpacing: 6,
       children: [
         for (final tag in drama.tags.take(12))
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: colors.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-              child: Text(tag, style: TextStyle(fontSize: m.tag)),
+          FocusRing(
+            radius: 6,
+            child: Semantics(
+              button: true,
+              label: '搜索标签 $tag',
+              child: Material(
+                color: colors.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(6),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => _openTagSearch(drama.source, tag),
+                  splashColor: colors.primary.withValues(alpha: .12),
+                  highlightColor: colors.primary.withValues(alpha: .08),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    child: Text(tag, style: TextStyle(fontSize: m.tag)),
+                  ),
+                ),
+              ),
             ),
           ),
       ],
