@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../catalog_filter.dart';
 import '../../local_store.dart';
 import '../../models.dart';
 import '../app_scope.dart';
 import '../shell/app_shell.dart';
+import '../widgets/catalog_filter_sheet.dart';
+import '../widgets/catalog_filter_widgets.dart';
 import '../widgets/drama_grid.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/page_header.dart';
@@ -41,6 +44,10 @@ class _AuthorPageState extends State<AuthorPage> {
   var _loading = false;
   var _started = false;
   String _error = '';
+  CatalogFilter _filter = CatalogFilter.none;
+
+  /// 与首页/搜索页一致：只筛选当前已加载内容，后续翻页继续纳入筛选。
+  List<Drama> get _shown => _filter.apply(_items);
 
   String get _title =>
       widget.author.trim().isEmpty ? '作者主页' : widget.author.trim();
@@ -113,6 +120,23 @@ class _AuthorPageState extends State<AuthorPage> {
     (_) => DetailPage(store: widget.store, drama: drama),
   );
 
+  void _applyFilter(CatalogFilter filter) => setState(() => _filter = filter);
+
+  /// 打开「排序与筛选」面板（右上角圆形按钮）。
+  Future<void> _openFilter() async {
+    final viewsAvailable = _items.any(
+      (drama) => parseMetric(drama.views) != null,
+    );
+    final applied = await showCatalogFilterSheet(
+      context: context,
+      initial: _filter,
+      viewsAvailable: viewsAvailable,
+      countOf: (filter) => filter.countFor(_items),
+    );
+    if (applied == null || !mounted) return;
+    _applyFilter(applied);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -123,6 +147,10 @@ class _AuthorPageState extends State<AuthorPage> {
       appBar: glassAppBar(
         title: _title,
         actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: CatalogFilterButton(onPressed: _openFilter),
+          ),
           IconButton(
             tooltip: '刷新',
             onPressed: _loading
@@ -148,10 +176,26 @@ class _AuthorPageState extends State<AuthorPage> {
             sliver: SliverToBoxAdapter(
               child: PageHeader(
                 title: _title,
-                count: _items.isEmpty ? null : '${_items.length}',
+                count: _items.isEmpty
+                    ? null
+                    : (_filter.isActive
+                        ? '${_shown.length}/${_items.length}'
+                        : '${_items.length}'),
               ),
             ),
           ),
+          if (_items.isNotEmpty && _filter.isActive)
+            SliverPadding(
+              padding: EdgeInsets.symmetric(horizontal: inset),
+              sliver: SliverToBoxAdapter(
+                child: CatalogFilterChipsBar(
+                  filter: _filter,
+                  rawCount: _items.length,
+                  shownCount: _shown.length,
+                  onChanged: _applyFilter,
+                ),
+              ),
+            ),
           if (_items.isEmpty && _loading)
             const SliverFillRemaining(
               hasScrollBody: false,
@@ -191,12 +235,25 @@ class _AuthorPageState extends State<AuthorPage> {
                 ),
               ),
             )
+          else if (_shown.isEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(inset, 24, inset, 8),
+                child: Text(
+                  '当前已加载 ${_items.length} 条，没有符合条件的作品；继续上滑会继续筛选。',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            )
           else
             SliverPadding(
               padding: EdgeInsets.fromLTRB(inset, 16, inset, 0),
               sliver: DramaSliverGrid(
                 width: MediaQuery.sizeOf(context).width - inset * 2,
-                items: _items,
+                items: _shown,
                 onOpen: _open,
               ),
             ),
