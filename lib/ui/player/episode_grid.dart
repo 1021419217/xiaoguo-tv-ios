@@ -216,7 +216,6 @@ class _EpisodeGridState extends State<EpisodeGrid> {
     builder: (context, constraints) {
       _gridWidth = constraints.maxWidth;
       _gridHeight = constraints.maxHeight;
-      final named = episodesNamed(_episodes);
       final previousColumns = _columns;
       // 选集显示方式统一：软件层固定多列小方块，不因站源标题写法
       // （文件名、正片/花絮等）退回单列长条。
@@ -255,7 +254,6 @@ class _EpisodeGridState extends State<EpisodeGrid> {
                     child: index < _episodes.length
                         ? _EpisodeCell(
                             episode: _episodes[index],
-                            named: named,
                             current: index == widget.current,
                             watched: index < widget.current,
                             selected: selecting
@@ -331,7 +329,6 @@ class _EpisodeGridState extends State<EpisodeGrid> {
 class _EpisodeCell extends StatelessWidget {
   const _EpisodeCell({
     required this.episode,
-    required this.named,
     required this.current,
     required this.watched,
     required this.selected,
@@ -339,7 +336,6 @@ class _EpisodeCell extends StatelessWidget {
     this.marker,
   });
   final Episode episode;
-  final bool named;
   final bool current;
   final bool watched;
   final bool? selected;
@@ -366,7 +362,7 @@ class _EpisodeCell extends StatelessWidget {
       button: true,
       selected: selected ?? current,
       label:
-          '${named ? episode.label : '第 ${episode.number} 集'}'
+          '第 ${episode.number} 集'
           '${episode.vip ? '，VIP' : ''}'
           '${marker == null
               ? ''
@@ -408,18 +404,14 @@ class _EpisodeCell extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 Padding(
-                  padding: named
-                      ? EdgeInsets.fromLTRB(
-                          marker == null ? 14 : 24,
-                          0,
-                          episode.vip ? 34 : 14,
-                          0,
-                        )
-                      : EdgeInsets.zero,
+                  padding: EdgeInsets.fromLTRB(
+                    marker == null ? 0 : 10,
+                    0,
+                    episode.vip ? 20 : 0,
+                    0,
+                  ),
                   child: Row(
-                    mainAxisAlignment: named
-                        ? MainAxisAlignment.start
-                        : MainAxisAlignment.center,
+                    mainAxisAlignment: MainAxisAlignment.center,
                     spacing: 4,
                     children: [
                       if (current)
@@ -428,17 +420,7 @@ class _EpisodeCell extends StatelessWidget {
                           size: 14,
                           color: foreground,
                         ),
-                      if (named)
-                        Expanded(
-                          child: Text(
-                            episode.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: labelStyle,
-                          ),
-                        )
-                      else
-                        Text('${episode.number}', style: labelStyle),
+                      Text('${episode.number}', style: labelStyle),
                     ],
                   ),
                 ),
