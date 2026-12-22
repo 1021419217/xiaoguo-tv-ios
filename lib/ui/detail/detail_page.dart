@@ -662,9 +662,15 @@ class _DetailPageState extends State<DetailPage> {
     final drama = details.drama;
     final landscape = CoverShapes.isLandscape(drama.source);
     final heroWidth = MediaQuery.sizeOf(context).width - 40;
-    final heroHeight = landscape
-        ? heroWidth * 9 / 16
-        : math.min(heroWidth * 1.25, 460.0);
+    // 瀑布流按真实封面比例展示；详情若套固定 4:5 / 16:9 框，会把横图或
+    // 异形图强行裁切放大，导致「列表清晰、详情变糊还变形」。这里优先按本张
+    // 封面的真实宽高比定高，与列表构图保持一致；尚未学习到比例时回退旧规则。
+    final ratio = CoverShapes.ratioOf(drama.source, drama.id);
+    final heroHeight = ratio > 0
+        ? (heroWidth / ratio).clamp(heroWidth / 2, 680.0)
+        : landscape
+            ? heroWidth * 9 / 16
+            : math.min(heroWidth * 1.25, 460.0);
     final heroDecode = (heroWidth * MediaQuery.devicePixelRatioOf(context))
         .round()
         .clamp(440, 1440)
