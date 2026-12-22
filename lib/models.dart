@@ -418,10 +418,21 @@ class Episode {
     caseSensitive: false,
   );
 
+  /// 源站偶尔把文件名（如「某剧3_720P_AI_logo_bilingual」）当分集标题，
+  /// 这类不是有意义的命名分集，不能触发选集单列长条，按编号方格显示。
+  static final _fileLike = RegExp(
+    r'(\.(mp4|m4v|mkv|mov|avi|flv|webm|ts)\b)|[_\s]\d{3,4}[pi](?:[_\s]|$)|[_\s](ai_logo|logo|bilingual|uncensored|sub)(?:[_\s]|$)',
+    caseSensitive: false,
+  );
+
   /// 分集标题不是「第N集 / EP03」这类编号（如「正片」）时，选集用标题显示。
   bool get named {
     final text = title.trim();
-    return text.isNotEmpty && !_numbered.hasMatch(text);
+    if (text.isEmpty || _numbered.hasMatch(text)) return false;
+    if (text.length > 10 || text.contains('_') || _fileLike.hasMatch(text)) {
+      return false;
+    }
+    return true;
   }
 
   String get label => named ? title.trim() : '第 $number 集';
