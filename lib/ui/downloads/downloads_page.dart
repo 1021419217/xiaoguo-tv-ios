@@ -241,9 +241,6 @@ class _DownloadsPageState extends State<DownloadsPage>
       ]),
       index: index,
       position: position,
-      preopen: widget.store.playbackPreferences.preopens(
-        television: AppScope.of(context).television,
-      ),
     );
     handle.session.start(index, position: position);
     await Navigator.of(context, rootNavigator: true).push(

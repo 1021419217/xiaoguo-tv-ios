@@ -218,19 +218,6 @@ class SettingsSection extends StatelessWidget {
             onChanged: (value) =>
                 savePreferences(preferences.copyWith(preload: value)),
           ),
-          SwitchTile(
-            title: '预开下一集',
-            subtitle: preferences.preload
-                ? '提前打开下一集的播放器，切集无需等待'
-                : '需先开启预加载下一集',
-            value:
-                preferences.preload &&
-                preferences.preopens(television: television),
-            onChanged: preferences.preload
-                ? (value) =>
-                      savePreferences(preferences.copyWith(preopen: value))
-                : null,
-          ),
           ?_editorError(),
           SwitchTile(
             title: '过滤 HLS 插播广告',

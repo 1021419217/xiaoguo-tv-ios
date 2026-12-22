@@ -40,7 +40,6 @@ class PlaybackSession extends ChangeNotifier {
     required this.store,
     required this.detail,
     required this._player,
-    this._standby,
     required int index,
     double position = 0,
     bool autoplay = true,
@@ -57,7 +56,7 @@ class PlaybackSession extends ChangeNotifier {
     _unmutedVolume = store.playerVolume.clamp(1.0, 100.0);
     unawaited(_player.setVolume(_unmutedVolume));
     _loader = PlaybackLoader(repository);
-    _preloader = PlaybackPreloader(repository)..addListener(_prime);
+    _preloader = PlaybackPreloader(repository);
     danmaku = DanmakuController(repository)
       ..setEnabled(_danmakuEnabled)
       ..setMerge(preferences.danmakuMerge)
@@ -183,7 +182,6 @@ class PlaybackSession extends ChangeNotifier {
   final LocalStore store;
   DramaDetail detail;
   Player _player;
-  Player? _standby;
   late final DanmakuController danmaku;
   late final PlaybackLoader _loader;
   late final PlaybackPreloader _preloader;
@@ -235,10 +233,6 @@ class PlaybackSession extends ChangeNotifier {
   String? _savedProgressKey;
   bool _savedQuietly = false;
   PlaybackPlan? _plan;
-  PlaybackPlan? _standbyPlan;
-  int _standbyIndex = -1;
-  bool _standbyOpen = false;
-  DateTime _standbyAt = DateTime(2000);
   double _openedAt = 0;
   double _speed = 1;
   int _quality = 0;
@@ -253,8 +247,6 @@ class PlaybackSession extends ChangeNotifier {
 
   Player get player => _player;
 
-  Player? get standby => _standbyOpen ? _standby : null;
-  int get standbyIndex => _standbyOpen ? _standbyIndex : -1;
   int get index => _index;
   Episode get episode => detail.episodes[_index];
   bool get loading => _loading;
@@ -349,7 +341,6 @@ class PlaybackSession extends ChangeNotifier {
     if (_closed) return;
     if (store.profileEpoch != _epoch || store.locked) {
       _preloader.clear();
-      _dropStandby();
       _playIntent = false;
       endBoost();
       unawaited(player.pause());
@@ -411,23 +402,15 @@ class PlaybackSession extends ChangeNotifier {
     final duration = state.duration.inMilliseconds;
     final position = state.position.inMilliseconds;
     final ahead = state.buffer.inMilliseconds - position;
-    if (_standby != null) {
-      if (_standbyOpen &&
-          DateTime.now().difference(_standbyAt) > const Duration(minutes: 8)) {
-        _dropStandby();
-      }
-      if (_standbyIndex >= 0 || duration <= 0 || ahead < 3000) return;
-    } else {
-      if (!state.playing || state.buffering || !_playIntent) {
-        _preloader.pause();
-        return;
-      }
-      if (duration <= 0 ||
-          position < 2000 ||
-          (position < duration ~/ 2 && duration - position > 45000) ||
-          ahead < 5000) {
-        return;
-      }
+    if (!state.playing || state.buffering || !_playIntent) {
+      _preloader.pause();
+      return;
+    }
+    if (duration <= 0 ||
+        position < 2000 ||
+        (position < duration ~/ 2 && duration - position > 45000) ||
+        ahead < 5000) {
+      return;
     }
     _preloader.prepare(
       detail.drama,
@@ -498,7 +481,6 @@ class PlaybackSession extends ChangeNotifier {
     if (_advancingSeason || !_usable) return false;
     _advancingSeason = true;
     final ticket = _generation;
-    _dropStandby();
     _preloader.clear();
     _notify();
     try {
@@ -550,7 +532,6 @@ class PlaybackSession extends ChangeNotifier {
     _advancingSeason = true;
     final ticket = _generation;
     DiaryService.add('[Play] 本季播完，切换到${season.label}');
-    _dropStandby();
     _preloader.clear();
     try {
       await saveProgress();
@@ -786,14 +767,6 @@ class PlaybackSession extends ChangeNotifier {
     endBoost();
     _staleAudio = false;
     if (index != _index) _online = false;
-    if (recovery == null &&
-        position == 0 &&
-        _standbyOpen &&
-        _standbyIndex == index &&
-        !_online) {
-      return _swap(index, playWhenReady);
-    }
-    _dropStandby();
     final warmed = recovery == null
         ? _preloader.take(
             detail.drama,
@@ -953,108 +926,6 @@ class PlaybackSession extends ChangeNotifier {
     _seekSequence++;
     _resumePosition = position;
     _syncDanmaku();
-  }
-
-  Future<void> _swap(int index, bool playWhenReady) async {
-    final plan = _standbyPlan!;
-    final next = _standby!;
-    final previous = _player;
-    final previousPlan = _plan;
-    final volume = previous.state.volume;
-    unawaited(saveProgress());
-    _preloader.clear();
-    final ticket = ++_generation;
-    _seekSequence++;
-    _pendingError = false;
-    _errorTimer?.cancel();
-    _health.reset();
-    _recovery.reset();
-    _playIntent = playWhenReady;
-    _resumePosition = 0;
-    _openedAt = 0;
-    _index = index;
-    _error = null;
-    _localFailure = false;
-    _loginRequired = false;
-    _loading = false;
-    _standbyPlan = null;
-    _standbyIndex = -1;
-    _standbyOpen = false;
-    _player = next;
-    _standby = previous;
-    _plan = plan;
-    _bind();
-    _openedIndex = index;
-    _acceptErrors = true;
-    final stopping = previous.stop().catchError((Object _) {});
-    if (previousPlan != null) unawaited(_release(previousPlan.session));
-    danmaku.setPlan(plan);
-    _notify();
-    _syncDanmaku();
-    try {
-      await _limitCache(next, false);
-      await next.setVolume(volume);
-      await _setRate(_rate);
-      await stopping;
-      await _selectAudio(next, true);
-      if (_current(ticket) && _foreground && _playIntent) await next.play();
-    } catch (_) {
-      if (_current(ticket)) _queueRecovery('open_exception');
-    }
-  }
-
-  void _prime() {
-    final standby = _standby;
-    final next = _index + 1;
-    if (_closed ||
-        standby == null ||
-        _standbyIndex >= 0 ||
-        !_preloader.ready ||
-        next >= detail.episodes.length) {
-      return;
-    }
-    _standbyIndex = next;
-    final plan = _preloader.take(
-      detail.drama,
-      detail.episodes[next],
-      quality: _quality,
-      online: _online,
-    );
-    if (plan == null) {
-      _standbyIndex = -1;
-      return;
-    }
-    _standbyPlan = plan;
-    unawaited(_open(standby, plan));
-  }
-
-  Future<void> _open(Player standby, PlaybackPlan plan) async {
-    try {
-      await _configure(standby, plan);
-      await _limitCache(standby, true);
-      await _selectAudio(standby, false);
-      await standby.open(
-        Media(plan.url, httpHeaders: plan.headers),
-        play: false,
-      );
-    } catch (_) {
-      if (identical(_standbyPlan, plan)) _dropStandby();
-      return;
-    }
-    if (_closed || !identical(_standbyPlan, plan)) return;
-    _standbyOpen = true;
-    _standbyAt = DateTime.now();
-    _notify();
-  }
-
-  void _dropStandby() {
-    final plan = _standbyPlan;
-    final opened = _standbyOpen || plan != null;
-    _standbyPlan = null;
-    _standbyIndex = -1;
-    _standbyOpen = false;
-    if (opened) unawaited(_standby?.stop().catchError((Object _) {}));
-    if (plan != null) unawaited(_release(plan.session));
   }
 
   Future<void> _limitCache(Player target, bool limited) async {
@@ -1456,15 +1327,11 @@ class PlaybackSession extends ChangeNotifier {
     _preloader.dispose();
     final session = _plan?.session ?? '';
     unawaited(_release(session));
-    final standbyPlan = _standbyPlan;
-    if (standbyPlan != null) unawaited(_release(standbyPlan.session));
-    final standby = _standby;
     unawaited(_loader.close().catchError((Object _) {}));
     unawaited(
       _operations.catchError((Object _) {}).then((_) async {
         await _rates.catchError((Object _) {});
         await player.dispose();
-        await standby?.dispose();
       }),
     );
     super.dispose();

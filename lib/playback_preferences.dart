@@ -126,7 +126,6 @@ class PlaybackPreferences {
     this.danmakuWords = const [],
     this.preload = true,
     this.televisionDecoder = TelevisionDecoder.optimized,
-    this.preopen,
     this.doubleTapSeek = true,
     this.swipeSeekSpan = defaultSwipeSeekSpan,
     this.swipeSeekHaptic = true,
@@ -169,7 +168,6 @@ class PlaybackPreferences {
   final List<String> danmakuWords;
   final bool preload;
   final TelevisionDecoder televisionDecoder;
-  final bool? preopen;
   final bool doubleTapSeek;
   final int swipeSeekSpan;
   final bool swipeSeekHaptic;
@@ -190,8 +188,6 @@ class PlaybackPreferences {
   final bool autoPictureInPicture;
   final VideoFit videoFit;
 
-  bool preopens({required bool television}) => preopen ?? !television;
-
   PlaybackPreferences copyWith({
     double? speed,
     int? quality,
@@ -211,7 +207,6 @@ class PlaybackPreferences {
     List<String>? danmakuWords,
     bool? preload,
     TelevisionDecoder? televisionDecoder,
-    bool? preopen,
     bool? doubleTapSeek,
     int? swipeSeekSpan,
     bool? swipeSeekHaptic,
@@ -246,7 +241,6 @@ class PlaybackPreferences {
     danmakuWords: danmakuWords ?? this.danmakuWords,
     preload: preload ?? this.preload,
     televisionDecoder: televisionDecoder ?? this.televisionDecoder,
-    preopen: preopen ?? this.preopen,
     doubleTapSeek: doubleTapSeek ?? this.doubleTapSeek,
     swipeSeekSpan: swipeSeekSpan ?? this.swipeSeekSpan,
     swipeSeekHaptic: swipeSeekHaptic ?? this.swipeSeekHaptic,
@@ -283,7 +277,6 @@ class PlaybackPreferences {
     'danmakuWords': danmakuWords,
     'preload': preload,
     'televisionDecoder': televisionDecoder.name,
-    if (preopen != null) 'preopen': preopen,
     'doubleTapSeek': doubleTapSeek,
     'swipeSeekSpan': swipeSeekSpan,
     'swipeSeekHaptic': swipeSeekHaptic,
@@ -354,7 +347,6 @@ class PlaybackPreferences {
       televisionDecoder:
           TelevisionDecoder.values.asNameMap()[value['televisionDecoder']] ??
           TelevisionDecoder.optimized,
-      preopen: value['preopen'] as bool?,
       doubleTapSeek: value['doubleTapSeek'] as bool? ?? true,
       swipeSeekSpan: swipeSeekSpans.contains(value['swipeSeekSpan'])
           ? value['swipeSeekSpan'] as int

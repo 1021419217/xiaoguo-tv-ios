@@ -69,7 +69,6 @@ Future<(PlaybackSession, FakePlayer)> _open(
   LocalStore store, {
   int index = 0,
   double position = 0,
-  FakePlayer? standby,
   bool autoplay = true,
 }) async {
   final player = FakePlayer();
@@ -78,7 +77,6 @@ Future<(PlaybackSession, FakePlayer)> _open(
     store: store,
     detail: dramaDetail(_show, count: 3),
     player: player,
-    standby: standby,
     index: index,
     position: position,
     autoplay: autoplay,
@@ -305,7 +303,7 @@ void main() {
     );
   });
 
-  test('a paused preopen records nothing until it starts', () async {
+  test('autoplay off records nothing until it starts', () async {
     final repository = _PlaybackRepository();
     final store = await openStore();
     final (session, player) = await _open(
@@ -330,7 +328,7 @@ void main() {
   });
 
   test(
-    'starting a different episode than the preopened one loads it',
+    'starting a different episode loads it',
     () async {
       final repository = _PlaybackRepository();
       final store = await openStore();
@@ -350,49 +348,6 @@ void main() {
       expect(player.state.playing, isTrue);
     },
   );
-
-  test('the next episode waits paused in the standby player', () async {
-    final repository = _PlaybackRepository();
-    final store = await openStore();
-    final standby = FakePlayer();
-    final (session, player) = await _open(repository, store, standby: standby);
-
-    await _settle(player);
-
-    expect(repository.preloaded, [2]);
-    expect(session.standbyIndex, 1);
-    expect(identical(session.standby, standby), isTrue);
-    expect(standby.opened.single.uri, 'https://media.test/2.m3u8');
-    expect(standby.state.playing, isFalse);
-
-    player.finish();
-    await pumpEventQueue();
-
-    expect(session.index, 1);
-    expect(identical(session.player, standby), isTrue);
-    expect(standby.state.playing, isTrue);
-    expect(standby.opened, hasLength(1));
-    expect(repository.resolved, hasLength(1));
-    expect(player.stops, greaterThan(0));
-    expect(repository.released, contains('session-1'));
-    expect(session.standbyIndex, -1);
-  });
-
-  test('jumping elsewhere drops the waiting next episode', () async {
-    final repository = _PlaybackRepository();
-    final store = await openStore();
-    final standby = FakePlayer();
-    final (session, player) = await _open(repository, store, standby: standby);
-    await _settle(player);
-
-    await session.play(2);
-
-    expect(identical(session.player, player), isTrue);
-    expect(session.standbyIndex, -1);
-    expect(standby.stops, greaterThan(0));
-    expect(repository.released, contains('session-2'));
-    expect(repository.resolved.last.episode, 3);
-  });
 
   test('a locked boost survives pausing and switching episodes', () async {
     final repository = _PlaybackRepository();
@@ -438,54 +393,16 @@ void main() {
     expect(player.rates.last, 3);
   });
 
-  test('the next episode opens early and keeps loading while paused', () async {
+  test('switching episodes opens the next one from the start on the main player', () async {
     final repository = _PlaybackRepository();
     final store = await openStore();
-    final standby = FakePlayer();
-    final (session, player) = await _open(repository, store, standby: standby);
-
-    session.togglePlayback();
-    player.state = player.state.copyWith(buffer: _seconds(4));
-    player.progress(_seconds(.5), duration: _seconds(100));
-    await Future<void>.delayed(const Duration(milliseconds: 700));
-    await pumpEventQueue();
-
-    expect(player.state.playing, isFalse);
-    expect(session.standbyIndex, 1);
-  });
-
-  test('a paused preopen does not open the next episode', () async {
-    final repository = _PlaybackRepository();
-    final store = await openStore();
-    final standby = FakePlayer();
-    final (session, player) = await _open(
-      repository,
-      store,
-      standby: standby,
-      autoplay: false,
-    );
-
+    final (session, player) = await _open(repository, store);
     await _settle(player);
-
-    expect(repository.preloaded, isEmpty);
-    expect(session.standbyIndex, -1);
-  });
-
-  test('switching to the waiting episode swaps players at once', () async {
-    final repository = _PlaybackRepository();
-    final store = await openStore();
-    final standby = FakePlayer();
-    final (session, player) = await _open(repository, store, standby: standby);
-    await _settle(player);
-
-    final switching = session.play(1);
-
-    expect(identical(session.player, standby), isTrue);
-    expect(session.ready, isTrue);
-    expect(session.paused, isFalse);
-    await switching;
-    expect(standby.state.playing, isTrue);
-    expect(store.watched(_show.id)!.episode, 1);
+    expect(repository.preloaded, [2]);
+    await session.play(1);
+    expect(session.index, 1);
+    expect(player.opened.last.start, isNull);
+    expect(player.state.playing, isTrue);
   });
 
   test('only buffering that lasts counts as stalled', () async {
