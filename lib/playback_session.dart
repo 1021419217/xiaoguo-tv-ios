@@ -997,6 +997,15 @@ class PlaybackSession extends ChangeNotifier {
       await _setRate(_rate);
       await stopping;
       await _selectAudio(next, true);
+      // 接管前兜底归零：standby 若在等待期间被推进过位置，直接播放就会
+      // 跳十几二十秒；只在位置确实偏离开头时 seek，避免无谓重置解码器。
+      final warm = next.state.position;
+      if (warm > const Duration(milliseconds: 500)) {
+        DiaryService.add(
+          '[Play] 切集接管时预热位置 ${warm.inMilliseconds}ms，先拉回 0',
+        );
+        await next.seek(Duration.zero);
+      }
       if (_current(ticket) && _foreground && _playIntent) await next.play();
     } catch (_) {
       if (_current(ticket)) _queueRecovery('open_exception');
@@ -1037,6 +1046,18 @@ class PlaybackSession extends ChangeNotifier {
         Media(plan.url, httpHeaders: plan.headers),
         play: false,
       );
+      // 预热播放器必须真正停住：个别 mpv 场景下 play:false 打开后仍会被
+      // 无声推进（音轨已禁所以听不到），切集直接接管就会从十几二十秒处
+      // 开始，表现为「切集跳十几秒」。打开后明确暂停，若已被推进则拉回 0。
+      await standby.pause();
+      final drift = standby.state.position;
+      if (drift > const Duration(milliseconds: 500)) {
+        DiaryService.add(
+          '[Play] 预热播放器已推进 ${drift.inMilliseconds}ms，拉回开头',
+        );
+        await standby.seek(Duration.zero);
+        await standby.pause();
+      }
     } catch (_) {
       if (identical(_standbyPlan, plan)) _dropStandby();
       return;
