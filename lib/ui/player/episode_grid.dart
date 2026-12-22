@@ -218,13 +218,13 @@ class _EpisodeGridState extends State<EpisodeGrid> {
       _gridHeight = constraints.maxHeight;
       final named = episodesNamed(_episodes);
       final previousColumns = _columns;
+      // 选集显示方式统一：软件层固定多列小方块，不因站源标题写法
+      // （文件名、正片/花絮等）退回单列长条。
       _columns = switch (widget.minCellWidth) {
-        null when named => 1,
         null => 5,
         final minimum => max(
           1,
-          ((_gridWidth - widget.inset * 2 + _cellGap) /
-                  ((named ? 280.0 : minimum) + _cellGap))
+          ((_gridWidth - widget.inset * 2 + _cellGap) / (minimum + _cellGap))
               .floor(),
         ),
       };
