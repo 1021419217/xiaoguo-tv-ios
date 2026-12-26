@@ -913,6 +913,7 @@ class _GroupItem extends StatelessWidget {
     required this.onTap,
     required this.onFocus,
     this.icon,
+    this.glyph,
     this.iconColor,
   });
   final String label;

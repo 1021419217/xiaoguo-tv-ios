@@ -102,7 +102,7 @@ class SettingsHubIcon extends StatelessWidget {
   }
 }
 
-const Map<SettingsHubGlyph, Path Function()> _glyphBuilders = {
+final Map<SettingsHubGlyph, Path Function()> _glyphBuilders = {
   SettingsHubGlyph.palette: () {
     final p = Path()..fillType = PathFillType.nonZero;
     p.moveTo(15.66, 7.78);
