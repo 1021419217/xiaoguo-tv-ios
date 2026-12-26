@@ -14,7 +14,7 @@ String skipRangeSummary(DramaSkipRange range) {
   return '片尾 ${formatSkipClock(range.outroSeconds)}';
 }
 
-class SkipSettingsPanel extends StatelessWidget {
+class SkipSettingsPanel extends StatefulWidget {
   const SkipSettingsPanel({
     super.key,
     required this.session,
@@ -24,11 +24,44 @@ class SkipSettingsPanel extends StatelessWidget {
   final PlaybackSession session;
   final VoidCallback onFailure;
 
+  @override
+  State<SkipSettingsPanel> createState() => _SkipSettingsPanelState();
+}
+
+class _SkipSettingsPanelState extends State<SkipSettingsPanel> {
+  _SkipHandle _target = _SkipHandle.intro;
+  int? _previewIntro;
+  int? _previewOutro;
+
+  PlaybackSession get session => widget.session;
+
   Future<void> _apply(Future<void> Function() change) async {
     try {
       await change();
     } catch (_) {
-      onFailure();
+      widget.onFailure();
+    }
+  }
+
+  void _step(int delta) {
+    final range = session.skipRange;
+    final intro = _previewIntro ?? range.introSeconds;
+    final outro = _previewOutro ?? range.outroSeconds;
+    if (_target == _SkipHandle.intro) {
+      _apply(() => session.setIntroSeconds(intro + delta));
+    } else {
+      _apply(() => session.setOutroSeconds(outro + delta));
+    }
+  }
+
+  void _capture() {
+    if (_target == _SkipHandle.intro) {
+      _apply(() => session.setIntroSeconds(session.captureIntroSeconds()));
+    } else {
+      final captured = session.captureOutroSeconds();
+      if (captured != null) {
+        _apply(() => session.setOutroSeconds(captured));
+      }
     }
   }
 
@@ -36,93 +69,146 @@ class SkipSettingsPanel extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: session,
     builder: (context, _) {
-      final colors = Theme.of(context).colorScheme;
+      final theme = Theme.of(context);
+      final colors = theme.colorScheme;
       final range = session.skipRange;
+      final intro = _previewIntro ?? range.introSeconds;
+      final outro = _previewOutro ?? range.outroSeconds;
       final durationSec = session.player.state.duration.inSeconds;
-      final introEffective = effectiveIntroSeconds(
-        introSeconds: range.introSeconds,
-        durationSeconds: durationSec,
-      );
+      final introIgnored = range.introSeconds > 0 &&
+          effectiveIntroSeconds(
+                introSeconds: range.introSeconds,
+                durationSeconds: durationSec,
+              ) <=
+              0;
       final outroTrigger = outroTriggerSeconds(
         introSeconds: range.introSeconds,
         outroSeconds: range.outroSeconds,
         durationSeconds: durationSec,
       );
-      final introIgnored = range.introSeconds > 0 && introEffective <= 0;
       final outroIgnored = range.outroSeconds > 0 && outroTrigger == null;
-      final currentIntro = session.captureIntroSeconds();
-      final currentOutro = session.captureOutroSeconds();
       return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+        padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 12,
+          spacing: 8,
           children: [
+            Row(
+              spacing: 6,
+              children: [
+                Icon(Icons.double_arrow_rounded, size: 17, color: colors.primary),
+                Text('拖动选择区间', style: theme.textTheme.titleSmall),
+                const Spacer(),
+                Text(
+                  durationSec > 0 ? formatSkipClock(durationSec) : '等待加载',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
             _SkipRangeBar(
               durationSeconds: durationSec,
               introSeconds: range.introSeconds,
               outroSeconds: range.outroSeconds,
-              onChanged: (next) => _apply(() => session.setSkipRange(next)),
-            ),
-            _SkipSection(
-              icon: Icons.first_page_rounded,
-              title: '跳过片头',
-              seconds: range.introSeconds,
-              caption: introIgnored
-                  ? '当前集较短，片头跳过暂不生效'
-                  : range.introSeconds > 0
-                  ? '本剧每集从 ${formatSkipClock(range.introSeconds)} 开始播放'
-                  : '每集从头播放',
-              warning: introIgnored,
-              captureLabel: session.ready
-                  ? '设为当前 ${formatSkipClock(currentIntro)}'
-                  : '设为当前',
-              canCapture: session.ready,
-              onStep: (delta) => _apply(
-                () => session.setIntroSeconds(range.introSeconds + delta),
-              ),
-              onCapture: () => _apply(
-                () => session.setIntroSeconds(session.captureIntroSeconds()),
-              ),
-            ),
-            _SkipSection(
-              icon: Icons.last_page_rounded,
-              title: '跳过片尾',
-              seconds: range.outroSeconds,
-              caption: outroIgnored
-                  ? '剩余正片不足，片尾跳过暂不生效'
-                  : outroTrigger != null
-                  ? '播至 ${formatSkipClock(outroTrigger)} 自动下一集'
-                  : '按距结尾时长计算',
-              warning: outroIgnored,
-              captureLabel: session.ready && currentOutro != null
-                  ? '设为当前 ${formatSkipClock(currentOutro)}'
-                  : '设为当前',
-              canCapture: session.ready && currentOutro != null,
-              onStep: (delta) => _apply(
-                () => session.setOutroSeconds(range.outroSeconds + delta),
-              ),
-              onCapture: () {
-                final captured = session.captureOutroSeconds();
-                if (captured != null) {
-                  _apply(() => session.setOutroSeconds(captured));
-                }
+              onTarget: (handle) => setState(() => _target = handle),
+              onPreview: (nextIntro, nextOutro) => setState(() {
+                _previewIntro = nextIntro;
+                _previewOutro = nextOutro;
+              }),
+              onChanged: (next) {
+                setState(() {
+                  _previewIntro = null;
+                  _previewOutro = null;
+                });
+                _apply(() => session.setSkipRange(next));
               },
             ),
+            Text(
+              '片头 ${formatSkipClock(intro)}　·　片尾 ${formatSkipClock(outro)}',
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 12,
+                color: colors.onSurfaceVariant,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
             Row(
+              spacing: 6,
+              children: [
+                _MiniTab(
+                  label: '片头',
+                  selected: _target == _SkipHandle.intro,
+                  onSelected: () => setState(() => _target = _SkipHandle.intro),
+                ),
+                _MiniTab(
+                  label: '片尾',
+                  selected: _target == _SkipHandle.outro,
+                  onSelected: () => setState(() => _target = _SkipHandle.outro),
+                ),
+                const SizedBox(width: 6),
+                _MiniButton(
+                  label: '−1秒',
+                  enabled: intro > 0 || outro > 0,
+                  onPressed: () => _step(-1),
+                ),
+                _MiniButton(
+                  label: '+1秒',
+                  enabled: (_target == _SkipHandle.intro
+                          ? intro
+                          : outro) <
+                      dramaSkipMaxSeconds,
+                  onPressed: () => _step(1),
+                ),
+                const Spacer(),
+                _MiniButton(
+                  label: '设为当前',
+                  enabled: session.ready,
+                  onPressed: _capture,
+                ),
+              ],
+            ),
+            Row(
+              spacing: 6,
               children: [
                 Expanded(
                   child: Text(
-                    '按剧保存，仅对当前剧集生效',
-                    style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+                    introIgnored
+                        ? '本集较短，片头跳过暂不生效'
+                        : outroIgnored
+                        ? '剩余正片不足，片尾跳过暂不生效'
+                        : '按剧保存，仅对当前剧集生效',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: introIgnored || outroIgnored
+                          ? colors.error
+                          : colors.onSurfaceVariant,
+                    ),
                   ),
                 ),
-                TextButton(
-                  onPressed: range.enabled
-                      ? () => _apply(session.clearSkipRange)
-                      : null,
-                  child: const Text('重置全部'),
-                ),
+                if (range.enabled)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => _apply(session.clearSkipRange),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      child: Text(
+                        '重置',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: colors.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ],
@@ -139,12 +225,16 @@ class _SkipRangeBar extends StatefulWidget {
     required this.durationSeconds,
     required this.introSeconds,
     required this.outroSeconds,
+    required this.onTarget,
+    required this.onPreview,
     required this.onChanged,
   });
 
   final int durationSeconds;
   final int introSeconds;
   final int outroSeconds;
+  final ValueChanged<_SkipHandle> onTarget;
+  final void Function(int intro, int outro) onPreview;
   final ValueChanged<DramaSkipRange> onChanged;
 
   @override
@@ -155,12 +245,14 @@ class _SkipRangeBarState extends State<_SkipRangeBar> {
   _SkipHandle? _active;
   int _dragIntro = 0;
   int _dragOutro = 0;
+  double _width = 0;
 
   int get _maxSum => widget.durationSeconds -
       dramaSkipIntroTailGuardSeconds -
       dramaSkipMinContentSeconds;
 
   void _begin(Offset local, double width) {
+    _width = width;
     if (width <= 0 || _maxSum < 0) return;
     final duration = widget.durationSeconds;
     final introX = widget.introSeconds / duration * width;
@@ -171,23 +263,33 @@ class _SkipRangeBarState extends State<_SkipRangeBar> {
     _active = handle;
     _dragIntro = widget.introSeconds;
     _dragOutro = widget.outroSeconds;
-    _move(local, width);
+    widget.onTarget(handle);
+    _move(local);
   }
 
-  void _move(Offset local, double width) {
+  void _move(Offset local) {
     final active = _active;
     final duration = widget.durationSeconds;
+    final width = _width;
     if (active == null || width <= 0 || duration <= 0 || _maxSum < 0) return;
     final sec = (local.dx / width * duration).round().clamp(0, duration);
+    int nextIntro;
+    int nextOutro;
+    if (active == _SkipHandle.intro) {
+      final maxIntro = (_maxSum - _dragOutro).clamp(0, duration);
+      nextIntro = sec.clamp(0, maxIntro);
+      nextOutro = _dragOutro;
+    } else {
+      final maxOutro = (_maxSum - _dragIntro).clamp(0, duration);
+      nextIntro = _dragIntro;
+      nextOutro = (duration - sec).clamp(0, maxOutro);
+    }
+    if (nextIntro == _dragIntro && nextOutro == _dragOutro) return;
     setState(() {
-      if (active == _SkipHandle.intro) {
-        final maxIntro = (_maxSum - _dragOutro).clamp(0, duration);
-        _dragIntro = sec.clamp(0, maxIntro);
-      } else {
-        final maxOutro = (_maxSum - _dragIntro).clamp(0, duration);
-        _dragOutro = (duration - sec).clamp(0, maxOutro);
-      }
+      _dragIntro = nextIntro;
+      _dragOutro = nextOutro;
     });
+    widget.onPreview(_dragIntro, _dragOutro);
   }
 
   void _commit() {
@@ -202,8 +304,7 @@ class _SkipRangeBarState extends State<_SkipRangeBar> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final colors = Theme.of(context).colorScheme;
     final duration = widget.durationSeconds;
     final enabled = duration > 0 && _maxSum > 0;
     final intro = _active == _SkipHandle.intro ? _dragIntro : widget.introSeconds;
@@ -212,232 +313,161 @@ class _SkipRangeBarState extends State<_SkipRangeBar> {
     final outroStartFrac = enabled
         ? ((duration - outro) / duration).clamp(0.0, 1.0)
         : 1.0;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 6,
-      children: [
-        Row(
-          children: [
-            Icon(Icons.tune_rounded, size: 17, color: colors.primary),
-            const SizedBox(width: 6),
-            Text('拖动选择区间', style: theme.textTheme.titleSmall),
-            const Spacer(),
-            Text(
-              enabled ? formatSkipClock(duration) : '等待加载',
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: colors.onSurfaceVariant,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ],
-        ),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final width = constraints.maxWidth;
-            return GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapDown: enabled ? (d) => _begin(d.localPosition, width) : null,
-              onTapUp: enabled ? (_) => _commit() : null,
-              onPanStart: enabled ? (d) => _begin(d.localPosition, width) : null,
-              onPanUpdate: enabled ? (d) => _move(d.localPosition, width) : null,
-              onPanEnd: enabled ? (_) => _commit() : null,
-              onPanCancel: enabled ? _commit : null,
-              child: SizedBox(
-                height: 44,
-                child: Stack(
-                  alignment: Alignment.centerLeft,
-                  children: [
-                    Positioned.fill(
-                      child: Center(
-                        child: Container(
-                          height: 10,
-                          decoration: BoxDecoration(
-                            color: colors.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(5),
-                          ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        return Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: enabled
+              ? (event) => _begin(event.localPosition, width)
+              : null,
+          onPointerMove: enabled ? (event) => _move(event.localPosition) : null,
+          onPointerUp: enabled ? (_) => _commit() : null,
+          onPointerCancel: enabled ? (_) => _commit() : null,
+          child: SizedBox(
+            height: 40,
+            child: Stack(
+              alignment: Alignment.centerLeft,
+              children: [
+                Positioned.fill(
+                  child: Center(
+                    child: Container(
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: colors.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                ),
+                if (introFrac > 0)
+                  Positioned(
+                    left: 0,
+                    width: introFrac * width,
+                    child: Center(
+                      child: Container(
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: colors.primary,
+                          borderRadius: BorderRadius.circular(4),
                         ),
                       ),
                     ),
-                    if (introFrac > 0)
-                      Positioned(
-                        left: 0,
-                        width: introFrac * width,
-                        child: Center(
-                          child: Container(
-                            height: 10,
-                            decoration: BoxDecoration(
-                              color: colors.primary,
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                          ),
+                  ),
+                if (outroStartFrac < 1)
+                  Positioned(
+                    left: outroStartFrac * width,
+                    width: (1 - outroStartFrac) * width,
+                    child: Center(
+                      child: Container(
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: colors.primary,
+                          borderRadius: BorderRadius.circular(4),
                         ),
                       ),
-                    if (outroStartFrac < 1)
-                      Positioned(
-                        left: outroStartFrac * width,
-                        width: (1 - outroStartFrac) * width,
-                        child: Center(
-                          child: Container(
-                            height: 10,
-                            decoration: BoxDecoration(
-                              color: colors.primary,
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                          ),
-                        ),
-                      ),
-                    if (enabled) ...[
-                      _handle(introFrac * width, colors),
-                      _handle(outroStartFrac * width, colors),
-                    ],
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-        Text(
-          enabled
-              ? '片头 ${formatSkipClock(intro)} · 拖左柄　｜　片尾 ${formatSkipClock(outro)} · 拖右柄'
-              : '开始播放后可直接在进度条上拖选片头片尾',
-          style: TextStyle(
-            fontSize: 12,
-            color: colors.onSurfaceVariant,
-            fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                if (enabled) ...[
+                  _handle(introFrac * width, colors),
+                  _handle(outroStartFrac * width, colors),
+                ],
+              ],
+            ),
           ),
-        ),
-      ],
+        );
+      },
     );
   }
 
   Widget _handle(double x, ColorScheme colors) => Positioned(
-    left: x - 6,
+    left: x - 7,
     child: Container(
-      width: 12,
-      height: 28,
+      width: 14,
+      height: 26,
       decoration: BoxDecoration(
         color: colors.primary,
         border: Border.all(color: colors.surface, width: 2),
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(7),
       ),
     ),
   );
 }
 
-class _SkipSection extends StatelessWidget {
-  const _SkipSection({
-    required this.icon,
-    required this.title,
-    required this.seconds,
-    required this.caption,
-    required this.warning,
-    required this.captureLabel,
-    required this.canCapture,
-    required this.onStep,
-    required this.onCapture,
-  });
-
-  final IconData icon;
-  final String title;
-  final int seconds;
-  final String caption;
-  final bool warning;
-  final String captureLabel;
-  final bool canCapture;
-  final ValueChanged<int> onStep;
-  final VoidCallback onCapture;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 8,
-      children: [
-        Row(
-          spacing: 8,
-          children: [
-            Icon(icon, size: 19, color: colors.primary),
-            Expanded(
-              child: Text(title, style: theme.textTheme.titleSmall),
-            ),
-            Text(
-              formatSkipClock(seconds),
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: warning ? colors.error : colors.primary,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ],
-        ),
-        Text(
-          caption,
-          style: TextStyle(
-            fontSize: 12,
-            color: warning ? colors.error : colors.onSurfaceVariant,
-          ),
-        ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            _SkipChoice(
-              label: '−1秒',
-              onSelected: seconds > 0 ? () => onStep(-1) : null,
-            ),
-            _SkipChoice(
-              label: '+1秒',
-              onSelected: seconds < dramaSkipMaxSeconds
-                  ? () => onStep(1)
-                  : null,
-            ),
-            _SkipChoice(
-              label: captureLabel,
-              onSelected: canCapture ? onCapture : null,
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _SkipChoice extends StatelessWidget {
-  const _SkipChoice({
+class _MiniTab extends StatelessWidget {
+  const _MiniTab({
     required this.label,
+    required this.selected,
     required this.onSelected,
   });
 
   final String label;
-  final VoidCallback? onSelected;
+  final bool selected;
+  final VoidCallback onSelected;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Semantics(
-      button: true,
-      enabled: onSelected != null,
-      child: Material(
-        color: colors.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
-        clipBehavior: Clip.antiAlias,
-        animationDuration: Duration.zero,
-        child: InkWell(
-          onTap: onSelected,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 36),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            alignment: Alignment.center,
-            child: Text(
-              label,
-              style: theme.textTheme.labelMedium?.copyWith(
-                fontWeight: FontWeight.w500,
-                color: colors.onSurface,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
+    final colors = Theme.of(context).colorScheme;
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: onSelected,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 30),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected
+              ? colors.primary.withValues(alpha: .18)
+              : colors.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? colors.primary : colors.onSurface,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MiniButton extends StatelessWidget {
+  const _MiniButton({
+    required this.label,
+    required this.enabled,
+    required this.onPressed,
+  });
+
+  final String label;
+  final bool enabled;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: enabled ? onPressed : null,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 30),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: colors.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: enabled
+                ? colors.onSurface
+                : colors.onSurfaceVariant.withValues(alpha: .5),
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
       ),

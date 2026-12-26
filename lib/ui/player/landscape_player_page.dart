@@ -27,12 +27,13 @@ import 'player_status.dart';
 import 'fade_presence.dart';
 import 'player_surface.dart';
 import 'player_video.dart';
+import 'skip_settings.dart';
 import 'swipe_controls.dart';
 import 'window_fullscreen.dart';
 import '../../haptics.dart';
 import '../widgets/app_snack_bar.dart';
 
-enum _Panel { episodes, settings, speed, quality, fit }
+enum _Panel { episodes, settings, speed, quality, fit, skip }
 
 class LandscapePlayerPage extends StatefulWidget {
   const LandscapePlayerPage({
@@ -60,6 +61,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
     _Panel.speed: LayerLink(),
     _Panel.quality: LayerLink(),
     _Panel.fit: LayerLink(),
+    _Panel.skip: LayerLink(),
   };
   Player? _bound;
   Timer? _hideTimer;
@@ -321,7 +323,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
 
   // 默认长按 500ms 才触发倍速，太钝；240ms 就给上，手指一按住立刻加速。
   void _pointerDown(PointerDownEvent event) {
-    if (_holding) return;
+    if (_holding || _panel != null) return;
     _holdFrom = event.position;
     _holdTimer?.cancel();
     _holdTimer = Timer(const Duration(milliseconds: 240), _pressStart);
@@ -591,7 +593,9 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                   link: _links[panel]!,
                   showWhenUnlinked: false,
                   targetAnchor: Alignment.topCenter,
-                  followerAnchor: Alignment.bottomCenter,
+                  followerAnchor: panel == _Panel.skip
+                      ? Alignment.bottomRight
+                      : Alignment.bottomCenter,
                   offset: const Offset(0, -6),
                   child: _popup(context, panel),
                 ),
@@ -628,11 +632,8 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
           height: 48,
           child: Row(
             children: [
-              _icon(
-                Icons.arrow_back_rounded,
-                '返回',
-                () => unawaited(Navigator.maybePop(context)),
-              ),
+              // 左上角改成旋转图标：它做的是横竖屏切换，不是返回上一页。
+              _icon(Icons.screen_rotation_rounded, '切换竖屏', () => _rotate(true)),
               const Spacer(),
               if (widget.onMiniWindow case final onMiniWindow?)
                 _icon(Icons.picture_in_picture_alt_rounded, '小窗', onMiniWindow),
@@ -713,8 +714,11 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
           height: 56,
           child: Row(
             children: [
-              // 左上角改成旋转图标：它做的是横竖屏切换，不是返回上一页。
-              _icon(Icons.screen_rotation_rounded, '切换竖屏', () => _rotate(true)),
+              _icon(
+                Icons.arrow_back_rounded,
+                '返回',
+                () => unawaited(Navigator.maybePop(context)),
+              ),
               const SizedBox(width: 4),
               Expanded(
                 child: Column(
@@ -856,6 +860,17 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                   color: session.videoFit == VideoFit.auto
                       ? null
                       : Colors.white,
+                ),
+              ),
+              CompositedTransformTarget(
+                link: _links[_Panel.skip]!,
+                child: _icon(
+                  Icons.double_arrow_rounded,
+                  '跳过片头片尾 · ${skipRangeSummary(session.skipRange)}',
+                  () => _openPanel(_Panel.skip),
+                  color: session.skipRange.enabled
+                      ? Theme.of(context).colorScheme.primary
+                      : null,
                 ),
               ),
               _icon(Icons.fullscreen_exit_rounded, '退出全屏', () => _rotate(true)),
@@ -1295,6 +1310,22 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
 
   Widget _popup(BuildContext context, _Panel panel) {
     final session = _session;
+    if (panel == _Panel.skip) {
+      return Material(
+        color: const Color(0xF41A1A1A),
+        borderRadius: BorderRadius.circular(12),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 300),
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: SkipSettingsPanel(
+              session: session,
+              onFailure: _saveFailed,
+            ),
+          ),
+        ),
+      );
+    }
     return Material(
       color: const Color(0xE0141414),
       borderRadius: BorderRadius.circular(12),
