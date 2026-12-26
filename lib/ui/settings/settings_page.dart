@@ -386,6 +386,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       SettingsTile(
                         compact: true,
                         icon: Icons.history_rounded,
+                        glyph: SettingsHubGlyph.history,
                         iconColor: _tintAccent,
                         title: '历史',
                         subtitle: '看过的剧集与播放进度',
@@ -396,6 +397,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       SettingsTile(
                         compact: true,
                         icon: Icons.download_rounded,
+                        glyph: SettingsHubGlyph.download,
                         iconColor: _tintGreen,
                         title: '下载管理',
                         subtitle: '下载中、已下载与合并任务',
@@ -415,6 +417,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   SettingsTile(
                     compact: true,
                     icon: Icons.extension_rounded,
+                    glyph: SettingsHubGlyph.modules,
                     iconColor: _tintAccent,
                     title: '模块',
                     subtitle: '安装、更新、导出模块，以及站源开关',
@@ -426,6 +429,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   SettingsTile(
                     compact: true,
                     icon: Icons.manage_accounts,
+                    glyph: SettingsHubGlyph.personCircle,
                     iconColor: _tintIndigo,
                     title: '站源账号',
                     subtitle: '登录需要账号的站源（通用登录）',
@@ -434,6 +438,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   SettingsTile(
                     compact: true,
                     icon: SettingsGroup.diagnostics.icon,
+                    glyph: SettingsGroup.diagnostics.glyph,
                     iconColor: _tintOf(SettingsGroup.diagnostics),
                     title: SettingsGroup.diagnostics.label,
                     subtitle: _summary(SettingsGroup.diagnostics),
@@ -460,6 +465,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       SettingsTile(
                         compact: true,
                         icon: groups[i].icon,
+                        glyph: groups[i].glyph,
                         iconColor: _tintOf(groups[i]),
                         title: groups[i].label,
                         subtitle: _summary(groups[i]),
@@ -637,6 +643,7 @@ class _SettingsPageState extends State<SettingsPage> {
       required String key,
       required String label,
       required IconData icon,
+      required SettingsHubGlyph glyph,
       required SettingsHubTint color,
       required FocusNode node,
       required VoidCallback onTap,
@@ -646,6 +653,7 @@ class _SettingsPageState extends State<SettingsPage> {
         key: ValueKey(key),
         label: label,
         icon: icon,
+        glyph: glyph,
         iconColor: color,
         selected: false,
         focusNode: node,
@@ -668,6 +676,7 @@ class _SettingsPageState extends State<SettingsPage> {
           key: 'settings-history',
           label: '历史',
           icon: Icons.history_rounded,
+          glyph: SettingsHubGlyph.history,
           color: _tintAccent,
           node: _historyFocus,
           onTap: () => openFull(widget.historyPage!),
@@ -677,6 +686,7 @@ class _SettingsPageState extends State<SettingsPage> {
           key: 'settings-downloads',
           label: '下载管理',
           icon: Icons.download_rounded,
+          glyph: SettingsHubGlyph.download,
           color: _tintGreen,
           node: _downloadsFocus,
           onTap: () => openFull(widget.downloadsPage!),
@@ -685,6 +695,7 @@ class _SettingsPageState extends State<SettingsPage> {
         key: 'settings-modules',
         label: '模块',
         icon: Icons.extension_rounded,
+        glyph: SettingsHubGlyph.modules,
         color: _tintAccent,
         node: _modulesFocus,
         onTap: () => openFull((_) => ModulesPage(store: widget.store)),
@@ -693,6 +704,7 @@ class _SettingsPageState extends State<SettingsPage> {
         key: 'settings-source-accounts',
         label: '站源账号',
         icon: Icons.manage_accounts,
+        glyph: SettingsHubGlyph.personCircle,
         color: _tintIndigo,
         node: _accountFocus,
         onTap: _openSourceAccounts,
@@ -703,6 +715,7 @@ class _SettingsPageState extends State<SettingsPage> {
           key: const ValueKey('settings-diagnostics'),
           label: SettingsGroup.diagnostics.label,
           icon: SettingsGroup.diagnostics.icon,
+          glyph: SettingsGroup.diagnostics.glyph,
           iconColor: _tintOf(SettingsGroup.diagnostics),
           selected: _group == SettingsGroup.diagnostics,
           focusNode: _groupFocus[SettingsGroup.diagnostics.index],
@@ -720,6 +733,7 @@ class _SettingsPageState extends State<SettingsPage> {
             key: ValueKey('settings-${group.name}'),
             label: group.label,
             icon: group.icon,
+            glyph: group.glyph,
             iconColor: _tintOf(group),
             selected: group == _group,
             focusNode: _groupFocus[group.index],
@@ -910,6 +924,7 @@ class _GroupItem extends StatelessWidget {
 
   /// 分栏侧栏的彩色圆角方块图标（与手机端设置主页同一套渐变色块）。
   final IconData? icon;
+  final SettingsHubGlyph? glyph;
   final SettingsHubTint? iconColor;
 
   @override
@@ -943,6 +958,7 @@ class _GroupItem extends StatelessWidget {
               if (icon case final icon?)
                 SettingsHubIcon(
                   icon: icon,
+                  glyph: glyph,
                   tint: iconColor ?? SettingsHubTint.warm,
                   size: 28,
                 ),
