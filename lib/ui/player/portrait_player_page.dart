@@ -24,7 +24,6 @@ import 'playback_sheets.dart';
 import 'playback_handle.dart';
 import 'player_surface.dart';
 import 'player_video.dart';
-import 'skip_settings.dart';
 import 'swipe_controls.dart';
 import '../../haptics.dart';
 import '../widgets/app_snack_bar.dart';
@@ -416,11 +415,6 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
       onFailure: _saveFailed,
       onMiniWindow: widget.onMiniWindow,
     ),
-  );
-
-  Future<void> _openSkip() => showPlayerSheet(
-    context,
-    (_) => _SkipSheet(session: _session, onFailure: _saveFailed),
   );
 
   Future<void> _openEpisodes() => showPlayerSheet(
@@ -968,7 +962,7 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
     );
   }
 
-  /// 底部一排：选集 + 清晰度 + 倍速 + 跳过片头片尾，四项同款胶囊、同排显示。
+  /// 底部一排：选集 + 清晰度 + 倍速，三项同款胶囊、同排显示。
   /// 当前值直接显示在按钮上，点开是和播放设置同款底部面板。
   Widget _quickSettings() {
     final session = _session;
@@ -1005,16 +999,6 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
             value: '${session.speed}x',
             enabled: ready,
             onTap: _openSpeed,
-          ),
-        ),
-        Expanded(
-          flex: 12,
-          child: _quickCap(
-            icon: Icons.double_arrow_rounded,
-            label: '跳过片头片尾',
-            value: skipRangeSummary(session.skipRange),
-            enabled: ready,
-            onTap: _openSkip,
           ),
         ),
       ],
@@ -1127,38 +1111,6 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
         ),
       ],
     ),
-  );
-}
-
-/// 竖屏清晰度 / 倍速共用的选项面板，沿用软件现有的深色 sheet 风格。
-class _SkipSheet extends StatelessWidget {
-  const _SkipSheet({required this.session, required this.onFailure});
-
-  final PlaybackSession session;
-  final VoidCallback onFailure;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      SheetHeader(
-        children: [
-          Icon(
-            Icons.double_arrow_rounded,
-            size: 20,
-            color: Theme.of(context).colorScheme.primary,
-          ),
-          const SizedBox(width: 8),
-          Text('跳过片头片尾', style: sheetTitle),
-        ],
-      ),
-      Flexible(
-        child: SingleChildScrollView(
-          child: SkipSettingsPanel(session: session, onFailure: onFailure),
-        ),
-      ),
-    ],
   );
 }
 

@@ -902,7 +902,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
   Widget _popupBody(BuildContext context, _Popup popup) {
     if (popup == _Popup.skip) {
       return Material(
-        color: const Color(0xF41A1A1A),
+        color: const Color(0xFF1A1A1A),
         borderRadius: BorderRadius.circular(12),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 300),

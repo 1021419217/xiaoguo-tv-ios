@@ -61,7 +61,6 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
     _Panel.speed: LayerLink(),
     _Panel.quality: LayerLink(),
     _Panel.fit: LayerLink(),
-    _Panel.skip: LayerLink(),
   };
   Player? _bound;
   Timer? _hideTimer;
@@ -593,9 +592,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                   link: _links[panel]!,
                   showWhenUnlinked: false,
                   targetAnchor: Alignment.topCenter,
-                  followerAnchor: panel == _Panel.skip
-                      ? Alignment.bottomRight
-                      : Alignment.bottomCenter,
+                  followerAnchor: Alignment.bottomCenter,
                   offset: const Offset(0, -6),
                   child: _popup(context, panel),
                 ),
@@ -606,7 +603,9 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
   }
 
   bool _sidePanel(_Panel panel) =>
-      panel == _Panel.episodes || panel == _Panel.settings;
+      panel == _Panel.episodes ||
+      panel == _Panel.settings ||
+      panel == _Panel.skip;
 
   Widget _miniControls(BuildContext context) {
     final session = _session;
@@ -865,16 +864,13 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                       : Colors.white,
                 ),
               ),
-              CompositedTransformTarget(
-                link: _links[_Panel.skip]!,
-                child: _icon(
-                  Icons.double_arrow_rounded,
-                  '跳过片头片尾 · ${skipRangeSummary(session.skipRange)}',
-                  () => _openPanel(_Panel.skip),
-                  color: session.skipRange.enabled
-                      ? Theme.of(context).colorScheme.primary
-                      : null,
-                ),
+              _icon(
+                Icons.double_arrow_rounded,
+                '跳过片头片尾 · ${skipRangeSummary(session.skipRange)}',
+                () => _openPanel(_Panel.skip),
+                color: session.skipRange.enabled
+                    ? Theme.of(context).colorScheme.primary
+                    : null,
               ),
               _icon(Icons.fullscreen_exit_rounded, '退出全屏', () => _rotate(true)),
             ],
@@ -1252,8 +1248,13 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
     final right = MediaQuery.viewPaddingOf(context).right;
     final session = _session;
     final episodes = panel == _Panel.episodes;
+    final title = switch (panel) {
+      _Panel.episodes => '选集',
+      _Panel.settings => '播放设置',
+      _ => '跳过片头片尾',
+    };
     return Material(
-      color: colors.surfaceContainerLow.withValues(alpha: .94),
+      color: colors.surfaceContainerLow,
       child: Padding(
         padding: EdgeInsets.only(right: right, top: 8),
         child: Column(
@@ -1261,7 +1262,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
           children: [
             SheetHeader(
               children: [
-                Text(episodes ? '选集' : '播放设置', style: sheetTitle),
+                Text(title, style: sheetTitle),
                 Expanded(
                   child: Text(
                     episodes ? '共 ${session.detail.episodes.length} 集' : '',
@@ -1281,29 +1282,36 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
               ],
             ),
             Expanded(
-              child: episodes
-                  ? EpisodeGrid(
-                      episodes: session.detail.episodes,
-                      current: session.index,
-                      selecting: false,
-                      selected: const {},
-                      touch: true,
-                      onSelectionChanged: () {},
-                      onPick: (index) {
-                        _closePanel();
-                        if (index != session.index) {
-                          unawaited(session.play(index));
-                        }
-                      },
-                    )
-                  : PlaybackSettingsList(
-                      session: session,
-                      onFailure: _saveFailed,
-                      onCast: () {
-                        _closePanel();
-                        unawaited(startCast(context, session));
-                      },
-                    ),
+              child: switch (panel) {
+                _Panel.episodes => EpisodeGrid(
+                  episodes: session.detail.episodes,
+                  current: session.index,
+                  selecting: false,
+                  selected: const {},
+                  touch: true,
+                  onSelectionChanged: () {},
+                  onPick: (index) {
+                    _closePanel();
+                    if (index != session.index) {
+                      unawaited(session.play(index));
+                    }
+                  },
+                ),
+                _Panel.skip => SingleChildScrollView(
+                  child: SkipSettingsPanel(
+                    session: session,
+                    onFailure: _saveFailed,
+                  ),
+                ),
+                _ => PlaybackSettingsList(
+                  session: session,
+                  onFailure: _saveFailed,
+                  onCast: () {
+                    _closePanel();
+                    unawaited(startCast(context, session));
+                  },
+                ),
+              },
             ),
           ],
         ),
@@ -1313,22 +1321,6 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
 
   Widget _popup(BuildContext context, _Panel panel) {
     final session = _session;
-    if (panel == _Panel.skip) {
-      return Material(
-        color: const Color(0xF41A1A1A),
-        borderRadius: BorderRadius.circular(12),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 300),
-          child: Padding(
-            padding: const EdgeInsets.all(4),
-            child: SkipSettingsPanel(
-              session: session,
-              onFailure: _saveFailed,
-            ),
-          ),
-        ),
-      );
-    }
     return Material(
       color: const Color(0xE0141414),
       borderRadius: BorderRadius.circular(12),
@@ -1347,6 +1339,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
             label: (value) => value.label,
             onSelected: (value) => _change(() => session.setVideoFit(value)),
           ),
+          _Panel.skip => const SizedBox.shrink(),
           _ => _options<int>(
             values: [...session.qualities, 0],
             selected: session.quality,
