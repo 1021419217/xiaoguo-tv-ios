@@ -17,22 +17,29 @@ import '../widgets/group_card.dart';
 import 'appearance_settings.dart';
 import 'settings_rows.dart';
 import 'settings_sections.dart';
+import '../widgets/settings_hub_icon.dart';
 import 'sources_view.dart';
 
 typedef _Subpage = ({String title, WidgetBuilder body});
 
-// 设置项圆角方块渐变图标的主色（对齐「有个果」：橙 / 蓝 / 靛紫 / 绿）。
-// 仅作视觉区分，不参与主题强调色。
-const _tileColors = <Color>[
-  Color(0xFFF2672B),
-  Color(0xFF2F80ED),
-  Color(0xFF5856D6),
-  Color(0xFF34C759),
-  Color(0xFFF2672B),
-  Color(0xFF2F80ED),
-  Color(0xFF5856D6),
-  Color(0xFF34C759),
-];
+// 对齐「有个果」SettingsHubRow：外观 accent 橙 / 播放蓝 / 账号靛紫 / 存储绿。
+// 按语义绑定，不再按位置轮转，避免账号配成绿色、存储配成橙色。
+const _tintAccent = SettingsHubTint.warm;
+const _tintBlue = SettingsHubTint.blue;
+const _tintIndigo = SettingsHubTint.indigo;
+const _tintGreen = SettingsHubTint.green;
+
+SettingsHubTint _tintOf(SettingsGroup group) => switch (group) {
+      SettingsGroup.appearance => _tintAccent,
+      SettingsGroup.playback => _tintBlue,
+      SettingsGroup.users => _tintIndigo,
+      SettingsGroup.storage => _tintGreen,
+      SettingsGroup.download => _tintGreen,
+      SettingsGroup.modules => _tintAccent,
+      SettingsGroup.proxy => _tintBlue,
+      SettingsGroup.about => _tintIndigo,
+      SettingsGroup.diagnostics => _tintAccent,
+    };
 
 void openUsers(BuildContext context, LocalStore store) => openPage<void>(
   context,
@@ -379,7 +386,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       SettingsTile(
                         compact: true,
                         icon: Icons.history_rounded,
-                        iconColor: _tileColors[0],
+                        iconColor: _tintAccent,
                         title: '历史',
                         subtitle: '看过的剧集与播放进度',
                         onTap: () =>
@@ -389,7 +396,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       SettingsTile(
                         compact: true,
                         icon: Icons.download_rounded,
-                        iconColor: _tileColors[1],
+                        iconColor: _tintGreen,
                         title: '下载管理',
                         subtitle: '下载中、已下载与合并任务',
                         onTap: () =>
@@ -407,8 +414,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 children: [
                   SettingsTile(
                     compact: true,
-                    icon: Icons.extension_outlined,
-                    iconColor: _tileColors[0],
+                    icon: Icons.extension_rounded,
+                    iconColor: _tintAccent,
                     title: '模块',
                     subtitle: '安装、更新、导出模块，以及站源开关',
                     onTap: () => openPage<void>(
@@ -418,8 +425,8 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                   SettingsTile(
                     compact: true,
-                    icon: Icons.manage_accounts_outlined,
-                    iconColor: _tileColors[3],
+                    icon: Icons.manage_accounts,
+                    iconColor: _tintIndigo,
                     title: '站源账号',
                     subtitle: '登录需要账号的站源（通用登录）',
                     onTap: _openSourceAccounts,
@@ -427,7 +434,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   SettingsTile(
                     compact: true,
                     icon: SettingsGroup.diagnostics.icon,
-                    iconColor: _tileColors[2],
+                    iconColor: _tintOf(SettingsGroup.diagnostics),
                     title: SettingsGroup.diagnostics.label,
                     subtitle: _summary(SettingsGroup.diagnostics),
                     onTap: () => _openGroup(SettingsGroup.diagnostics),
@@ -453,7 +460,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       SettingsTile(
                         compact: true,
                         icon: groups[i].icon,
-                        iconColor: _tileColors[i % _tileColors.length],
+                        iconColor: _tintOf(groups[i]),
                         title: groups[i].label,
                         subtitle: _summary(groups[i]),
                         onTap: () => _openGroup(groups[i]),
@@ -630,7 +637,7 @@ class _SettingsPageState extends State<SettingsPage> {
       required String key,
       required String label,
       required IconData icon,
-      required Color color,
+      required SettingsHubTint color,
       required FocusNode node,
       required VoidCallback onTap,
     }) => Padding(
@@ -648,7 +655,7 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     );
     void openFull(WidgetBuilder builder) => openPage<void>(context, builder);
-    // 与手机端设置主页同一套分组与彩色圆角方块图标（配色同 _tileColors）。
+    // 与手机端设置主页同一套分组与彩色圆角方块图标（配色同 SettingsHubTint）。
     final groups = [
       for (final group in SettingsGroup.values)
         if (group != SettingsGroup.modules &&
@@ -661,7 +668,7 @@ class _SettingsPageState extends State<SettingsPage> {
           key: 'settings-history',
           label: '历史',
           icon: Icons.history_rounded,
-          color: _tileColors[0],
+          color: _tintAccent,
           node: _historyFocus,
           onTap: () => openFull(widget.historyPage!),
         ),
@@ -670,23 +677,23 @@ class _SettingsPageState extends State<SettingsPage> {
           key: 'settings-downloads',
           label: '下载管理',
           icon: Icons.download_rounded,
-          color: _tileColors[1],
+          color: _tintGreen,
           node: _downloadsFocus,
           onTap: () => openFull(widget.downloadsPage!),
         ),
       entry(
         key: 'settings-modules',
         label: '模块',
-        icon: Icons.extension_outlined,
-        color: _tileColors[0],
+        icon: Icons.extension_rounded,
+        color: _tintAccent,
         node: _modulesFocus,
         onTap: () => openFull((_) => ModulesPage(store: widget.store)),
       ),
       entry(
         key: 'settings-source-accounts',
         label: '站源账号',
-        icon: Icons.manage_accounts_outlined,
-        color: _tileColors[3],
+        icon: Icons.manage_accounts,
+        color: _tintIndigo,
         node: _accountFocus,
         onTap: _openSourceAccounts,
       ),
@@ -696,7 +703,7 @@ class _SettingsPageState extends State<SettingsPage> {
           key: const ValueKey('settings-diagnostics'),
           label: SettingsGroup.diagnostics.label,
           icon: SettingsGroup.diagnostics.icon,
-          iconColor: _tileColors[2],
+          iconColor: _tintOf(SettingsGroup.diagnostics),
           selected: _group == SettingsGroup.diagnostics,
           focusNode: _groupFocus[SettingsGroup.diagnostics.index],
           autofocus: television && _group == SettingsGroup.diagnostics,
@@ -713,7 +720,7 @@ class _SettingsPageState extends State<SettingsPage> {
             key: ValueKey('settings-${group.name}'),
             label: group.label,
             icon: group.icon,
-            iconColor: _tileColors[index % _tileColors.length],
+            iconColor: _tintOf(group),
             selected: group == _group,
             focusNode: _groupFocus[group.index],
             autofocus: television && group == _group,
@@ -903,7 +910,7 @@ class _GroupItem extends StatelessWidget {
 
   /// 分栏侧栏的彩色圆角方块图标（与手机端设置主页同一套渐变色块）。
   final IconData? icon;
-  final Color? iconColor;
+  final SettingsHubTint? iconColor;
 
   @override
   Widget build(BuildContext context) {
@@ -934,22 +941,10 @@ class _GroupItem extends StatelessWidget {
             spacing: 10,
             children: [
               if (icon case final icon?)
-                Container(
-                  width: 28,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(8),
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        iconColor ?? theme.colorScheme.primary,
-                        (iconColor ?? theme.colorScheme.primary)
-                            .withValues(alpha: 0.76),
-                      ],
-                    ),
-                  ),
-                  child: Icon(icon, size: 15, color: Colors.white),
+                SettingsHubIcon(
+                  icon: icon,
+                  tint: iconColor ?? SettingsHubTint.warm,
+                  size: 28,
                 ),
               Expanded(
                 child: Text(
