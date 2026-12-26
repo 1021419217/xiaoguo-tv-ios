@@ -27,7 +27,7 @@ enum SettingsHubGlyph {
     }
     if (icon == Icons.folder_outlined || icon == Icons.folder_rounded ||
         icon == Icons.storage || icon == Icons.sd_storage ||
-        icon == Icons.hard_drive_rounded) {
+        icon == Icons.dns_rounded) {
       return SettingsHubGlyph.internalDrive;
     }
     return SettingsHubGlyph.other;
