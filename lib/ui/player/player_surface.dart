@@ -22,6 +22,7 @@ import 'fade_presence.dart';
 import 'playback_handle.dart';
 import 'playback_sheets.dart';
 import 'player_status.dart';
+import 'skip_settings.dart';
 import 'player_video.dart';
 import 'swipe_controls.dart';
 import '../../haptics.dart';
@@ -34,7 +35,7 @@ String formatClock(Duration value) {
   return seconds >= 3600 ? '${seconds ~/ 3600}:$clock' : clock;
 }
 
-enum _Popup { quality, speed, fit, sleep, volume }
+enum _Popup { quality, speed, fit, sleep, volume, skip }
 
 class PlayerSurface extends StatefulWidget {
   const PlayerSurface({
@@ -422,7 +423,9 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
                   link: _links[popup]!,
                   showWhenUnlinked: false,
                   targetAnchor: Alignment.topCenter,
-                  followerAnchor: Alignment.bottomCenter,
+                  followerAnchor: popup == _Popup.skip
+                      ? Alignment.bottomRight
+                      : Alignment.bottomCenter,
                   offset: const Offset(0, -6),
                   child: MouseRegion(
                     onEnter: (_) => _closeTimer?.cancel(),
@@ -706,6 +709,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
     final showDanmaku = _session.danmakuSupported && fits(_iconSlot + 4);
     final showVolume = !widget.touch && fits(_iconSlot);
     final showFit = fits(_iconSlot);
+    final showSkip = fits(_iconSlot);
     final showMiniWindow = widget.onMiniWindow != null && fits(_iconSlot);
     final showSleep = fits(_iconSlot);
     final showCast = castSupported && fits(_iconSlot);
@@ -769,6 +773,16 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
               '画面比例 · ${_session.videoFit.label}',
               () => _open(_Popup.fit),
               color: _session.videoFit == VideoFit.auto ? null : colors.primary,
+            ),
+          ),
+        if (showSkip)
+          CompositedTransformTarget(
+            link: _links[_Popup.skip]!,
+            child: _icon(
+              Icons.double_arrow_rounded,
+              '跳过片头片尾 · ${skipRangeSummary(_session.skipRange)}',
+              () => _open(_Popup.skip),
+              color: _session.skipRange.enabled ? colors.primary : null,
             ),
           ),
         if (showSleep)
@@ -886,6 +900,27 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
   );
 
   Widget _popupBody(BuildContext context, _Popup popup) {
+    if (popup == _Popup.skip) {
+      return Material(
+        color: const Color(0xF41A1A1A),
+        borderRadius: BorderRadius.circular(12),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 300),
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: SkipSettingsPanel(
+              session: _session,
+              onFailure: () {
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  appSnackBar(context, content: const Text('播放偏好未能保存，请重试')),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+    }
     final body = switch (popup) {
       _Popup.volume => _volume(context),
       _Popup.speed => _options<double>(
