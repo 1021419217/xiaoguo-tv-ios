@@ -10,6 +10,7 @@ import '../app_device.dart';
 import '../core_bridge.dart';
 import '../haptics.dart';
 import '../local_store.dart';
+import '../status_bar_scroll_to_top.dart';
 import '../theme_color.dart';
 import 'app_scope.dart';
 import 'cover_blur.dart';
@@ -271,7 +272,8 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
           ? FocusHighlightStrategy.alwaysTraditional
           : FocusHighlightStrategy.alwaysTouch,
     );
-    return MaterialApp(
+    return StatusBarScrollToTop(
+      child: MaterialApp(
       navigatorKey: rootNavigatorKey,
       title: appName,
       debugShowCheckedModeBanner: false,
@@ -350,6 +352,7 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
           child: AppShell(key: ValueKey(store.profileEpoch), store: store),
         ),
       },
+      ),
     );
   }
 }
