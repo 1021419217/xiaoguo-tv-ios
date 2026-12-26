@@ -949,6 +949,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
         label: (value) => value.label,
         onSelected: (value) => _change(() async => value.apply(_session)),
       ),
+      _Popup.skip => const SizedBox.shrink(),
     };
     return Material(
       color: const Color(0xE0141414),
