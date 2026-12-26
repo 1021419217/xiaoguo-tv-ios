@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'focus_ring.dart';
+import 'settings_hub_icon.dart';
 
 /// 深灰分组圆角卡：项目之间用极细分隔线，卡片带半透明磨砂底色与细描边。
 class GroupCard extends StatelessWidget {
@@ -59,8 +60,8 @@ class SettingsTile extends StatelessWidget {
   final VoidCallback? onTap;
   final bool enabled;
 
-  /// 圆角方块渐变图标主色；不传时用主题色的低饱和版本。
-  final Color? iconColor;
+  /// 圆角方块渐变图标配色；不传时用主题强调色渐变。
+  final SettingsHubTint? iconColor;
 
   /// 图标本身颜色；不传时用白色。图标底色偏浅时要传深色，否则白底白图标糊成一片。
   final Color? iconForeground;
@@ -73,45 +74,37 @@ class SettingsTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final base = iconColor ?? colors.primary.withValues(alpha: 0.85);
     return TileFocus(
       builder: (focusNode) => ListTile(
         focusNode: focusNode,
         // 原来是硬编码 60/72，比 M3 默认还高，一屏放不下几项、看着松散。
         // 收到 48/64：普通行 60→48，带副标题 72→64。
-        minTileHeight: subtitle == null ? 48 : 64,
-        contentPadding: const EdgeInsets.fromLTRB(16, 4, 12, 4),
-        horizontalTitleGap: 14,
-        // 对齐「有个果」设置页：32×32 圆角 9 渐变方块 + 白色符号。
+        // 对齐「有个果」SettingsHubRow 的紧凑行距与 12pt 图标-文字间距。
+        minTileHeight: compact
+            ? (subtitle == null ? 44 : 56)
+            : (subtitle == null ? 48 : 64),
+        contentPadding: compact
+            ? const EdgeInsets.fromLTRB(16, 3, 12, 3)
+            : const EdgeInsets.fromLTRB(16, 4, 12, 4),
+        horizontalTitleGap: compact ? 12 : 14,
+        // 对齐「有个果」SettingsHubRow：30×30 圆角 8 垂直渐变 + 白色实心符号。
         leading: icon == null
             ? null
-            : Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(9),
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [base, base.withValues(alpha: 0.76)],
-                  ),
-                ),
-                child: Icon(
-                  icon,
-                  size: 17,
-                  color: iconForeground ?? Colors.white,
-                ),
+            : SettingsHubIcon(
+                icon: icon,
+                tint: iconColor ?? SettingsHubTint.warm,
+                foreground: iconForeground ?? Colors.white,
               ),
         // 两档字号：
-        // - compact（设置主页分组入口）：沿用原来的 15.5 / 12.5，主页大小不变；
+        // - compact（设置主页分组入口）：对齐有个果 16 / 12.5、w600 / w400；
         // - 默认（二级菜单条目）：跟随主题 17 / 14.5，和 SwitchTile 保持同一档，
         //   把二级菜单里偏小的值选择类条目统一到大的一档。
         title: Text(
           title,
           style: compact
               ? TextStyle(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
                   letterSpacing: -0.2,
                   color: colors.onSurface,
                 )
@@ -129,7 +122,7 @@ class SettingsTile extends StatelessWidget {
                     ? TextStyle(
                         fontSize: 12.5,
                         height: 1.4,
-                        fontWeight: FontWeight.w500,
+                        fontWeight: FontWeight.w400,
                         letterSpacing: -0.1,
                         color: colors.onSurfaceVariant.withValues(alpha: 0.95),
                       )
