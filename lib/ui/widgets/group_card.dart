@@ -59,7 +59,7 @@ class SettingsTile extends StatelessWidget {
   final VoidCallback? onTap;
   final bool enabled;
 
-  /// 圆形图标底色；不传时用主题色的低饱和版本。
+  /// 圆角方块渐变图标主色；不传时用主题色的低饱和版本。
   final Color? iconColor;
 
   /// 图标本身颜色；不传时用白色。图标底色偏浅时要传深色，否则白底白图标糊成一片。
@@ -73,6 +73,7 @@ class SettingsTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final base = iconColor ?? colors.primary.withValues(alpha: 0.85);
     return TileFocus(
       builder: (focusNode) => ListTile(
         focusNode: focusNode,
@@ -81,18 +82,23 @@ class SettingsTile extends StatelessWidget {
         minTileHeight: subtitle == null ? 48 : 64,
         contentPadding: const EdgeInsets.fromLTRB(16, 4, 12, 4),
         horizontalTitleGap: 14,
+        // 对齐「有个果」设置页：32×32 圆角 9 渐变方块 + 白色符号。
         leading: icon == null
             ? null
             : Container(
-                width: 36,
-                height: 36,
+                width: 32,
+                height: 32,
                 decoration: BoxDecoration(
-                  color: iconColor ?? colors.primary.withValues(alpha: 0.85),
-                  shape: BoxShape.circle,
+                  borderRadius: BorderRadius.circular(9),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [base, base.withValues(alpha: 0.76)],
+                  ),
                 ),
                 child: Icon(
                   icon,
-                  size: 19,
+                  size: 17,
                   color: iconForeground ?? Colors.white,
                 ),
               ),
