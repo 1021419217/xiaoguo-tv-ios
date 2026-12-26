@@ -713,8 +713,11 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
           height: 56,
           child: Row(
             children: [
-              // 左上角改成旋转图标：它做的是横竖屏切换，不是返回上一页。
-              _icon(Icons.screen_rotation_rounded, '切换竖屏', () => _rotate(true)),
+              _icon(
+                Icons.arrow_back_rounded,
+                '返回',
+                () => unawaited(Navigator.maybePop(context)),
+              ),
               const SizedBox(width: 4),
               Expanded(
                 child: Column(
