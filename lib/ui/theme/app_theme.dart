@@ -4,6 +4,22 @@ import 'package:flutter/services.dart';
 
 import 'motion.dart';
 
+/// 抄自上游 Xanerix/guoapp 的圆角与超椭圆形状定义，供上游播放器面板复用。
+abstract final class AppRadius {
+  static const double card = 24;
+  static const double item = 14;
+  static const double control = 12;
+  static const double tag = 6;
+}
+
+RoundedSuperellipseBorder smoothShape(
+  double radius, {
+  BorderSide side = BorderSide.none,
+}) => RoundedSuperellipseBorder(
+  borderRadius: BorderRadius.circular(radius),
+  side: side,
+);
+
 /// 全剧TV「Lumenic 玻璃拟态」视觉 + 小果 2.0 的 pureBlack / pageTransitions。
 ///
 /// 合并原则：保留小果 2.0 的全部公开签名（AppTheme.build 的 pureBlack 参数、
