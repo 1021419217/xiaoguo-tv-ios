@@ -19,6 +19,7 @@ import '../update_prompt.dart';
 import '../users/users_view.dart';
 import '../widgets/form_text_field.dart';
 import '../widgets/group_card.dart';
+import '../widgets/settings_hub_icon.dart';
 import 'appearance_settings.dart';
 import 'backup_actions.dart';
 import 'diary_view.dart';
@@ -28,21 +29,22 @@ import '../widgets/glass_dialog.dart';
 import '../widgets/app_snack_bar.dart';
 
 enum SettingsGroup {
-  appearance('外观', Icons.palette),
-  playback('播放', Icons.play_arrow_rounded),
+  appearance('外观', Icons.palette, SettingsHubGlyph.palette),
+  playback('播放', Icons.play_arrow_rounded, SettingsHubGlyph.play),
   // 模块入口按用户要求提到「常用」最上方（直接进模块页），这里只留站源管理，
   // 免得同一件事在设置里出现两次。
-  modules('站源', Icons.link_rounded),
-  download('下载', Icons.download_rounded),
-  storage('存储', Icons.storage),
-  proxy('代理', Icons.language_rounded),
-  users('用户', Icons.manage_accounts),
-  about('关于', Icons.info_rounded),
-  diagnostics('诊断', Icons.receipt_long_rounded);
+  modules('站源', Icons.link_rounded, SettingsHubGlyph.sources),
+  download('下载', Icons.download_rounded, SettingsHubGlyph.downloadCircle),
+  storage('存储', Icons.storage, SettingsHubGlyph.internalDrive),
+  proxy('代理', Icons.language_rounded, SettingsHubGlyph.proxy),
+  users('用户', Icons.manage_accounts, SettingsHubGlyph.personCircle),
+  about('关于', Icons.info_rounded, SettingsHubGlyph.about),
+  diagnostics('诊断', Icons.receipt_long_rounded, SettingsHubGlyph.diagnostics);
 
-  const SettingsGroup(this.label, this.icon);
+  const SettingsGroup(this.label, this.icon, this.glyph);
   final String label;
   final IconData icon;
+  final SettingsHubGlyph glyph;
 }
 
 typedef OpenSubpage = void Function(String title, WidgetBuilder body);
