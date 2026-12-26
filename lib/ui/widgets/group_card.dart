@@ -44,6 +44,7 @@ class SettingsTile extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.icon,
+    this.glyph,
     this.value,
     this.trailing,
     this.onTap,
@@ -55,6 +56,8 @@ class SettingsTile extends StatelessWidget {
   final String title;
   final String? subtitle;
   final IconData? icon;
+  /// 真实 SF Symbols 实心符号；不传时按 icon 兜底映射。
+  final SettingsHubGlyph? glyph;
   final String? value;
   final Widget? trailing;
   final VoidCallback? onTap;
@@ -92,6 +95,7 @@ class SettingsTile extends StatelessWidget {
             ? null
             : SettingsHubIcon(
                 icon: icon,
+                glyph: glyph,
                 tint: iconColor ?? SettingsHubTint.warm,
                 foreground: iconForeground ?? Colors.white,
               ),
