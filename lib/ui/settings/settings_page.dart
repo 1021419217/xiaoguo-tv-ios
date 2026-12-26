@@ -21,16 +21,17 @@ import 'sources_view.dart';
 
 typedef _Subpage = ({String title, WidgetBuilder body});
 
-// 设置项圆形图标的低饱和彩色，仅作视觉区分，不参与主题强调色。（全剧TV 同款）
+// 设置项圆角方块渐变图标的主色（对齐「有个果」：橙 / 蓝 / 靛紫 / 绿）。
+// 仅作视觉区分，不参与主题强调色。
 const _tileColors = <Color>[
-  Color(0xFFB06AF7),
-  Color(0xFFFF9F0A),
-  Color(0xFF63636B),
-  Color(0xFF32ADE6),
-  Color(0xFFB06AF7),
-  Color(0xFFFF9F0A),
-  Color(0xFF63636B),
-  Color(0xFF32ADE6),
+  Color(0xFFF2672B),
+  Color(0xFF2F80ED),
+  Color(0xFF5856D6),
+  Color(0xFF34C759),
+  Color(0xFFF2672B),
+  Color(0xFF2F80ED),
+  Color(0xFF5856D6),
+  Color(0xFF34C759),
 ];
 
 void openUsers(BuildContext context, LocalStore store) => openPage<void>(
@@ -647,7 +648,7 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     );
     void openFull(WidgetBuilder builder) => openPage<void>(context, builder);
-    // 与手机端设置主页同一套分组与彩色圆图标（配色同 _tileColors）。
+    // 与手机端设置主页同一套分组与彩色圆角方块图标（配色同 _tileColors）。
     final groups = [
       for (final group in SettingsGroup.values)
         if (group != SettingsGroup.modules &&
@@ -900,7 +901,7 @@ class _GroupItem extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback? onFocus;
 
-  /// 分栏侧栏的彩色圆图标（与手机端设置主页同一套 36→28 圆形色块）。
+  /// 分栏侧栏的彩色圆角方块图标（与手机端设置主页同一套渐变色块）。
   final IconData? icon;
   final Color? iconColor;
 
@@ -937,10 +938,18 @@ class _GroupItem extends StatelessWidget {
                   width: 28,
                   height: 28,
                   decoration: BoxDecoration(
-                    color: iconColor ?? theme.colorScheme.primary,
-                    shape: BoxShape.circle,
+                    borderRadius: BorderRadius.circular(8),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        iconColor ?? theme.colorScheme.primary,
+                        (iconColor ?? theme.colorScheme.primary)
+                            .withValues(alpha: 0.76),
+                      ],
+                    ),
                   ),
-                  child: Icon(icon, size: 16, color: Colors.white),
+                  child: Icon(icon, size: 15, color: Colors.white),
                 ),
               Expanded(
                 child: Text(
