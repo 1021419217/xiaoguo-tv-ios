@@ -11,6 +11,7 @@ import '../../verify_repair.dart';
 import '../app_scope.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/group_card.dart';
+import '../widgets/settings_hub_icon.dart';
 import 'settings_rows.dart';
 import 'source_account_view.dart';
 import '../widgets/glass_dialog.dart';
@@ -174,6 +175,7 @@ class _SourcesViewState extends State<SourcesView> {
     children: [
       SettingsTile(
         icon: Icons.speed_rounded,
+                  glyph: SettingsHubGlyph.speed,
         title: _testing ? '正在测源…' : '站源测速',
         subtitle: _testing
             ? '正在请求各站源的分类接口'
