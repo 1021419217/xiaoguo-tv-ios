@@ -25,6 +25,7 @@ import '../widgets/choice_panel.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/form_text_field.dart';
 import '../widgets/group_card.dart';
+import '../widgets/settings_hub_icon.dart';
 import '../widgets/glass_dialog.dart';
 import '../widgets/app_snack_bar.dart';
 
@@ -864,6 +865,7 @@ class _ModulesPageState extends State<ModulesPage>
             title: '从本地文件导入',
             subtitle: '选择一个模块 zip / js 文件安装',
             icon: Icons.folder_open_rounded,
+                glyph: SettingsHubGlyph.folder,
             enabled: enabled,
             onTap: enabled ? _installFile : null,
           ),
@@ -875,6 +877,7 @@ class _ModulesPageState extends State<ModulesPage>
             title: '从下载地址导入',
             subtitle: '粘贴在线模块地址安装',
             icon: Icons.link_rounded,
+                glyph: SettingsHubGlyph.sources,
             enabled: enabled,
             onTap: enabled ? _installAddress : null,
           ),
