@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../drama_skip_range.dart';
 import '../../playback_session.dart';
@@ -157,6 +158,44 @@ class _SkipSection extends StatelessWidget {
   final ValueChanged<int> onStep;
   final VoidCallback onCapture;
 
+  Future<void> _askCustomSeconds(BuildContext context) async {
+    final controller = TextEditingController(
+      text: seconds > 0 ? '$seconds' : '',
+    );
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('$title · 自定义秒数'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          decoration: InputDecoration(
+            labelText: '秒数',
+            suffixText: '秒',
+            helperText: '可输入 0～$dramaSkipMaxSeconds 的任意整数',
+          ),
+          onSubmitted: (_) => Navigator.pop(dialogContext, true),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+    final parsed = int.tryParse(controller.text.trim());
+    controller.dispose();
+    if (confirmed != true || parsed == null) return;
+    onSelect(parsed.clamp(0, dramaSkipMaxSeconds));
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -208,6 +247,11 @@ class _SkipSection extends StatelessWidget {
                 selected: seconds == choice,
                 onSelected: () => onSelect(choice),
               ),
+            _SkipChoice(
+              label: '自定义',
+              selected: false,
+              onSelected: () => _askCustomSeconds(context),
+            ),
             _SkipChoice(
               label: captureLabel,
               selected: false,
