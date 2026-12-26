@@ -1297,11 +1297,9 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                     }
                   },
                 ),
-                _Panel.skip => SingleChildScrollView(
-                  child: SkipSettingsPanel(
-                    session: session,
-                    onFailure: _saveFailed,
-                  ),
+                _Panel.skip => SkipSettingsList(
+                  session: session,
+                  onFailure: _saveFailed,
                 ),
                 _ => PlaybackSettingsList(
                   session: session,

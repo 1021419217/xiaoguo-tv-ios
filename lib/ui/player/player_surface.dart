@@ -905,17 +905,20 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
         color: const Color(0xFF1A1A1A),
         borderRadius: BorderRadius.circular(12),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 300),
-          child: Padding(
-            padding: const EdgeInsets.all(4),
-            child: SkipSettingsPanel(
-              session: _session,
-              onFailure: () {
-                if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  appSnackBar(context, content: const Text('播放偏好未能保存，请重试')),
-                );
-              },
+          constraints: const BoxConstraints(maxWidth: 320, maxHeight: 360),
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: SkipSettingsPanel(
+                session: _session,
+                overlay: true,
+                onFailure: () {
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    appSnackBar(context, content: const Text('播放偏好未能保存，请重试')),
+                  );
+                },
+              ),
             ),
           ),
         ),
