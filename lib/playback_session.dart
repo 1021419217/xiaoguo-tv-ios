@@ -8,6 +8,7 @@ import 'package:media_kit/media_kit.dart';
 import 'core_bridge.dart';
 import 'danmaku_controller.dart';
 import 'danmaku_style.dart';
+import 'drama_skip_range.dart';
 import 'diary_service.dart';
 import 'local_store.dart';
 import 'models.dart';
@@ -48,9 +49,10 @@ class PlaybackSession extends ChangeNotifier {
        _index = index,
        _epoch = store.profileEpoch {
     final preferences = store.playbackPreferences;
-    // 不沿用上一个视频临时调过的倍速；新视频统一回到设置里的默认倍速
-    // （默认 1.0x）。清晰度、画面比例等偏好也在这里读取。
+    // 倍速跨集沿用：播放器内调整倍速会同步写回默认倍速，换集/下次打开保持一致。
+    // 清晰度、画面比例等偏好也在这里读取。
     _speed = preferences.speed;
+    _skipRange = store.dramaSkip(detail.drama.id);
     _quality = preferences.quality;
     _danmakuEnabled = preferences.danmaku;
     _videoFit = preferences.videoFit;
@@ -131,6 +133,8 @@ class PlaybackSession extends ChangeNotifier {
             _positionAdvanced = true;
           }
         }
+        _guardAppliedIntro();
+        _checkOutroSkip(position);
         _sync();
       }),
       stream.playing.listen((playing) {
@@ -250,6 +254,10 @@ class PlaybackSession extends ChangeNotifier {
   // 自动恢复时应从 0 播，避免反复用同一个记忆卡点定位（死循环）。
   bool _positionAdvanced = false;
   double _unmutedVolume = 100;
+  DramaSkipRange _skipRange = DramaSkipRange.none;
+  int _appliedIntroSeconds = 0;
+  bool _outroArmed = false;
+  bool _outroSkipped = false;
 
   Player get player => _player;
 
@@ -288,6 +296,7 @@ class PlaybackSession extends ChangeNotifier {
   bool get aspectKnown => _videoSize != null;
   VideoFit get videoFit => _videoFit;
   double get speed => _speed;
+  DramaSkipRange get skipRange => _skipRange;
   DateTime? get sleepAt => _sleepAt;
   int get sleepMinutes => _sleepMinutes;
   bool get sleepAtEpisodeEnd => _sleepAtEpisodeEnd;
@@ -319,7 +328,8 @@ class PlaybackSession extends ChangeNotifier {
   bool _current(int ticket) => _usable && ticket == _generation;
 
   PlaybackPreferences get _preferences => store.playbackPreferences.copyWith(
-    // 只回写本次会话内的清晰度/弹幕/画面比例，不覆盖设置页的默认倍速。
+    // 倍速与清晰度/弹幕/画面比例一起回写，实现换集沿用当前倍速。
+    speed: _speed,
     quality: _quality,
     danmaku: _danmakuEnabled,
     videoFit: _videoFit,
@@ -477,6 +487,124 @@ class PlaybackSession extends ChangeNotifier {
     unawaited(player.pause());
     unawaited(saveProgress());
   }
+
+  void _resetSkipEpisodeState() {
+    _appliedIntroSeconds = 0;
+    _outroArmed = false;
+    _outroSkipped = false;
+  }
+
+  void _syncOutroStateAfterRangeChange() {
+    final trigger = outroTriggerSeconds(
+      introSeconds: _skipRange.introSeconds,
+      outroSeconds: _skipRange.outroSeconds,
+      durationSeconds: player.state.duration.inSeconds,
+    );
+    if (trigger == null) {
+      _outroArmed = false;
+      _outroSkipped = false;
+    } else if (currentPosition < trigger - 1) {
+      _outroArmed = true;
+      _outroSkipped = false;
+    } else {
+      _outroArmed = false;
+    }
+  }
+
+  /// 片头过长导致本集几乎没有正片时，回到片头正常播放，避免整集被跳过。
+  void _guardAppliedIntro() {
+    if (_closed ||
+        !ready ||
+        _openedIndex != _index ||
+        _appliedIntroSeconds <= 0) {
+      return;
+    }
+    final duration = player.state.duration;
+    if (duration <= Duration.zero) return;
+    if (duration.inSeconds <=
+        _appliedIntroSeconds + dramaSkipIntroTailGuardSeconds) {
+      _appliedIntroSeconds = 0;
+      unawaited(seekTo(Duration.zero));
+    }
+  }
+
+  void _checkOutroSkip(Duration position) {
+    if (_closed ||
+        !ready ||
+        _openedIndex != _index ||
+        !_playIntent ||
+        player.state.buffering ||
+        player.state.completed ||
+        _outroSkipped ||
+        _skipRange.outroSeconds <= 0) {
+      return;
+    }
+    final duration = player.state.duration;
+    if (duration <= Duration.zero) return;
+    final trigger = outroTriggerSeconds(
+      introSeconds: _skipRange.introSeconds,
+      outroSeconds: _skipRange.outroSeconds,
+      durationSeconds: duration.inSeconds,
+    );
+    if (trigger == null) return;
+    final posSec = position.inMilliseconds / 1000.0;
+    if (posSec < trigger - 1) {
+      _outroArmed = true;
+      return;
+    }
+    if (!_outroArmed || posSec < trigger) return;
+    _outroSkipped = true;
+    if (!_foreground ||
+        !store.playbackPreferences.autoAdvance ||
+        _sleepAtEpisodeEnd ||
+        (!hasNext && detail.nextSeason == null)) {
+      return;
+    }
+    if (hasNext) {
+      unawaited(play(_index + 1));
+    } else {
+      unawaited(_playNextSeason());
+    }
+  }
+
+  int captureIntroSeconds() =>
+      player.state.position.inSeconds.clamp(0, dramaSkipMaxSeconds);
+
+  int? captureOutroSeconds() {
+    final duration = player.state.duration;
+    if (duration <= Duration.zero) return null;
+    return (duration - player.state.position).inSeconds
+        .clamp(0, dramaSkipMaxSeconds);
+  }
+
+  Future<void> setSkipRange(DramaSkipRange next) async {
+    if (!_usable) throw StateError('当前用户已变更，请重试');
+    final normalized = next.normalized();
+    if (normalized == _skipRange) return;
+    final previous = _skipRange;
+    _skipRange = normalized;
+    _syncOutroStateAfterRangeChange();
+    _notify();
+    try {
+      await store.setDramaSkip(detail.drama.id, normalized);
+      if (!_usable) throw StateError('当前用户已变更，请重试');
+    } catch (_) {
+      if (_usable && _skipRange == normalized) {
+        _skipRange = previous;
+        _syncOutroStateAfterRangeChange();
+        _notify();
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> setIntroSeconds(int seconds) =>
+      setSkipRange(_skipRange.copyWith(introSeconds: seconds));
+
+  Future<void> setOutroSeconds(int seconds) =>
+      setSkipRange(_skipRange.copyWith(outroSeconds: seconds));
+
+  Future<void> clearSkipRange() => setSkipRange(DramaSkipRange.none);
 
   void syncSeasons(List<DramaSeason> seasons) {
     if (_closed ||
@@ -778,16 +906,25 @@ class PlaybackSession extends ChangeNotifier {
     double position = 0,
     PlaybackRecoveryAction? recovery,
     bool playWhenReady = true,
+    bool applyIntro = true,
   }) async {
     if (!_usable || index < 0 || index >= detail.episodes.length) return;
-    // 换到另一个视频（换集 / 换季）时不沿用上一个视频调过的倍速，回到设置里的默认倍速。
-    // 同一集重载（切备用线路 recovery、重新 seek）保持当前倍速。
-    if (_openedIndex != index) _speed = store.playbackPreferences.speed;
+    // 倍速已在 setSpeed 时同步写回默认倍速，换集/换季直接沿用，不再重置。
     endBoost();
     _staleAudio = false;
     if (index != _index) _online = false;
+    final skipIntro =
+        applyIntro &&
+        recovery == null &&
+        position <= 0 &&
+        _skipRange.introSeconds > 0;
+    final introSeconds = skipIntro ? _skipRange.introSeconds : 0;
+    final effectivePosition = skipIntro ? introSeconds.toDouble() : position;
+    _resetSkipEpisodeState();
+    _appliedIntroSeconds = introSeconds;
     if (recovery == null &&
         position == 0 &&
+        introSeconds == 0 &&
         _standbyOpen &&
         _standbyIndex == index &&
         !_online) {
@@ -814,8 +951,8 @@ class PlaybackSession extends ChangeNotifier {
       _recovery.reset();
       _playIntent = playWhenReady;
     }
-    _resumePosition = position;
-    _openedAt = position;
+    _resumePosition = effectivePosition;
+    _openedAt = effectivePosition;
     _positionAdvanced = false;
     _painted = false;
     _index = index;
@@ -887,9 +1024,9 @@ class PlaybackSession extends ChangeNotifier {
         _notify();
         danmaku.setPlan(plan);
         _syncDanmaku();
-        // 记忆续播：带超时的二次 seek；失败/超时就留在本集开头继续播。
-        if (position > 0 && !plan.local) {
-          unawaited(_resumeSeek(position, ticket));
+        // 记忆续播 / 跳过片头：带超时的二次 seek；失败/超时就留在本集开头继续播。
+        if (effectivePosition > 0 && !plan.local) {
+          unawaited(_resumeSeek(effectivePosition, ticket));
         }
       });
     } catch (error) {
@@ -1153,6 +1290,18 @@ class PlaybackSession extends ChangeNotifier {
 
   Future<bool> seekTo(Duration target) async {
     if (!_usable || !ready) return false;
+    // 手动拖到片尾触发点之后时，本次不再自动跳过片尾，避免正在回看片尾被切走。
+    final duration = player.state.duration;
+    if (duration > Duration.zero && _skipRange.outroSeconds > 0) {
+      final trigger = outroTriggerSeconds(
+        introSeconds: _skipRange.introSeconds,
+        outroSeconds: _skipRange.outroSeconds,
+        durationSeconds: duration.inSeconds,
+      );
+      if (trigger != null && target.inSeconds >= trigger) {
+        _outroArmed = false;
+      }
+    }
     final ticket = ++_seekSequence;
     final generation = _generation;
     danmaku.beginSeek();
@@ -1278,12 +1427,24 @@ class PlaybackSession extends ChangeNotifier {
     if (!_usable) throw StateError('当前用户已变更');
   }
 
-  /// 倍速只在当前视频内生效，刻意不写盘：换视频 / 下次打开都回到 1.0x。
+  /// 倍速写回默认播放偏好：换集、换季与下次打开都沿用当前倍速，
+  /// 避免看短剧时每切一集都要重新调一次。
   Future<void> setSpeed(double value) async {
     if (value == _speed) return;
+    final previous = _speed;
     _speed = value;
     _notify();
     if (!_boosting) await _setRate(value);
+    try {
+      await _savePreferences(_preferences);
+    } catch (_) {
+      // 写盘失败只回滚倍速，不影响当前播放，也不让 UI 层未等待的调用抛出。
+      if (_speed == value) {
+        _speed = previous;
+        _notify();
+        if (!_boosting) await _setRate(_speed);
+      }
+    }
   }
 
   Future<void> setVideoFit(VideoFit value) async {
