@@ -175,7 +175,8 @@ class _SourcesViewState extends State<SourcesView> {
     children: [
       SettingsTile(
         icon: Icons.speed_rounded,
-                  glyph: SettingsHubGlyph.speed,
+        glyph: SettingsHubGlyph.speed,
+        iconColor: SettingsHubTint.blue,
         title: _testing ? '正在测源…' : '站源测速',
         subtitle: _testing
             ? '正在请求各站源的分类接口'
