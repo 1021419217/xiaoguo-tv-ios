@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../drama_skip_range.dart';
 import '../../playback_session.dart';
@@ -14,8 +13,6 @@ String skipRangeSummary(DramaSkipRange range) {
   }
   return '片尾 ${formatSkipClock(range.outroSeconds)}';
 }
-
-const _skipChoices = [0, 5, 10, 15, 20, 30, 45, 60];
 
 class SkipSettingsPanel extends StatelessWidget {
   const SkipSettingsPanel({
@@ -59,8 +56,14 @@ class SkipSettingsPanel extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 14,
+          spacing: 12,
           children: [
+            _SkipRangeBar(
+              durationSeconds: durationSec,
+              introSeconds: range.introSeconds,
+              outroSeconds: range.outroSeconds,
+              onChanged: (next) => _apply(() => session.setSkipRange(next)),
+            ),
             _SkipSection(
               icon: Icons.first_page_rounded,
               title: '跳过片头',
@@ -75,8 +78,6 @@ class SkipSettingsPanel extends StatelessWidget {
                   ? '设为当前 ${formatSkipClock(currentIntro)}'
                   : '设为当前',
               canCapture: session.ready,
-              onSelect: (seconds) =>
-                  _apply(() => session.setIntroSeconds(seconds)),
               onStep: (delta) => _apply(
                 () => session.setIntroSeconds(range.introSeconds + delta),
               ),
@@ -98,8 +99,6 @@ class SkipSettingsPanel extends StatelessWidget {
                   ? '设为当前 ${formatSkipClock(currentOutro)}'
                   : '设为当前',
               canCapture: session.ready && currentOutro != null,
-              onSelect: (seconds) =>
-                  _apply(() => session.setOutroSeconds(seconds)),
               onStep: (delta) => _apply(
                 () => session.setOutroSeconds(range.outroSeconds + delta),
               ),
@@ -133,6 +132,198 @@ class SkipSettingsPanel extends StatelessWidget {
   );
 }
 
+enum _SkipHandle { intro, outro }
+
+class _SkipRangeBar extends StatefulWidget {
+  const _SkipRangeBar({
+    required this.durationSeconds,
+    required this.introSeconds,
+    required this.outroSeconds,
+    required this.onChanged,
+  });
+
+  final int durationSeconds;
+  final int introSeconds;
+  final int outroSeconds;
+  final ValueChanged<DramaSkipRange> onChanged;
+
+  @override
+  State<_SkipRangeBar> createState() => _SkipRangeBarState();
+}
+
+class _SkipRangeBarState extends State<_SkipRangeBar> {
+  _SkipHandle? _active;
+  int _dragIntro = 0;
+  int _dragOutro = 0;
+
+  int get _maxSum => widget.durationSeconds -
+      dramaSkipIntroTailGuardSeconds -
+      dramaSkipMinContentSeconds;
+
+  void _begin(Offset local, double width) {
+    if (width <= 0 || _maxSum < 0) return;
+    final duration = widget.durationSeconds;
+    final introX = widget.introSeconds / duration * width;
+    final outroX = (duration - widget.outroSeconds) / duration * width;
+    final handle = (local.dx - introX).abs() <= (local.dx - outroX).abs()
+        ? _SkipHandle.intro
+        : _SkipHandle.outro;
+    _active = handle;
+    _dragIntro = widget.introSeconds;
+    _dragOutro = widget.outroSeconds;
+    _move(local, width);
+  }
+
+  void _move(Offset local, double width) {
+    final active = _active;
+    final duration = widget.durationSeconds;
+    if (active == null || width <= 0 || duration <= 0 || _maxSum < 0) return;
+    final sec = (local.dx / width * duration).round().clamp(0, duration);
+    setState(() {
+      if (active == _SkipHandle.intro) {
+        final maxIntro = (_maxSum - _dragOutro).clamp(0, duration);
+        _dragIntro = sec.clamp(0, maxIntro);
+      } else {
+        final maxOutro = (_maxSum - _dragIntro).clamp(0, duration);
+        _dragOutro = (duration - sec).clamp(0, maxOutro);
+      }
+    });
+  }
+
+  void _commit() {
+    final active = _active;
+    if (active == null) return;
+    _active = null;
+    widget.onChanged(DramaSkipRange(
+      introSeconds: _dragIntro,
+      outroSeconds: _dragOutro,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final duration = widget.durationSeconds;
+    final enabled = duration > 0 && _maxSum > 0;
+    final intro = _active == _SkipHandle.intro ? _dragIntro : widget.introSeconds;
+    final outro = _active == _SkipHandle.outro ? _dragOutro : widget.outroSeconds;
+    final introFrac = enabled ? (intro / duration).clamp(0.0, 1.0) : 0.0;
+    final outroStartFrac = enabled
+        ? ((duration - outro) / duration).clamp(0.0, 1.0)
+        : 1.0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 6,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.tune_rounded, size: 17, color: colors.primary),
+            const SizedBox(width: 6),
+            Text('拖动选择区间', style: theme.textTheme.titleSmall),
+            const Spacer(),
+            Text(
+              enabled ? formatSkipClock(duration) : '等待加载',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: colors.onSurfaceVariant,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapDown: enabled ? (d) => _begin(d.localPosition, width) : null,
+              onTapUp: enabled ? (_) => _commit() : null,
+              onPanStart: enabled ? (d) => _begin(d.localPosition, width) : null,
+              onPanUpdate: enabled ? (d) => _move(d.localPosition, width) : null,
+              onPanEnd: enabled ? (_) => _commit() : null,
+              onPanCancel: enabled ? _commit : null,
+              child: SizedBox(
+                height: 44,
+                child: Stack(
+                  alignment: Alignment.centerLeft,
+                  children: [
+                    Positioned.fill(
+                      child: Center(
+                        child: Container(
+                          height: 10,
+                          decoration: BoxDecoration(
+                            color: colors.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (introFrac > 0)
+                      Positioned(
+                        left: 0,
+                        width: introFrac * width,
+                        child: Center(
+                          child: Container(
+                            height: 10,
+                            decoration: BoxDecoration(
+                              color: colors.primary,
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (outroStartFrac < 1)
+                      Positioned(
+                        left: outroStartFrac * width,
+                        width: (1 - outroStartFrac) * width,
+                        child: Center(
+                          child: Container(
+                            height: 10,
+                            decoration: BoxDecoration(
+                              color: colors.primary,
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (enabled) ...[
+                      _handle(introFrac * width, colors),
+                      _handle(outroStartFrac * width, colors),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+        Text(
+          enabled
+              ? '片头 ${formatSkipClock(intro)} · 拖左柄　｜　片尾 ${formatSkipClock(outro)} · 拖右柄'
+              : '开始播放后可直接在进度条上拖选片头片尾',
+          style: TextStyle(
+            fontSize: 12,
+            color: colors.onSurfaceVariant,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _handle(double x, ColorScheme colors) => Positioned(
+    left: x - 6,
+    child: Container(
+      width: 12,
+      height: 28,
+      decoration: BoxDecoration(
+        color: colors.primary,
+        border: Border.all(color: colors.surface, width: 2),
+        borderRadius: BorderRadius.circular(6),
+      ),
+    ),
+  );
+}
+
 class _SkipSection extends StatelessWidget {
   const _SkipSection({
     required this.icon,
@@ -142,7 +333,6 @@ class _SkipSection extends StatelessWidget {
     required this.warning,
     required this.captureLabel,
     required this.canCapture,
-    required this.onSelect,
     required this.onStep,
     required this.onCapture,
   });
@@ -154,47 +344,8 @@ class _SkipSection extends StatelessWidget {
   final bool warning;
   final String captureLabel;
   final bool canCapture;
-  final ValueChanged<int> onSelect;
   final ValueChanged<int> onStep;
   final VoidCallback onCapture;
-
-  Future<void> _askCustomSeconds(BuildContext context) async {
-    final controller = TextEditingController(
-      text: seconds > 0 ? '$seconds' : '',
-    );
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('$title · 自定义秒数'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: InputDecoration(
-            labelText: '秒数',
-            suffixText: '秒',
-            helperText: '可输入 0～$dramaSkipMaxSeconds 的任意整数',
-          ),
-          onSubmitted: (_) => Navigator.pop(dialogContext, true),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('确定'),
-          ),
-        ],
-      ),
-    );
-    final parsed = int.tryParse(controller.text.trim());
-    controller.dispose();
-    if (confirmed != true || parsed == null) return;
-    onSelect(parsed.clamp(0, dramaSkipMaxSeconds));
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -218,16 +369,6 @@ class _SkipSection extends StatelessWidget {
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
-            _SmallButton(
-              label: '−5秒',
-              onPressed: seconds > 0 ? () => onStep(-5) : null,
-            ),
-            _SmallButton(
-              label: '+5秒',
-              onPressed: seconds < dramaSkipMaxSeconds
-                  ? () => onStep(5)
-                  : null,
-            ),
           ],
         ),
         Text(
@@ -241,20 +382,18 @@ class _SkipSection extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final choice in _skipChoices)
-              _SkipChoice(
-                label: choice == 0 ? '关闭' : '$choice秒',
-                selected: seconds == choice,
-                onSelected: () => onSelect(choice),
-              ),
             _SkipChoice(
-              label: '自定义',
-              selected: false,
-              onSelected: () => _askCustomSeconds(context),
+              label: '−1秒',
+              onSelected: seconds > 0 ? () => onStep(-1) : null,
+            ),
+            _SkipChoice(
+              label: '+1秒',
+              onSelected: seconds < dramaSkipMaxSeconds
+                  ? () => onStep(1)
+                  : null,
             ),
             _SkipChoice(
               label: captureLabel,
-              selected: false,
               onSelected: canCapture ? onCapture : null,
             ),
           ],
@@ -267,12 +406,10 @@ class _SkipSection extends StatelessWidget {
 class _SkipChoice extends StatelessWidget {
   const _SkipChoice({
     required this.label,
-    required this.selected,
     required this.onSelected,
   });
 
   final String label;
-  final bool selected;
   final VoidCallback? onSelected;
 
   @override
@@ -280,11 +417,10 @@ class _SkipChoice extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return Semantics(
-      selected: selected,
       button: true,
       enabled: onSelected != null,
       child: Material(
-        color: selected ? colors.primary : colors.surfaceContainerHighest,
+        color: colors.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(12),
         clipBehavior: Clip.antiAlias,
         animationDuration: Duration.zero,
@@ -297,38 +433,14 @@ class _SkipChoice extends StatelessWidget {
             child: Text(
               label,
               style: theme.textTheme.labelMedium?.copyWith(
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? colors.onPrimary : colors.onSurface,
+                fontWeight: FontWeight.w500,
+                color: colors.onSurface,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ),
         ),
       ),
-    );
-  }
-}
-
-class _SmallButton extends StatelessWidget {
-  const _SmallButton({required this.label, required this.onPressed});
-
-  final String label;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return TextButton(
-      onPressed: onPressed,
-      style: TextButton.styleFrom(
-        visualDensity: VisualDensity.compact,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        minimumSize: const Size(0, 28),
-        textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-        foregroundColor: colors.primary,
-      ),
-      child: Text(label),
     );
   }
 }
