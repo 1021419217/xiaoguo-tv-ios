@@ -1130,10 +1130,14 @@ class PlaybackProgressBuilder extends StatefulWidget {
     required this.player,
     required this.builder,
     this.active = true,
+    this.listenBuffer = true,
+    this.minInterval = Duration.zero,
   });
   final Player player;
   final WidgetBuilder builder;
   final bool active;
+  final bool listenBuffer;
+  final Duration minInterval;
 
   @override
   State<PlaybackProgressBuilder> createState() =>
@@ -1142,6 +1146,7 @@ class PlaybackProgressBuilder extends StatefulWidget {
 
 class _PlaybackProgressBuilderState extends State<PlaybackProgressBuilder> {
   final List<StreamSubscription<Duration>> _subscriptions = [];
+  final Stopwatch _throttle = Stopwatch();
 
   @override
   void initState() {
@@ -1153,7 +1158,9 @@ class _PlaybackProgressBuilderState extends State<PlaybackProgressBuilder> {
   void didUpdateWidget(PlaybackProgressBuilder oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.player, widget.player) ||
-        oldWidget.active != widget.active) {
+        oldWidget.active != widget.active ||
+        oldWidget.listenBuffer != widget.listenBuffer ||
+        oldWidget.minInterval != widget.minInterval) {
       _listen();
     }
   }
@@ -1168,16 +1175,28 @@ class _PlaybackProgressBuilderState extends State<PlaybackProgressBuilder> {
     _cancel();
     if (!widget.active) return;
     final stream = widget.player.stream;
-    for (final changes in [stream.position, stream.buffer]) {
-      _subscriptions.add(
-        changes.listen((_) {
-          if (mounted) setState(() {});
-        }),
-      );
+    final streams = [stream.position, if (widget.listenBuffer) stream.buffer];
+    for (final changes in streams) {
+      _subscriptions.add(changes.listen(_onProgress));
     }
   }
 
+  void _onProgress(Duration _) {
+    if (!mounted) return;
+    final interval = widget.minInterval;
+    if (interval > Duration.zero) {
+      if (_throttle.isRunning && _throttle.elapsed < interval) return;
+      _throttle
+        ..reset()
+        ..start();
+    }
+    setState(() {});
+  }
+
   void _cancel() {
+    _throttle
+      ..stop()
+      ..reset();
     for (final subscription in _subscriptions) {
       unawaited(subscription.cancel());
     }
