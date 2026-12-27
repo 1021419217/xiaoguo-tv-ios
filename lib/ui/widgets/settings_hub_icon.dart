@@ -108,7 +108,6 @@ class SettingsHubIcon extends StatelessWidget {
                 image: DecorationImage(
                   image: AssetImage('assets/settings_icon_gradient.png'),
                   fit: BoxFit.fill,
-                  blendMode: BlendMode.plus,
                 ),
               ),
             ),
@@ -117,7 +116,6 @@ class SettingsHubIcon extends StatelessWidget {
                 image: DecorationImage(
                   image: AssetImage('assets/settings_icon_backdrop.png'),
                   fit: BoxFit.fill,
-                  blendMode: BlendMode.overlay,
                 ),
               ),
             ),
