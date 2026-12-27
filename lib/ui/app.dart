@@ -50,7 +50,7 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
   int? _profileEpoch;
   var _television = false;
   var _phone = false;
-  (Color, bool, bool)? _themeKey;
+  (Color, Color?, bool, bool)? _themeKey;
   CoverBlur? _coverBlur;
   late (ThemeData, ThemeData) _themes;
 
@@ -251,19 +251,26 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
           : CoverBlur.off;
     }
     final coverBlur = _coverBlur ?? CoverBlur.off;
-    // 按用户要求移除系统取色/预设色板：主题固定用默认暖橙种子色，
-    // 界面保持默认的高斯模糊 + 玻璃态，不再随系统或用户选色变化。
-    final seed = Color(ThemeColor.orange.seed);
+    // 重点色：默认素白（accent 为 null，保持中性黑玻璃）；用户在
+    // 外观 → 重点色 里选了预设或自定义色后，由它驱动强调色一组。
+    final accent = store?.accentColor;
+    final seed = accent ?? Color(ThemeColor.orange.seed);
     final pureBlack = store?.pureBlack ?? false;
-    if ((seed, television, pureBlack) != _themeKey) {
-      _themeKey = (seed, television, pureBlack);
+    if ((seed, accent, television, pureBlack) != _themeKey) {
+      _themeKey = (seed, accent, television, pureBlack);
       _themes = (
-        AppTheme.build(seed, Brightness.light, television: television),
+        AppTheme.build(
+          seed,
+          Brightness.light,
+          television: television,
+          accent: accent,
+        ),
         AppTheme.build(
           seed,
           Brightness.dark,
           television: television,
           pureBlack: pureBlack,
+          accent: accent,
         ),
       );
     }

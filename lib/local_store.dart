@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -563,6 +564,29 @@ class LocalStore extends ChangeNotifier {
   bool get followSystemColor => _flag('followSystemColor', true);
   ThemeColor get themeColor =>
       ThemeColor.byName(_settings['themeColor']) ?? ThemeColor.orange;
+
+  /// 重点色模式：neutral = 素白（默认中性黑玻璃），custom = 自定义色，
+  /// 其余是 ThemeColor.name（预设六色）。
+  String get accentMode {
+    final value = _settings['accentMode'];
+    if (value == 'neutral' || value == 'custom') return value as String;
+    if (value is String && ThemeColor.byName(value) != null) return value;
+    return 'neutral';
+  }
+
+  int? get accentCustom {
+    final value = _settings['accentCustom'];
+    return value is int ? value : null;
+  }
+
+  /// 当前生效的重点色；null = 素白（不染色，保持默认中性黑玻璃）。
+  Color? get accentColor {
+    if (accentMode == 'custom') {
+      return Color(accentCustom ?? ThemeColor.orange.seed);
+    }
+    if (accentMode == 'neutral') return null;
+    return Color((ThemeColor.byName(accentMode) ?? ThemeColor.orange).seed);
+  }
   bool get sideBarExpanded => preferences.getBool('sideBarExpanded') ?? true;
   bool get playerWide => preferences.getBool('playerWide') ?? false;
   double get playerVolume => preferences.getDouble('playerVolume') ?? 100;
@@ -762,6 +786,19 @@ class LocalStore extends ChangeNotifier {
       _setting('followSystemColor', value);
   Future<void> setThemeColor(ThemeColor value) =>
       _setting('themeColor', value.name);
+  Future<void> setAccentMode(String mode) async {
+    if (mode != 'neutral' &&
+        mode != 'custom' &&
+        ThemeColor.byName(mode) == null) {
+      return;
+    }
+    await _setting('accentMode', mode);
+  }
+
+  Future<void> setAccentCustom(int argb) async {
+    await _setting('accentCustom', argb);
+    await _setting('accentMode', 'custom');
+  }
   Future<void> setSideBarExpanded(bool value) => _queue(() async {
     await preferences.setBool('sideBarExpanded', value);
     _notify();
@@ -1262,6 +1299,8 @@ class LocalStore extends ChangeNotifier {
       'themeMode': themeMode,
       'followSystemColor': followSystemColor,
       'themeColor': themeColor.name,
+      'accentMode': accentMode,
+      if (accentCustom != null) 'accentCustom': accentCustom,
       'pureBlack': pureBlack,
       'longPressFollow': longPressFollow,
       'blurCoversButton': blurCoversButton,
@@ -1303,6 +1342,17 @@ class LocalStore extends ChangeNotifier {
         data.containsKey('themeColor') &&
             ThemeColor.byName(data['themeColor']) == null) {
       throw const FormatException('备份主题色设置无效');
+    }
+    if (data.containsKey('accentMode')) {
+      final mode = data['accentMode'];
+      if (mode != 'neutral' &&
+          mode != 'custom' &&
+          ThemeColor.byName(mode) == null) {
+        throw const FormatException('备份重点色设置无效');
+      }
+    }
+    if (data.containsKey('accentCustom') && data['accentCustom'] is! int) {
+      throw const FormatException('备份重点色设置无效');
     }
     if (data.containsKey('blurCoversLaunch') &&
         !coverBlurLaunchModes.containsKey(data['blurCoversLaunch'])) {
@@ -1416,6 +1466,12 @@ class LocalStore extends ChangeNotifier {
           'followSystemColor': follow,
         if (ThemeColor.byName(data['themeColor']) case final color?)
           'themeColor': color.name,
+        if (data['accentMode'] case final String mode
+            when mode == 'neutral' ||
+                mode == 'custom' ||
+                ThemeColor.byName(mode) != null)
+          'accentMode': mode,
+        if (data['accentCustom'] case final int argb) 'accentCustom': argb,
         for (final key in _backupFlags)
           if (data[key] case final bool value) key: value,
         if (data['sourceSwitches'] case final Map switches)

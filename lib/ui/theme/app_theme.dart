@@ -54,6 +54,7 @@ abstract final class AppTheme {
     Brightness brightness, {
     required bool television,
     bool pureBlack = false,
+    Color? accent,
   }) {
     final base = ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
     final dark = brightness == Brightness.dark;
@@ -74,15 +75,19 @@ abstract final class AppTheme {
             surfaceContainerHighest: const Color(0xFF2A2A2E),
             surfaceDim: const Color(0xFF000000),
             surfaceBright: const Color(0xFF303036),
-            // 中性高光：primary 不再跟随种子色。否则深色 + 紫主题下，
-            // 所有按钮、选中态、边框、进度条都会染成紫色，和磨砂玻璃界面割裂。
-            primary: const Color(0xFFF2F2F5),
-            onPrimary: const Color(0xFF111114),
-            primaryFixedDim: const Color(0xFFFFFFFF),
-            // 选中态的填充同理：M3 默认拿种子色做 container，选集格子、
-            // 分类胶囊、用户卡片都会整块发紫。这里统一成白色轻薄高光。
-            primaryContainer: Colors.white.withValues(alpha: 0.18),
-            onPrimaryContainer: Colors.white,
+            // 默认素白（不染色，保持中性黑玻璃）；用户选了重点色（预设或自定义）
+            // 时，primary 一组由该色驱动：开关/进度条/选中态/主按钮都跟着变。
+            primary: accent ?? const Color(0xFFF2F2F5),
+            onPrimary: accent == null
+                ? const Color(0xFF111114)
+                : (accent.computeLuminance() > 0.62
+                      ? Colors.black
+                      : Colors.white),
+            primaryFixedDim: accent ?? const Color(0xFFFFFFFF),
+            primaryContainer: accent == null
+                ? Colors.white.withValues(alpha: 0.18)
+                : accent.withValues(alpha: 0.24),
+            onPrimaryContainer: accent == null ? Colors.white : accent,
             secondaryContainer: Colors.white.withValues(alpha: 0.14),
             onSecondaryContainer: Colors.white,
             tertiaryContainer: Colors.white.withValues(alpha: 0.14),
@@ -95,12 +100,20 @@ abstract final class AppTheme {
             surfaceContainer: const Color(0xFFECEAEF),
             surfaceContainerHigh: const Color(0xFFE6E4EA),
             surfaceContainerHighest: const Color(0xFFE0DEE5),
-            // 浅色下同样走中性深灰，而不是种子色。
-            primary: const Color(0xFF1C1C1E),
-            onPrimary: Colors.white,
-            primaryFixedDim: const Color(0xFF1C1C1E),
-            primaryContainer: Colors.black.withValues(alpha: 0.10),
-            onPrimaryContainer: const Color(0xFF1C1C1E),
+            // 浅色下默认走中性深灰；选了重点色时同样由该色驱动。
+            primary: accent ?? const Color(0xFF1C1C1E),
+            onPrimary: accent == null
+                ? Colors.white
+                : (accent.computeLuminance() > 0.62
+                      ? Colors.black
+                      : Colors.white),
+            primaryFixedDim: accent ?? const Color(0xFF1C1C1E),
+            primaryContainer: accent == null
+                ? Colors.black.withValues(alpha: 0.10)
+                : accent.withValues(alpha: 0.18),
+            onPrimaryContainer: accent == null
+                ? const Color(0xFF1C1C1E)
+                : accent,
             secondaryContainer: Colors.black.withValues(alpha: 0.08),
             onSecondaryContainer: const Color(0xFF1C1C1E),
             tertiaryContainer: Colors.black.withValues(alpha: 0.08),
@@ -182,11 +195,11 @@ abstract final class AppTheme {
         space: 1,
         thickness: 1,
       ),
-      // 分段标签栏（下载页等）也走黑白反色，不用主题蓝。
+      // 分段标签栏（下载页等）：默认黑白反色；选了重点色时走重点色。
       tabBarTheme: TabBarThemeData(
-        labelColor: dark ? Colors.white : scheme.primary,
+        labelColor: accent ?? (dark ? Colors.white : scheme.primary),
         unselectedLabelColor: scheme.onSurfaceVariant,
-        indicatorColor: dark ? Colors.white : scheme.primary,
+        indicatorColor: accent ?? (dark ? Colors.white : scheme.primary),
         indicatorSize: TabBarIndicatorSize.label,
         dividerColor: Colors.transparent,
         labelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
@@ -223,12 +236,19 @@ abstract final class AppTheme {
           textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
         ),
       ),
-      // 开关同样走黑白反色：开启是白轨 + 深色圆点，关闭是极淡白轨 + 灰点。
-      // 默认 M3 会拿 primary（淡紫）当轨道，在纯黑玻璃界面里是一块突兀的彩色。
+      // 开关：默认走黑白反色（开启白轨+深色圆点，关闭极淡白轨+灰点）；
+      // 用户选了重点色时，开启轨道换成重点色、圆点按对比度取黑/白。
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
-          if (selected) return dark ? const Color(0xFF111114) : Colors.white;
+          if (selected) {
+            if (accent != null) {
+              return accent.computeLuminance() > 0.62
+                  ? Colors.black
+                  : Colors.white;
+            }
+            return dark ? const Color(0xFF111114) : Colors.white;
+          }
           return dark
               ? Colors.white.withValues(alpha: 0.55)
               : scheme.onSurfaceVariant;
@@ -236,6 +256,7 @@ abstract final class AppTheme {
         trackColor: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           if (selected) {
+            if (accent != null) return accent;
             return dark ? const Color(0xFFF2F2F5) : scheme.primary;
           }
           return dark
@@ -249,7 +270,7 @@ abstract final class AppTheme {
         }),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
-        color: dark ? Colors.white : scheme.primary,
+        color: accent ?? (dark ? Colors.white : scheme.primary),
         linearTrackColor: Colors.white.withValues(alpha: 0.22),
       ),
       listTileTheme: ListTileThemeData(

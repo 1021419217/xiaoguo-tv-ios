@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../local_store.dart';
 import '../app_scope.dart';
 import '../widgets/group_card.dart';
+import 'accent_color_picker.dart';
 import 'settings_rows.dart';
 
 const themeModes = {'light': '浅色', 'dark': '深色', 'system': '跟随系统'};
@@ -52,6 +53,12 @@ class AppearanceSettings extends StatelessWidget {
                   );
                 }
               },
+            ),
+            const Divider(indent: 16, endIndent: 16),
+            SettingsTile(
+              title: '重点色',
+              subtitle: accentColorLabel(store),
+              onTap: () => showAccentColorSheet(context, store),
             ),
             const Divider(indent: 16, endIndent: 16),
             SwitchTile(
