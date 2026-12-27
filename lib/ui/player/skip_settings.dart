@@ -283,15 +283,22 @@ class SkipSettingsList extends StatelessWidget {
   final ValueChanged<String>? onFeedback;
 
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-    children: [
-      SkipSettingsPanel(
-        session: session,
-        onFailure: onFailure,
-        onFeedback: onFeedback,
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.topCenter,
+      child: SizedBox(
+        width: constraints.maxWidth,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+          child: SkipSettingsPanel(
+            session: session,
+            onFailure: onFailure,
+            onFeedback: onFeedback,
+          ),
+        ),
       ),
-    ],
+    ),
   );
 }
 
@@ -375,7 +382,7 @@ class _SkipSettingsPanelState extends State<SkipSettingsPanel> {
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: overlay ? 8 : 10,
+          spacing: 8,
           children: [
             _TimelinePreview(
               range: range,
@@ -558,7 +565,7 @@ class _TimelinePreview extends StatelessWidget {
     return Container(
       padding: cardColor == null
           ? const EdgeInsets.fromLTRB(8, 6, 8, 0)
-          : const EdgeInsets.fromLTRB(12, 8, 12, 8),
+          : const EdgeInsets.fromLTRB(12, 6, 12, 8),
       decoration: ShapeDecoration(
         color: cardColor,
         shape: smoothShape(AppRadius.control),
@@ -568,11 +575,15 @@ class _TimelinePreview extends StatelessWidget {
         spacing: 4,
         children: [
           SizedBox(
-            height: 32,
+            height: 42,
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                Positioned.fill(
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 8,
+                  height: 12,
                   child: SkipTimelineBar(
                     range: range,
                     position: position,
@@ -776,7 +787,7 @@ class _SkipCard extends StatelessWidget {
     if (desktopMenu) return _desktopSection(colors);
     final active = seconds > 0;
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(8),
       decoration: ShapeDecoration(
         color: cardColor,
         shape: smoothShape(
@@ -788,7 +799,7 @@ class _SkipCard extends StatelessWidget {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 8,
+        spacing: 6,
         children: [
           Row(
             spacing: 8,
@@ -1182,6 +1193,8 @@ class _SkipRangeBarState extends State<_SkipRangeBar> {
         final outroX = enabled
             ? ((duration - outro) / duration).clamp(0.0, 1.0) * width
             : width;
+        final introActive = _active == _SkipHandle.intro;
+        final outroActive = _active == _SkipHandle.outro;
         return Listener(
           behavior: HitTestBehavior.opaque,
           onPointerDown: enabled
@@ -1195,15 +1208,25 @@ class _SkipRangeBarState extends State<_SkipRangeBar> {
               clipBehavior: Clip.none,
               children: [
                 if (enabled) ...[
+                  _connector(
+                    introX,
+                    colors.primary,
+                    active: introActive,
+                  ),
+                  _connector(
+                    outroX,
+                    colors.tertiary,
+                    active: outroActive,
+                  ),
                   _thumb(
                     x: introX,
                     color: colors.primary,
-                    active: _active == _SkipHandle.intro,
+                    active: introActive,
                   ),
                   _thumb(
                     x: outroX,
                     color: colors.tertiary,
-                    active: _active == _SkipHandle.outro,
+                    active: outroActive,
                   ),
                 ],
               ],
@@ -1214,15 +1237,31 @@ class _SkipRangeBarState extends State<_SkipRangeBar> {
     );
   }
 
+  /// 从细条底部连到拇指顶部的 2px 指针线，拇指放在条下方不遮挡轨道。
+  Widget _connector(double x, Color color, {required bool active}) =>
+      Positioned(
+        left: x - 1,
+        top: 17,
+        width: 2,
+        height: active ? 4 : 6,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: .9),
+            borderRadius: BorderRadius.circular(1),
+          ),
+        ),
+      );
+
   Widget _thumb({
     required double x,
     required Color color,
     required bool active,
   }) {
-    final size = active ? 22.0 : 16.0;
+    final size = active ? 20.0 : 16.0;
+    final top = active ? 21.0 : 23.0;
     return Positioned(
       left: x - size / 2,
-      top: (32 - size) / 2,
+      top: top,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 120),
         width: size,
