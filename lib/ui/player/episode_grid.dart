@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../models.dart';
 import '../theme/motion.dart';
+import '../theme/app_theme.dart';
 import '../widgets/cover_image.dart';
 
 const _cellHeight = 48.0;
