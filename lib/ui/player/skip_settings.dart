@@ -567,13 +567,31 @@ class _TimelinePreview extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 4,
         children: [
-          _SkipRangeBar(
-            durationSeconds: total,
-            introSeconds: range.introSeconds,
-            outroSeconds: range.outroSeconds,
-            onTarget: (_) {},
-            onPreview: onPreview,
-            onChanged: onChanged,
+          SizedBox(
+            height: 32,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  child: SkipTimelineBar(
+                    range: range,
+                    position: position,
+                    duration: duration,
+                    height: 6,
+                  ),
+                ),
+                Positioned.fill(
+                  child: _SkipRangeBar(
+                    durationSeconds: total,
+                    introSeconds: range.introSeconds,
+                    outroSeconds: range.outroSeconds,
+                    onTarget: (_) {},
+                    onPreview: onPreview,
+                    onChanged: onChanged,
+                  ),
+                ),
+              ],
+            ),
           ),
           Row(
             children: [
@@ -1091,7 +1109,8 @@ class _SkipRangeBarState extends State<_SkipRangeBar> {
   int _dragOutro = 0;
   double _width = 0;
 
-  int get _maxSum => widget.durationSeconds -
+  int get _maxSum =>
+      widget.durationSeconds -
       dramaSkipIntroTailGuardSeconds -
       dramaSkipMinContentSeconds;
 
@@ -1139,11 +1158,10 @@ class _SkipRangeBarState extends State<_SkipRangeBar> {
   void _commit() {
     final active = _active;
     if (active == null) return;
-    _active = null;
-    widget.onChanged(DramaSkipRange(
-      introSeconds: _dragIntro,
-      outroSeconds: _dragOutro,
-    ));
+    setState(() => _active = null);
+    widget.onChanged(
+      DramaSkipRange(introSeconds: _dragIntro, outroSeconds: _dragOutro),
+    );
   }
 
   @override
@@ -1151,15 +1169,19 @@ class _SkipRangeBarState extends State<_SkipRangeBar> {
     final colors = Theme.of(context).colorScheme;
     final duration = widget.durationSeconds;
     final enabled = duration > 0 && _maxSum > 0;
-    final intro = _active == _SkipHandle.intro ? _dragIntro : widget.introSeconds;
-    final outro = _active == _SkipHandle.outro ? _dragOutro : widget.outroSeconds;
-    final introFrac = enabled ? (intro / duration).clamp(0.0, 1.0) : 0.0;
-    final outroStartFrac = enabled
-        ? ((duration - outro) / duration).clamp(0.0, 1.0)
-        : 1.0;
+    final intro =
+        _active == _SkipHandle.intro ? _dragIntro : widget.introSeconds;
+    final outro =
+        _active == _SkipHandle.outro ? _dragOutro : widget.outroSeconds;
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
+        final introX = enabled
+            ? (intro / duration).clamp(0.0, 1.0) * width
+            : 0.0;
+        final outroX = enabled
+            ? ((duration - outro) / duration).clamp(0.0, 1.0) * width
+            : width;
         return Listener(
           behavior: HitTestBehavior.opaque,
           onPointerDown: enabled
@@ -1168,53 +1190,21 @@ class _SkipRangeBarState extends State<_SkipRangeBar> {
           onPointerMove: enabled ? (event) => _move(event.localPosition) : null,
           onPointerUp: enabled ? (_) => _commit() : null,
           onPointerCancel: enabled ? (_) => _commit() : null,
-          child: SizedBox(
-            height: 40,
+          child: SizedBox.expand(
             child: Stack(
-              alignment: Alignment.centerLeft,
+              clipBehavior: Clip.none,
               children: [
-                Positioned.fill(
-                  child: Center(
-                    child: Container(
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: colors.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                  ),
-                ),
-                if (introFrac > 0)
-                  Positioned(
-                    left: 0,
-                    width: introFrac * width,
-                    child: Center(
-                      child: Container(
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: colors.primary,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
-                    ),
-                  ),
-                if (outroStartFrac < 1)
-                  Positioned(
-                    left: outroStartFrac * width,
-                    width: (1 - outroStartFrac) * width,
-                    child: Center(
-                      child: Container(
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: colors.primary,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
-                    ),
-                  ),
                 if (enabled) ...[
-                  _handle(introFrac * width, colors),
-                  _handle(outroStartFrac * width, colors),
+                  _thumb(
+                    x: introX,
+                    color: colors.primary,
+                    active: _active == _SkipHandle.intro,
+                  ),
+                  _thumb(
+                    x: outroX,
+                    color: colors.tertiary,
+                    active: _active == _SkipHandle.outro,
+                  ),
                 ],
               ],
             ),
@@ -1224,16 +1214,32 @@ class _SkipRangeBarState extends State<_SkipRangeBar> {
     );
   }
 
-  Widget _handle(double x, ColorScheme colors) => Positioned(
-    left: x - 7,
-    child: Container(
-      width: 14,
-      height: 26,
-      decoration: BoxDecoration(
-        color: colors.primary,
-        border: Border.all(color: colors.surface, width: 2),
-        borderRadius: BorderRadius.circular(7),
+  Widget _thumb({
+    required double x,
+    required Color color,
+    required bool active,
+  }) {
+    final size = active ? 22.0 : 16.0;
+    return Positioned(
+      left: x - size / 2,
+      top: (32 - size) / 2,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          shape: BoxShape.circle,
+          border: Border.all(color: color, width: active ? 4 : 3),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x73000000),
+              blurRadius: 6,
+              offset: Offset(0, 1),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
