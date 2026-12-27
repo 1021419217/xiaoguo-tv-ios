@@ -1,5 +1,9 @@
 # 更新日志
 
+## 4.2.3+244
+
+- 跳过片头片尾面板优化：重置全部从屏幕底边移到顶部工具行右侧，做成好按的胶囊按钮；设为当前按钮缩短文案，片尾卡片标题不再被挤成省略号、按钮不再出界；内容垂直居中并留底部安全间距。
+
 ## 4.2.2+243
 
 - 设置图标最终版：Phosphor Fill 形状不动，每枚按真实图形 bbox 去掉自带留白、最大边统一占色块 60%（对齐 Telegram 截图实测 54%~68%），不再忽大忽小/留白一片；底色改为 iOS 系统色底 + Gradient(plusLighter) + Backdrop(overlay) 预合成的 90x90 成品底图（照搬 Telegram renderSettingsIcon 算法，绕开 Flutter DecorationImage 没有 blendMode 的编译问题）。

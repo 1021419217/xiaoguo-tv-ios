@@ -283,23 +283,31 @@ class SkipSettingsList extends StatelessWidget {
   final ValueChanged<String>? onFeedback;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) => FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: Alignment.topCenter,
-      child: SizedBox(
-        width: constraints.maxWidth,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-          child: SkipSettingsPanel(
-            session: session,
-            onFailure: onFailure,
-            onFeedback: onFeedback,
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+    return LayoutBuilder(
+      builder: (context, constraints) => FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.center,
+        child: SizedBox(
+          width: constraints.maxWidth,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              12,
+              0,
+              12,
+              10 + (bottomInset > 0 ? 8 : 0),
+            ),
+            child: SkipSettingsPanel(
+              session: session,
+              onFailure: onFailure,
+              onFeedback: onFeedback,
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class SkipSettingsPanel extends StatefulWidget {
@@ -372,8 +380,6 @@ class _SkipSettingsPanelState extends State<SkipSettingsPanel> {
             hasDuration && range.introSeconds > 0 && introEffective == 0;
         final outroIgnored =
             hasDuration && range.outroSeconds > 0 && outroTrigger == null;
-        final currentIntro = session.captureIntroSeconds();
-        final currentOutro = session.captureOutroSeconds();
         final cardColor = overlay
             ? Colors.white.withValues(alpha: .07)
             : colors.surfaceContainerHigh.withValues(alpha: .72);
@@ -384,6 +390,22 @@ class _SkipSettingsPanelState extends State<SkipSettingsPanel> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 8,
           children: [
+            if (!desktopMenu)
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _tr('仅对当前剧集生效'),
+                      style: TextStyle(fontSize: 12, color: muted),
+                    ),
+                  ),
+                  _ResetPill(
+                    enabled: range.enabled,
+                    onPressed: () =>
+                        _apply(session.clearSkipRange, _tr('已关闭跳过片头片尾')),
+                  ),
+                ],
+              ),
             _TimelinePreview(
               range: range,
               position: state.position,
@@ -417,9 +439,7 @@ class _SkipSettingsPanelState extends State<SkipSettingsPanel> {
                   ? _tr('每集从 {0} 开始播放', [formatSkipClock(range.introSeconds)])
                   : null,
               warning: introIgnored,
-              captureLabel: session.ready
-                  ? _tr('设为 {0}', [formatSkipClock(currentIntro)])
-                  : _tr('设为当前'),
+              captureLabel: _tr('设为当前'),
               canCapture: session.ready,
               cardColor: cardColor,
               onStep: (delta) => _apply(
@@ -454,9 +474,7 @@ class _SkipSettingsPanelState extends State<SkipSettingsPanel> {
                   ? _tr('按距结尾时长计算')
                   : null,
               warning: outroIgnored,
-              captureLabel: session.ready && currentOutro != null
-                  ? _tr('设为 {0}', [formatSkipClock(currentOutro)])
-                  : _tr('设为当前'),
+              captureLabel: _tr('设为当前'),
               canCapture: session.ready && hasDuration,
               cardColor: cardColor,
               onStep: (delta) => _apply(
@@ -477,43 +495,27 @@ class _SkipSettingsPanelState extends State<SkipSettingsPanel> {
               onClear: () =>
                   _apply(() => session.setOutroSeconds(0), _tr('已关闭跳过片尾')),
             ),
-            if (desktopMenu) divider,
-            Row(
-              children: [
-                if (desktopMenu) const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    _tr('仅对当前剧集生效'),
-                    style: TextStyle(fontSize: 12, color: muted),
+            if (desktopMenu) ...[
+              divider,
+              Row(
+                children: [
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _tr('仅对当前剧集生效'),
+                      style: TextStyle(fontSize: 12, color: muted),
+                    ),
                   ),
-                ),
-                if (desktopMenu)
                   TextButton(
                     style: _menuButtonStyle(colors.primary),
                     onPressed: range.enabled
                         ? () => _apply(session.clearSkipRange, _tr('已关闭跳过片头片尾'))
                         : null,
                     child: Text(_tr('重置全部')),
-                  )
-                else if (range.enabled)
-                  TextButton.icon(
-                    onPressed: () =>
-                        _apply(session.clearSkipRange, _tr('已关闭跳过片头片尾')),
-                    style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      minimumSize: const Size(0, 28),
-                      textStyle: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    icon: const Icon(Icons.restart_alt_rounded, size: 15),
-                    label: Text(_tr('重置全部')),
                   ),
-              ],
-            ),
+                ],
+              ),
+            ],
           ],
         );
       },
@@ -928,6 +930,47 @@ class _SkipCard extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ResetPill extends StatelessWidget {
+  const _ResetPill({required this.enabled, required this.onPressed});
+
+  final bool enabled;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final fg = enabled
+        ? colors.onSurface
+        : colors.onSurface.withValues(alpha: .32);
+    return Material(
+      color: colors.onSurface.withValues(alpha: enabled ? .10 : .05),
+      borderRadius: BorderRadius.circular(999),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: enabled ? onPressed : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 4,
+            children: [
+              Icon(Icons.restart_alt_rounded, size: 14, color: fg),
+              Text(
+                _tr('重置全部'),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: fg,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
