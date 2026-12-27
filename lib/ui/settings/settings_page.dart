@@ -22,23 +22,29 @@ import 'sources_view.dart';
 
 typedef _Subpage = ({String title, WidgetBuilder body});
 
-// 对齐「有个果」SettingsHubRow：外观 accent 橙 / 播放蓝 / 账号靛紫 / 存储绿。
-// 按语义绑定，不再按位置轮转，避免账号配成绿色、存储配成橙色。
-const _tintAccent = SettingsHubTint.warm;
+// 照 Telegram iOS 设置菜单的 iOS 系统色：外观橙 / 播放蓝 / 账号靛紫 / 存储绿，
+// 其余入口按语义用同族鲜亮色（历史紫、下载与代理天蓝、站源青、诊断红、关于灰）。
+const _tintAccent = SettingsHubTint.orange;
 const _tintBlue = SettingsHubTint.blue;
-const _tintIndigo = SettingsHubTint.indigo;
+const _tintIndigo = SettingsHubTint.violet;
 const _tintGreen = SettingsHubTint.green;
+const _tintPurple = SettingsHubTint.purple;
+const _tintLightBlue = SettingsHubTint.lightBlue;
+const _tintPinkViolet = SettingsHubTint.pinkViolet;
+const _tintRed = SettingsHubTint.red;
+const _tintGray = SettingsHubTint.gray;
+const _tintTeal = SettingsHubTint.teal;
 
 SettingsHubTint _tintOf(SettingsGroup group) => switch (group) {
       SettingsGroup.appearance => _tintAccent,
       SettingsGroup.playback => _tintBlue,
       SettingsGroup.users => _tintIndigo,
       SettingsGroup.storage => _tintGreen,
-      SettingsGroup.download => _tintBlue,
-      SettingsGroup.modules => _tintBlue,
-      SettingsGroup.proxy => _tintBlue,
-      SettingsGroup.about => _tintIndigo,
-      SettingsGroup.diagnostics => _tintAccent,
+      SettingsGroup.download => _tintLightBlue,
+      SettingsGroup.modules => _tintTeal,
+      SettingsGroup.proxy => _tintLightBlue,
+      SettingsGroup.about => _tintGray,
+      SettingsGroup.diagnostics => _tintRed,
     };
 
 void openUsers(BuildContext context, LocalStore store) => openPage<void>(
@@ -368,18 +374,14 @@ class _SettingsPageState extends State<SettingsPage> {
                   group != SettingsGroup.diagnostics)
                 group,
           ];
-          // 每 3 个分组一段，段名按内容归组（新增分组时只需补段名）。
-          const sections = ['界面与播放', '设备与数据', '账号与关于'];
+          // 每 3 个分组一张卡片，卡片之间只留空隙、不再写分类小标题，整体更干净。
+          const sectionSize = 3;
           return ListView(
             // 底部留出悬浮胶囊导航的空间，避免最后一项被遮住。
             // 顶部不再额外加留白：SafeArea 已经把状态栏与磨砂顶栏让出来了。
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
             children: [
               if (widget.historyPage != null || widget.downloadsPage != null) ...[
-                const SectionHeader(
-                  title: '内容',
-                  padding: EdgeInsets.fromLTRB(4, 2, 8, 6),
-                ),
                 GroupCard(
                   children: [
                     if (widget.historyPage != null)
@@ -387,7 +389,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         compact: true,
                         icon: Icons.history_rounded,
                         glyph: SettingsHubGlyph.history,
-                        iconColor: _tintIndigo,
+                        iconColor: _tintPurple,
                         title: '历史',
                         subtitle: '看过的剧集与播放进度',
                         onTap: () =>
@@ -398,7 +400,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         compact: true,
                         icon: Icons.download_rounded,
                         glyph: SettingsHubGlyph.download,
-                        iconColor: _tintBlue,
+                        iconColor: _tintLightBlue,
                         title: '下载管理',
                         subtitle: '下载中、已下载与合并任务',
                         onTap: () =>
@@ -406,19 +408,15 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
               ],
-              const SectionHeader(
-                title: '常用',
-                padding: EdgeInsets.fromLTRB(4, 2, 8, 6),
-              ),
               GroupCard(
                 children: [
                   SettingsTile(
                     compact: true,
                     icon: Icons.extension_rounded,
                     glyph: SettingsHubGlyph.modules,
-                    iconColor: _tintIndigo,
+                    iconColor: _tintPinkViolet,
                     title: '模块',
                     subtitle: '安装、更新、导出模块，以及站源开关',
                     onTap: () => openPage<void>(
@@ -448,18 +446,15 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
               for (
                 var section = 0;
-                section < sections.length && section * 3 < groups.length;
+                section * sectionSize < groups.length;
                 section++
               ) ...[
-                SectionHeader(
-                  title: sections[section],
-                  padding: const EdgeInsets.fromLTRB(4, 18, 8, 8),
-                ),
+                const SizedBox(height: 12),
                 GroupCard(
                   children: [
                     for (
-                      var i = section * 3;
-                      i < groups.length && i < section * 3 + 3;
+                      var i = section * sectionSize;
+                      i < groups.length && i < (section + 1) * sectionSize;
                       i++
                     )
                       SettingsTile(
@@ -677,7 +672,7 @@ class _SettingsPageState extends State<SettingsPage> {
           label: '历史',
           icon: Icons.history_rounded,
           glyph: SettingsHubGlyph.history,
-          color: _tintIndigo,
+          color: _tintPurple,
           node: _historyFocus,
           onTap: () => openFull(widget.historyPage!),
         ),
@@ -687,7 +682,7 @@ class _SettingsPageState extends State<SettingsPage> {
           label: '下载管理',
           icon: Icons.download_rounded,
           glyph: SettingsHubGlyph.download,
-          color: _tintBlue,
+          color: _tintLightBlue,
           node: _downloadsFocus,
           onTap: () => openFull(widget.downloadsPage!),
         ),
@@ -696,7 +691,7 @@ class _SettingsPageState extends State<SettingsPage> {
         label: '模块',
         icon: Icons.extension_rounded,
         glyph: SettingsHubGlyph.modules,
-        color: _tintIndigo,
+        color: _tintPinkViolet,
         node: _modulesFocus,
         onTap: () => openFull((_) => ModulesPage(store: widget.store)),
       ),

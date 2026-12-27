@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
-/// 对齐「有个果」SettingsHubRow：30x30、圆角 8 continuous、tint.gradient 垂直渐变、
-/// 白色实心符号。全部符号采用 Phosphor Icons Fill 官方实心矢量
-/// （MIT，256x256 圆润几何），居中缩放到 22/30 绘制，PathFillType.nonZero
-/// 保留内部镂空，不使用 Material 细线图标，保证所有设置入口视觉重量一致。
+/// 对齐「有个果」SettingsHubRow 的 30x30 瓦片。底色质感照搬 Telegram iOS 开源的
+/// `renderSettingsIcon`（PresentationResourcesSettings.swift + gradient.pdf + Backdrop）：
+/// iOS 系统色纯色底 → Gradient 贴图以 plusLighter 叠出顶部亮面 →
+/// Backdrop 贴图以 overlay 叠出边缘高光 → 白色实心符号（Phosphor Icons Fill，MIT，
+/// 256x256 圆润几何，居中缩放到 23.5/30，nonZero 保留内部镂空）→ 圆角 8 裁切。
 enum SettingsHubGlyph {
   palette,
   play,
@@ -50,19 +51,26 @@ enum SettingsHubGlyph {
   }
 }
 
-/// 垂直渐变色对，对应 SwiftUI 系统色 tint.gradient（上亮下深）。
+/// Telegram iOS 设置图标同款色板：纯色底（iOS 系统色），
+/// 饱满的明暗层次来自 Gradient / Backdrop 两张光泽贴图，而不是底色本身。
 class SettingsHubTint {
-  const SettingsHubTint(this.top, this.bottom);
+  const SettingsHubTint(this.base);
 
-  /// 有个果深色暖主题的 accent (#FF9B7A 一档)。
-  static const warm = SettingsHubTint(Color(0xFFFFA687), Color(0xFFF99878));
-  static const blue = SettingsHubTint(Color(0xFF2E9EFF), Color(0xFF0A84FE));
-  static const indigo = SettingsHubTint(Color(0xFF7C7AF9), Color(0xFF5E5CE6));
-  static const green = SettingsHubTint(Color(0xFF54E077), Color(0xFF30D158));
-  static const orange = warm;
+  static const orange = SettingsHubTint(Color(0xFFFF9F0A));
+  static const blue = SettingsHubTint(Color(0xFF0A84FF));
+  static const green = SettingsHubTint(Color(0xFF34C759));
+  static const red = SettingsHubTint(Color(0xFFFF453A));
+  static const violet = SettingsHubTint(Color(0xFF5E5CE6));
+  static const purple = SettingsHubTint(Color(0xFFAF52DE));
+  static const lightBlue = SettingsHubTint(Color(0xFF32ADE6));
+  static const teal = SettingsHubTint(Color(0xFF00C7BE));
+  static const gray = SettingsHubTint(Color(0xFF8E8E93));
+  static const pinkViolet = SettingsHubTint(Color(0xFFD073FF));
 
-  final Color top;
-  final Color bottom;
+  /// 兼容旧引用：暖橙即系统 orange。
+  static const warm = orange;
+
+  final Color base;
 }
 
 class SettingsHubIcon extends StatelessWidget {
@@ -84,19 +92,40 @@ class SettingsHubIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final effective = glyph ?? SettingsHubGlyph.of(icon);
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(size * 8 / 30),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [tint.top, tint.bottom],
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * 8 / 30),
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ColoredBox(color: tint.base),
+            // Telegram renderSettingsIcon：Gradient 用 plusLighter 叠出顶部亮面，
+            // Backdrop 用 overlay 叠出边缘高光，纯色底由此变得饱满通透。
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                image: DecorationImage(
+                  image: AssetImage('assets/settings_icon_gradient.png'),
+                  fit: BoxFit.fill,
+                  blendMode: BlendMode.plus,
+                ),
+              ),
+            ),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                image: DecorationImage(
+                  image: AssetImage('assets/settings_icon_backdrop.png'),
+                  fit: BoxFit.fill,
+                  blendMode: BlendMode.overlay,
+                ),
+              ),
+            ),
+            CustomPaint(
+              painter: _HubSymbolPainter(effective, foreground, size / 30),
+            ),
+          ],
         ),
-      ),
-      child: CustomPaint(
-        painter: _HubSymbolPainter(effective, foreground, size / 30),
       ),
     );
   }
@@ -617,12 +646,13 @@ final Map<SettingsHubGlyph, Path Function()> _glyphBuilders = {
   },
 };
 
-/// 用 Phosphor Fill 官方矢量轮廓（256 坐标系）绘制白色实心符号：居中放到
-/// 30 单位瓦片内 22x22 的方块里（四周留 4 单位），nonZero 保留内部镂空。
+/// 用 Phosphor Fill 官方矢量轮廓（256 坐标系）绘制白色实心符号（与 Telegram 同款
+/// 纯白蒙版，不加投影）：居中放到 30 单位瓦片内 23.5x23.5 的方块里，
+/// nonZero 保留内部镂空。
 class _HubSymbolPainter extends CustomPainter {
   const _HubSymbolPainter(this.glyph, this.color, this.scale);
 
-  static const double _span = 22;
+  static const double _span = 23.5;
   static const double _inset = (30 - _span) / 2;
 
   final SettingsHubGlyph glyph;
