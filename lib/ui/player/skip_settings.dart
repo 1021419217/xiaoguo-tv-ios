@@ -295,7 +295,7 @@ class SkipSettingsList extends StatelessWidget {
   );
 }
 
-class SkipSettingsPanel extends StatelessWidget {
+class SkipSettingsPanel extends StatefulWidget {
   const SkipSettingsPanel({
     super.key,
     required this.session,
@@ -311,12 +311,22 @@ class SkipSettingsPanel extends StatelessWidget {
   final bool desktopMenu;
   final ValueChanged<String>? onFeedback;
 
+  @override
+  State<SkipSettingsPanel> createState() => _SkipSettingsPanelState();
+}
+
+class _SkipSettingsPanelState extends State<SkipSettingsPanel> {
+  int? _previewIntro;
+  int? _previewOutro;
+
+  PlaybackSession get session => widget.session;
+
   Future<void> _apply(Future<void> Function() change, [String? message]) async {
     try {
       await change();
-      if (message != null) onFeedback?.call(message);
+      if (message != null) widget.onFeedback?.call(message);
     } catch (_) {
-      onFailure();
+      widget.onFailure();
     }
   }
 
@@ -328,12 +338,20 @@ class SkipSettingsPanel extends StatelessWidget {
       listenBuffer: false,
       minInterval: const Duration(milliseconds: 500),
       builder: (context) {
+        final overlay = widget.overlay;
+        final desktopMenu = widget.desktopMenu;
         final colors = Theme.of(context).colorScheme;
         final state = session.player.state;
         final duration = state.duration;
         final totalSeconds = duration.inSeconds;
         final hasDuration = totalSeconds > 0;
-        final range = session.skipRange;
+        final actualRange = session.skipRange;
+        final range = _previewIntro == null && _previewOutro == null
+            ? actualRange
+            : actualRange.copyWith(
+                introSeconds: _previewIntro,
+                outroSeconds: _previewOutro,
+              );
         final introEffective = effectiveIntroSeconds(
           introSeconds: range.introSeconds,
           durationSeconds: totalSeconds,
@@ -368,6 +386,17 @@ class SkipSettingsPanel extends StatelessWidget {
               introIgnored: introIgnored,
               outroIgnored: outroIgnored,
               cardColor: desktopMenu ? null : cardColor,
+              onPreview: (nextIntro, nextOutro) => setState(() {
+                _previewIntro = nextIntro;
+                _previewOutro = nextOutro;
+              }),
+              onChanged: (next) {
+                setState(() {
+                  _previewIntro = null;
+                  _previewOutro = null;
+                });
+                _apply(() => session.setSkipRange(next));
+              },
             ),
             _SkipCard(
               desktopMenu: desktopMenu,
@@ -495,6 +524,8 @@ class _TimelinePreview extends StatelessWidget {
     required this.introIgnored,
     required this.outroIgnored,
     required this.cardColor,
+    required this.onPreview,
+    required this.onChanged,
   });
 
   final DramaSkipRange range;
@@ -505,6 +536,8 @@ class _TimelinePreview extends StatelessWidget {
   final bool introIgnored;
   final bool outroIgnored;
   final Color? cardColor;
+  final void Function(int intro, int outro) onPreview;
+  final ValueChanged<DramaSkipRange> onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -534,7 +567,14 @@ class _TimelinePreview extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 4,
         children: [
-          SkipTimelineBar(range: range, position: position, duration: duration),
+          _SkipRangeBar(
+            durationSeconds: total,
+            introSeconds: range.introSeconds,
+            outroSeconds: range.outroSeconds,
+            onTarget: (_) {},
+            onPreview: onPreview,
+            onChanged: onChanged,
+          ),
           Row(
             children: [
               Text(
@@ -1020,4 +1060,180 @@ class _RepeatStepButtonState extends State<_RepeatStepButton> {
       ),
     );
   }
+}
+
+enum _SkipHandle { intro, outro }
+
+class _SkipRangeBar extends StatefulWidget {
+  const _SkipRangeBar({
+    required this.durationSeconds,
+    required this.introSeconds,
+    required this.outroSeconds,
+    required this.onTarget,
+    required this.onPreview,
+    required this.onChanged,
+  });
+
+  final int durationSeconds;
+  final int introSeconds;
+  final int outroSeconds;
+  final ValueChanged<_SkipHandle> onTarget;
+  final void Function(int intro, int outro) onPreview;
+  final ValueChanged<DramaSkipRange> onChanged;
+
+  @override
+  State<_SkipRangeBar> createState() => _SkipRangeBarState();
+}
+
+class _SkipRangeBarState extends State<_SkipRangeBar> {
+  _SkipHandle? _active;
+  int _dragIntro = 0;
+  int _dragOutro = 0;
+  double _width = 0;
+
+  int get _maxSum => widget.durationSeconds -
+      dramaSkipIntroTailGuardSeconds -
+      dramaSkipMinContentSeconds;
+
+  void _begin(Offset local, double width) {
+    _width = width;
+    if (width <= 0 || _maxSum < 0) return;
+    final duration = widget.durationSeconds;
+    final introX = widget.introSeconds / duration * width;
+    final outroX = (duration - widget.outroSeconds) / duration * width;
+    final handle = (local.dx - introX).abs() <= (local.dx - outroX).abs()
+        ? _SkipHandle.intro
+        : _SkipHandle.outro;
+    _active = handle;
+    _dragIntro = widget.introSeconds;
+    _dragOutro = widget.outroSeconds;
+    widget.onTarget(handle);
+    _move(local);
+  }
+
+  void _move(Offset local) {
+    final active = _active;
+    final duration = widget.durationSeconds;
+    final width = _width;
+    if (active == null || width <= 0 || duration <= 0 || _maxSum < 0) return;
+    final sec = (local.dx / width * duration).round().clamp(0, duration);
+    int nextIntro;
+    int nextOutro;
+    if (active == _SkipHandle.intro) {
+      final maxIntro = (_maxSum - _dragOutro).clamp(0, duration);
+      nextIntro = sec.clamp(0, maxIntro);
+      nextOutro = _dragOutro;
+    } else {
+      final maxOutro = (_maxSum - _dragIntro).clamp(0, duration);
+      nextIntro = _dragIntro;
+      nextOutro = (duration - sec).clamp(0, maxOutro);
+    }
+    if (nextIntro == _dragIntro && nextOutro == _dragOutro) return;
+    setState(() {
+      _dragIntro = nextIntro;
+      _dragOutro = nextOutro;
+    });
+    widget.onPreview(_dragIntro, _dragOutro);
+  }
+
+  void _commit() {
+    final active = _active;
+    if (active == null) return;
+    _active = null;
+    widget.onChanged(DramaSkipRange(
+      introSeconds: _dragIntro,
+      outroSeconds: _dragOutro,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final duration = widget.durationSeconds;
+    final enabled = duration > 0 && _maxSum > 0;
+    final intro = _active == _SkipHandle.intro ? _dragIntro : widget.introSeconds;
+    final outro = _active == _SkipHandle.outro ? _dragOutro : widget.outroSeconds;
+    final introFrac = enabled ? (intro / duration).clamp(0.0, 1.0) : 0.0;
+    final outroStartFrac = enabled
+        ? ((duration - outro) / duration).clamp(0.0, 1.0)
+        : 1.0;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        return Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: enabled
+              ? (event) => _begin(event.localPosition, width)
+              : null,
+          onPointerMove: enabled ? (event) => _move(event.localPosition) : null,
+          onPointerUp: enabled ? (_) => _commit() : null,
+          onPointerCancel: enabled ? (_) => _commit() : null,
+          child: SizedBox(
+            height: 40,
+            child: Stack(
+              alignment: Alignment.centerLeft,
+              children: [
+                Positioned.fill(
+                  child: Center(
+                    child: Container(
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: colors.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                ),
+                if (introFrac > 0)
+                  Positioned(
+                    left: 0,
+                    width: introFrac * width,
+                    child: Center(
+                      child: Container(
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: colors.primary,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (outroStartFrac < 1)
+                  Positioned(
+                    left: outroStartFrac * width,
+                    width: (1 - outroStartFrac) * width,
+                    child: Center(
+                      child: Container(
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: colors.primary,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (enabled) ...[
+                  _handle(introFrac * width, colors),
+                  _handle(outroStartFrac * width, colors),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _handle(double x, ColorScheme colors) => Positioned(
+    left: x - 7,
+    child: Container(
+      width: 14,
+      height: 26,
+      decoration: BoxDecoration(
+        color: colors.primary,
+        border: Border.all(color: colors.surface, width: 2),
+        borderRadius: BorderRadius.circular(7),
+      ),
+    ),
+  );
 }
