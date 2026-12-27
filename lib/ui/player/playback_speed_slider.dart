@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../playback_preferences.dart';
+import '../theme/app_theme.dart';
 
 /// 倍速滑杆：0.5x～3.0x，步进 0.05x，松开时提交。
 /// 移植自上游播放设置面板；拖动过程只更新本地预览，避免每帧写盘。
@@ -49,14 +50,14 @@ class _PlaybackSpeedSliderState extends State<PlaybackSpeedSlider> {
         Row(
           spacing: 8,
           children: [
-            Icon(Icons.speed_rounded, size: 19, color: colors.primary),
+            Icon(Icons.speed_rounded, size: 19, color: AppTheme.playerInk(colors.brightness)),
             Expanded(
               child: Text(widget.title, style: theme.textTheme.titleSmall),
             ),
             Text(
               '$speed×',
               style: theme.textTheme.titleMedium?.copyWith(
-                color: colors.primary,
+                color: AppTheme.playerInk(colors.brightness),
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),

@@ -178,7 +178,7 @@ class SkipTimelineBar extends StatelessWidget {
         ? (position.inMilliseconds / totalMs).clamp(0.0, 1.0)
         : 0.0;
     final fractions = skipTrackFractions(range, duration);
-    final introColor = colors.primary;
+    final introColor = AppTheme.playerInk(colors.brightness);
     final outroColor = colors.tertiary;
     final ink = colors.onSurface;
     return SizedBox(
@@ -413,7 +413,7 @@ class _SkipSettingsPanelState extends State<SkipSettingsPanel> {
             _SkipCard(
               desktopMenu: desktopMenu,
               icon: Icons.first_page_rounded,
-              accent: colors.primary,
+              accent: AppTheme.playerInk(colors.brightness),
               title: _tr('跳过片头'),
               seconds: range.introSeconds,
               detail: introIgnored
@@ -446,7 +446,7 @@ class _SkipSettingsPanelState extends State<SkipSettingsPanel> {
             _SkipCard(
               desktopMenu: desktopMenu,
               icon: Icons.last_page_rounded,
-              accent: desktopMenu ? colors.primary : colors.tertiary,
+              accent: desktopMenu ? AppTheme.playerInk(colors.brightness) : colors.tertiary,
               title: _tr('跳过片尾'),
               seconds: range.outroSeconds,
               detail: outroIgnored
@@ -490,7 +490,7 @@ class _SkipSettingsPanelState extends State<SkipSettingsPanel> {
                     ),
                   ),
                   TextButton(
-                    style: _menuButtonStyle(colors.primary),
+                    style: _menuButtonStyle(AppTheme.playerInk(colors.brightness)),
                     onPressed: range.enabled
                         ? () => _apply(session.clearSkipRange, _tr('已关闭跳过片头片尾'))
                         : null,
@@ -595,7 +595,7 @@ class _TimelinePreview extends StatelessWidget {
                 introEffective > 0 ? formatSkipClock(introEffective) : '00:00',
                 style: caption.copyWith(
                   color: introEffective > 0
-                      ? colors.primary
+                      ? AppTheme.playerInk(colors.brightness)
                       : colors.onSurfaceVariant,
                   fontWeight: introEffective > 0
                       ? FontWeight.w600
@@ -1244,7 +1244,7 @@ class _SkipRangeBarState extends State<_SkipRangeBar> {
                 if (enabled) ...[
                   _connector(
                     introX,
-                    colors.primary,
+                    AppTheme.playerInk(colors.brightness),
                     active: introActive,
                   ),
                   _connector(
@@ -1254,7 +1254,7 @@ class _SkipRangeBarState extends State<_SkipRangeBar> {
                   ),
                   _thumb(
                     x: introX,
-                    color: colors.primary,
+                    color: AppTheme.playerInk(colors.brightness),
                     active: introActive,
                   ),
                   _thumb(

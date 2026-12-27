@@ -27,6 +27,7 @@ import 'player_video.dart';
 import 'swipe_controls.dart';
 import '../../haptics.dart';
 import '../widgets/app_snack_bar.dart';
+import '../theme/app_theme.dart';
 
 String formatClock(Duration value) {
   final seconds = value.inSeconds;
@@ -567,8 +568,8 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
           child: SliderTheme(
             data: SliderTheme.of(context).copyWith(
               trackHeight: 4,
-              activeTrackColor: colors.primary,
-              thumbColor: colors.primary,
+              activeTrackColor: AppTheme.playerInk(colors.brightness),
+              thumbColor: AppTheme.playerInk(colors.brightness),
               inactiveTrackColor: Colors.white.withValues(alpha: .25),
               secondaryActiveTrackColor: Colors.white.withValues(alpha: .4),
               thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
@@ -742,7 +743,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
                 : Icons.subtitles_off_rounded,
             _session.danmakuEnabled ? '关闭弹幕' : '打开弹幕',
             () => _change(_session.toggleDanmaku),
-            color: _session.danmakuEnabled ? colors.primary : null,
+            color: _session.danmakuEnabled ? AppTheme.playerInk(colors.brightness) : null,
           ),
         ],
         const Spacer(),
@@ -772,7 +773,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
               Icons.aspect_ratio_rounded,
               '画面比例 · ${_session.videoFit.label}',
               () => _open(_Popup.fit),
-              color: _session.videoFit == VideoFit.auto ? null : colors.primary,
+              color: _session.videoFit == VideoFit.auto ? null : AppTheme.playerInk(colors.brightness),
             ),
           ),
         if (showSkip)
@@ -782,7 +783,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
               Icons.double_arrow_rounded,
               '跳过片头片尾 · ${skipRangeSummary(_session.skipRange)}',
               () => _open(_Popup.skip),
-              color: _session.skipRange.enabled ? colors.primary : null,
+              color: _session.skipRange.enabled ? AppTheme.playerInk(colors.brightness) : null,
             ),
           ),
         if (showSleep)
@@ -792,7 +793,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
               sleeping ? Icons.bedtime_rounded : Icons.bedtime_outlined,
               sleepTimerLabel(_session),
               () => _open(_Popup.sleep),
-              color: sleeping ? colors.primary : null,
+              color: sleeping ? AppTheme.playerInk(colors.brightness) : null,
             ),
           ),
         if (showVolume)
@@ -822,7 +823,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
             Icons.width_wide_rounded,
             widget.wide ? '退出宽屏' : '宽屏',
             widget.onWide,
-            color: widget.wide ? colors.primary : null,
+            color: widget.wide ? AppTheme.playerInk(colors.brightness) : null,
           ),
         _icon(
           widget.fullscreen
@@ -990,7 +991,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
                     fontWeight: value == selected
                         ? FontWeight.w700
                         : FontWeight.w500,
-                    color: value == selected ? colors.primary : Colors.white,
+                    color: value == selected ? AppTheme.playerInk(colors.brightness) : Colors.white,
                   ),
                 ),
               ),
@@ -1424,7 +1425,7 @@ class _PlaybackFailureState extends State<PlaybackFailure> {
               Icon(
                 Icons.play_disabled_rounded,
                 size: 48,
-                color: colors.primary,
+                color: AppTheme.playerInk(colors.brightness),
               ),
               const SizedBox(height: 16),
               const Text(

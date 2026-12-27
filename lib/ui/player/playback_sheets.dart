@@ -13,12 +13,18 @@ import 'playback_speed_slider.dart';
 
 ThemeData playerTheme(BuildContext context) {
   final theme = Theme.of(context);
-  if (theme.brightness == Brightness.dark) return theme;
-  final seed = theme.colorScheme.primary;
+  // 播放器界面不跟随「重点色」：进度条、选中项、开关保持素白中性。
+  if (theme.brightness == Brightness.dark) {
+    return AppTheme.neutralPlayer(theme);
+  }
+  // 浅色主题下播放器固定用深色外观，种子色也固定为素白时的中性墨色。
+  const seed = Color(0xFF1C1C1E);
   if (_darkPlayerTheme case (final cached, final dark) when cached == seed) {
     return dark;
   }
-  final dark = AppTheme.build(seed, Brightness.dark, television: false);
+  final dark = AppTheme.neutralPlayer(
+    AppTheme.build(seed, Brightness.dark, television: false),
+  );
   _darkPlayerTheme = (seed, dark);
   return dark;
 }
@@ -28,7 +34,9 @@ Future<void> showPlayerSheet(
   WidgetBuilder builder, {
   bool dark = true,
 }) {
-  final theme = dark ? playerTheme(context) : Theme.of(context);
+  final theme = dark
+      ? playerTheme(context)
+      : AppTheme.neutralPlayer(Theme.of(context));
   final height = MediaQuery.sizeOf(context).height * .6;
   return showModalBottomSheet<void>(
     context: context,
@@ -293,7 +301,7 @@ class _PlaybackGroup extends StatelessWidget {
           Row(
             spacing: 8,
             children: [
-              Icon(icon, size: 19, color: colors.primary),
+              Icon(icon, size: 19, color: AppTheme.playerInk(colors.brightness)),
               Expanded(
                 child: Semantics(
                   header: true,
@@ -349,7 +357,7 @@ class _Choice extends StatelessWidget {
       button: true,
       enabled: onSelected != null,
       child: Material(
-        color: selected ? colors.primary : colors.surfaceContainerHighest,
+        color: selected ? AppTheme.playerInk(colors.brightness) : colors.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(12),
         clipBehavior: Clip.antiAlias,
         animationDuration: Duration.zero,

@@ -414,13 +414,15 @@ class _TelevisionPlayerPageState extends State<TelevisionPlayerPage>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark
-        ? theme
-        : AppTheme.build(
-            theme.colorScheme.primary,
-            Brightness.dark,
-            television: true,
-          );
+    final dark = AppTheme.neutralPlayer(
+      theme.brightness == Brightness.dark
+          ? theme
+          : AppTheme.build(
+              const Color(0xFF1C1C1E),
+              Brightness.dark,
+              television: true,
+            ),
+    );
     return Theme(
       data: dark,
       child: ListenableBuilder(
@@ -579,7 +581,7 @@ class _TelevisionPlayerPageState extends State<TelevisionPlayerPage>
                   _session.danmakuEnabled ? '弹幕 开' : '弹幕 关',
                   _session.danmakuEnabled ? '关闭弹幕' : '打开弹幕',
                   () => unawaited(_change(_session.toggleDanmaku)),
-                  color: _session.danmakuEnabled ? colors.primary : null,
+                  color: _session.danmakuEnabled ? AppTheme.playerInk(colors.brightness) : null,
                 ),
               CompositedTransformTarget(
                 link: _links[_Menu.speed]!,
@@ -741,7 +743,7 @@ class _TelevisionPlayerPageState extends State<TelevisionPlayerPage>
               width: x,
               height: thickness,
               decoration: BoxDecoration(
-                color: colors.primary,
+                color: AppTheme.playerInk(colors.brightness),
                 borderRadius: BorderRadius.circular(thickness / 2),
               ),
             ),
@@ -757,7 +759,7 @@ class _TelevisionPlayerPageState extends State<TelevisionPlayerPage>
                     boxShadow: focused
                         ? [
                             BoxShadow(
-                              color: colors.primary.withValues(alpha: .45),
+                              color: AppTheme.playerInk(colors.brightness).withValues(alpha: .45),
                               spreadRadius: 5,
                             ),
                           ]
@@ -877,7 +879,7 @@ class _TelevisionPlayerPageState extends State<TelevisionPlayerPage>
     return ShapeDecoration(
       shape: shape,
       color: focused
-          ? colors.primary
+          ? AppTheme.playerInk(colors.brightness)
           : Colors.white.withValues(alpha: enabled ? rest : .06),
       shadows: focused
           ? const [
@@ -996,7 +998,7 @@ class _TelevisionPlayerPageState extends State<TelevisionPlayerPage>
                   final color = focused
                       ? colors.onPrimary
                       : current
-                      ? colors.primary
+                      ? AppTheme.playerInk(colors.brightness)
                       : Colors.white.withValues(alpha: .88);
                   return Semantics(
                     label: label(value),
@@ -1015,7 +1017,7 @@ class _TelevisionPlayerPageState extends State<TelevisionPlayerPage>
                         height: 44,
                         padding: const EdgeInsets.fromLTRB(12, 0, 18, 0),
                         decoration: BoxDecoration(
-                          color: focused ? colors.primary : null,
+                          color: focused ? AppTheme.playerInk(colors.brightness) : null,
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Row(

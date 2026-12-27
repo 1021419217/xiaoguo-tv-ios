@@ -753,7 +753,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                 store: widget.store,
                 drama: session.detail.drama,
                 color: Colors.white,
-                activeColor: Theme.of(context).colorScheme.primaryFixedDim,
+                activeColor: AppTheme.playerInk(Theme.of(context).brightness),
                 size: 22,
                 extent: 44,
               ),
@@ -869,7 +869,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                 '跳过片头片尾 · ${skipRangeSummary(session.skipRange)}',
                 () => _openPanel(_Panel.skip),
                 color: session.skipRange.enabled
-                    ? Theme.of(context).colorScheme.primary
+                    ? AppTheme.playerInk(Theme.of(context).brightness)
                     : null,
               ),
               _icon(Icons.fullscreen_exit_rounded, '退出全屏', () => _rotate(true)),
@@ -1427,7 +1427,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                             width: 32,
                             height: 3,
                             decoration: BoxDecoration(
-                              color: colors.primary,
+                              color: AppTheme.playerInk(colors.brightness),
                               borderRadius: const BorderRadius.vertical(
                                 top: Radius.circular(3),
                               ),
@@ -1473,7 +1473,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
             style: TextStyle(
               fontSize: 15,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected ? colors.primary : colors.onSurfaceVariant,
+              color: selected ? AppTheme.playerInk(colors.brightness) : colors.onSurfaceVariant,
             ),
           ),
         ),
@@ -1516,7 +1516,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                 store: widget.store,
                 drama: drama,
                 color: colors.onSurfaceVariant,
-                activeColor: colors.primary,
+                activeColor: AppTheme.playerInk(colors.brightness),
                 extent: 44,
               ),
             ),

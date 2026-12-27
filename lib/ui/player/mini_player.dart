@@ -226,12 +226,13 @@ class _MiniWindowViewState extends State<MiniWindowView> {
     final duration = state.duration.inMilliseconds;
     final max = duration > 0 ? duration.toDouble() : 1.0;
     final enabled = session.ready && duration > 0;
-    final colors = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final ink = dark ? const Color(0xFFF2F2F5) : const Color(0xFF1C1C1E);
     return SliderTheme(
       data: SliderTheme.of(context).copyWith(
         trackHeight: 3,
-        activeTrackColor: colors.primary,
-        thumbColor: colors.primary,
+        activeTrackColor: ink,
+        thumbColor: ink,
         inactiveTrackColor: Colors.white.withValues(alpha: .25),
         thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
         overlayShape: const RoundSliderOverlayShape(overlayRadius: 10),

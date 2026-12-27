@@ -261,13 +261,15 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark
-        ? theme
-        : AppTheme.build(
-            theme.colorScheme.primary,
-            Brightness.dark,
-            television: false,
-          );
+    final dark = AppTheme.neutralPlayer(
+      theme.brightness == Brightness.dark
+          ? theme
+          : AppTheme.build(
+              const Color(0xFF1C1C1E),
+              Brightness.dark,
+              television: false,
+            ),
+    );
     final surface = Theme(
       data: dark,
       child: ClipRRect(

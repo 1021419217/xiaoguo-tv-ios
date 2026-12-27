@@ -198,10 +198,9 @@ class CategoryTabsState<T> extends State<CategoryTabs<T>> {
     final form = AppScope.formFactorOf(context);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
-    // 下划线不走主题强调色（紫色在高斯模糊界面里会跳色），改用与选中
-    // 文字 / 玻璃胶囊描边同一套中性高光：深色模式近白、浅色模式深灰。
-    final lineColor = colors.onSurface.withValues(alpha: dark ? 0.9 : 0.82);
+    // 下划线跟随「重点色」：默认素白时 primary 就是中性白 / 深灰，
+    // 选了重点色后变成该色。
+    final lineColor = colors.primary;
     final (height, fontSize, padding, fade) = switch (form) {
       FormFactor.phone => (48.0, 15.0, 16.0, 20.0),
       FormFactor.pad || FormFactor.window => (48.0, 14.0, 14.0, 40.0),

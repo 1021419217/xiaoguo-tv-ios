@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../player/player_surface.dart' show formatClock;
 import 'contained_slider.dart';
+import '../theme/app_theme.dart';
 
 /// 播放器进度条：左侧「已播」、右侧「/ 总时长」，中间是胶囊形轨道。
 ///
@@ -159,7 +160,7 @@ class _SeekBarState extends State<SeekBar> {
         trackHeight: widget.height,
         // 左右各留一个拇指半径，滑到两端时圆点不会被切掉。
         padding: EdgeInsets.symmetric(horizontal: widget.thumbRadius + 1),
-        activeTrackColor: colors.primary,
+        activeTrackColor: AppTheme.playerInk(colors.brightness),
         inactiveTrackColor: Colors.white.withValues(alpha: .20),
         secondaryActiveTrackColor: Colors.white.withValues(alpha: .30),
         thumbColor: Colors.white,

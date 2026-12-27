@@ -350,6 +350,56 @@ abstract final class AppTheme {
     return television ? _television(titled) : titled;
   }
 
+  /// 播放器界面固定使用的中性墨色，不随「重点色」变化。
+  static Color playerInk(Brightness brightness) => brightness == Brightness.dark
+      ? const Color(0xFFF2F2F5)
+      : const Color(0xFF1C1C1E);
+
+  /// 播放器界面的选中填充，与素白主题的 primaryContainer 相同。
+  static Color playerFill(Brightness brightness) =>
+      brightness == Brightness.dark
+      ? Colors.white.withValues(alpha: 0.18)
+      : Colors.black.withValues(alpha: 0.10);
+
+  /// 播放器界面专用：不跟随用户选择的「重点色」。
+  /// 只把 primary 组以及被重点色驱动的开关 / 进度条 / 分段标签栏还原成素白，
+  /// 其余配色与 [base] 完全一致。
+  static ThemeData neutralPlayer(ThemeData base) {
+    final dark = base.brightness == Brightness.dark;
+    final ink = dark ? const Color(0xFFF2F2F5) : const Color(0xFF1C1C1E);
+    final scheme = base.colorScheme;
+    final selectedThumb = dark ? const Color(0xFF111114) : Colors.white;
+    WidgetStateProperty<Color?> selectedTrack(
+      WidgetStateProperty<Color?>? fallback,
+    ) => WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.selected)) return ink;
+      return fallback?.resolve(states);
+    });
+    return base.copyWith(
+      colorScheme: scheme.copyWith(
+        primary: ink,
+        onPrimary: dark ? const Color(0xFF111114) : Colors.white,
+        primaryFixedDim: dark ? const Color(0xFFFFFFFF) : ink,
+        primaryContainer: dark
+            ? Colors.white.withValues(alpha: 0.18)
+            : Colors.black.withValues(alpha: 0.10),
+        onPrimaryContainer: dark ? Colors.white : ink,
+      ),
+      tabBarTheme: base.tabBarTheme.copyWith(
+        labelColor: ink,
+        indicatorColor: ink,
+      ),
+      progressIndicatorTheme: base.progressIndicatorTheme.copyWith(color: ink),
+      switchTheme: base.switchTheme.copyWith(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return selectedThumb;
+          return base.switchTheme.thumbColor?.resolve(states);
+        }),
+        trackColor: selectedTrack(base.switchTheme.trackColor),
+      ),
+    );
+  }
+
   static ThemeData _television(ThemeData theme) {
     final colors = theme.colorScheme;
     final button = ButtonStyle(

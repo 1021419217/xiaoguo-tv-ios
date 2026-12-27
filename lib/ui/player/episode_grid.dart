@@ -375,7 +375,7 @@ class _EpisodeCell extends StatelessWidget {
         curve: Motion.standard,
         decoration: ShapeDecoration(
           color: current
-              ? colors.primaryContainer
+              ? AppTheme.playerFill(colors.brightness)
               : marker != null
               ? colors.surfaceContainer
               : theme.brightness == Brightness.dark

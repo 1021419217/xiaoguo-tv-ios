@@ -871,7 +871,7 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
           store: widget.store,
           drama: session.detail.drama,
           color: Colors.white,
-          activeColor: Theme.of(context).colorScheme.primaryFixedDim,
+          activeColor: AppTheme.playerInk(Theme.of(context).brightness),
         ),
         // 播放设置原来靠「长按画面中间」触发，太隐蔽；改成顶栏图标，
         // 和横屏页的齿轮位置一致。
@@ -1155,7 +1155,7 @@ class _QuickChoiceSheet<T> extends StatelessWidget {
               final active = value == selected;
               return Material(
                 color: active
-                    ? colors.primaryContainer
+                    ? AppTheme.playerFill(colors.brightness)
                     : colors.surfaceContainerHigh,
                 borderRadius: BorderRadius.circular(12),
                 child: InkWell(
@@ -1187,7 +1187,7 @@ class _QuickChoiceSheet<T> extends StatelessWidget {
                           Icon(
                             Icons.check_rounded,
                             size: 20,
-                            color: colors.primary,
+                            color: AppTheme.playerInk(colors.brightness),
                           ),
                       ],
                     ),
