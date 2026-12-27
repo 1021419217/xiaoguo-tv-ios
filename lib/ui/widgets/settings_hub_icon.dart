@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 /// 对齐「有个果」SettingsHubRow 的 30x30 瓦片。底色质感照搬 Telegram iOS 开源的
 /// `renderSettingsIcon`（PresentationResourcesSettings.swift + gradient.pdf + Backdrop）：
-/// iOS 系统色纯色底 → Gradient 贴图以 plusLighter 叠出顶部亮面 →
-/// Backdrop 贴图以 overlay 叠出边缘高光 → 白色实心符号（Phosphor Icons Fill，MIT，
-/// 256x256 圆润几何，居中缩放到 23.5/30，nonZero 保留内部镂空）→ 圆角 8 裁切。
+/// iOS 系统色纯色底 → Gradient(plusLighter) 顶部亮面 → Backdrop(overlay) 边缘高光，
+/// 三步按原算法预合成成 assets/settings_icons/bg_*.png（90x90）；
+/// 白色实心符号来自 Phosphor Icons Fill（MIT，256 圆润几何），每枚按真实图形 bbox
+/// 去掉自带留白、最大边统一占色块 60%（与 Telegram 截图实测 54%~68% 同量级），
+/// nonZero 保留内部镂空，圆角 8 裁切。
 enum SettingsHubGlyph {
   palette,
   play,
@@ -51,26 +53,28 @@ enum SettingsHubGlyph {
   }
 }
 
-/// Telegram iOS 设置图标同款色板：纯色底（iOS 系统色），
-/// 饱满的明暗层次来自 Gradient / Backdrop 两张光泽贴图，而不是底色本身。
+/// Telegram iOS 设置菜单同款多彩色板：10 个 iOS 系统色（纯色底）。
+/// 饱满的明暗层次不是渐变算出来的，而是 底色 → Gradient(plusLighter) →
+/// Backdrop(overlay) 预合成的成品底图（与 renderSettingsIcon 同算法）。
 class SettingsHubTint {
-  const SettingsHubTint(this.base);
+  const SettingsHubTint(this.base, this.asset);
 
-  static const orange = SettingsHubTint(Color(0xFFFF9F0A));
-  static const blue = SettingsHubTint(Color(0xFF0A84FF));
-  static const green = SettingsHubTint(Color(0xFF34C759));
-  static const red = SettingsHubTint(Color(0xFFFF453A));
-  static const violet = SettingsHubTint(Color(0xFF5E5CE6));
-  static const purple = SettingsHubTint(Color(0xFFAF52DE));
-  static const lightBlue = SettingsHubTint(Color(0xFF32ADE6));
-  static const teal = SettingsHubTint(Color(0xFF00C7BE));
-  static const gray = SettingsHubTint(Color(0xFF8E8E93));
-  static const pinkViolet = SettingsHubTint(Color(0xFFD073FF));
+  static const orange = SettingsHubTint(Color(0xFFFF9F0A), 'assets/settings_icons/bg_orange.png');
+  static const blue = SettingsHubTint(Color(0xFF0A84FF), 'assets/settings_icons/bg_blue.png');
+  static const green = SettingsHubTint(Color(0xFF34C759), 'assets/settings_icons/bg_green.png');
+  static const red = SettingsHubTint(Color(0xFFFF453A), 'assets/settings_icons/bg_red.png');
+  static const violet = SettingsHubTint(Color(0xFF5E5CE6), 'assets/settings_icons/bg_violet.png');
+  static const purple = SettingsHubTint(Color(0xFFAF52DE), 'assets/settings_icons/bg_purple.png');
+  static const lightBlue = SettingsHubTint(Color(0xFF32ADE6), 'assets/settings_icons/bg_lightBlue.png');
+  static const teal = SettingsHubTint(Color(0xFF00C7BE), 'assets/settings_icons/bg_teal.png');
+  static const gray = SettingsHubTint(Color(0xFF8E8E93), 'assets/settings_icons/bg_gray.png');
+  static const pinkViolet = SettingsHubTint(Color(0xFFD073FF), 'assets/settings_icons/bg_pinkViolet.png');
 
   /// 兼容旧引用：暖橙即系统 orange。
   static const warm = orange;
 
   final Color base;
+  final String asset;
 }
 
 class SettingsHubIcon extends StatelessWidget {
@@ -100,24 +104,14 @@ class SettingsHubIcon extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            ColoredBox(color: tint.base),
-            // Telegram renderSettingsIcon：Gradient 用 plusLighter 叠出顶部亮面，
-            // Backdrop 用 overlay 叠出边缘高光，纯色底由此变得饱满通透。
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                image: DecorationImage(
-                  image: AssetImage('assets/settings_icon_gradient.png'),
-                  fit: BoxFit.fill,
-                ),
-              ),
-            ),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                image: DecorationImage(
-                  image: AssetImage('assets/settings_icon_backdrop.png'),
-                  fit: BoxFit.fill,
-                ),
-              ),
+            // 底图 = 纯色底 + Gradient(plusLighter) + Backdrop(overlay) 的预合成成品
+            // （90x90，与 Telegram renderSettingsIcon 同算法；Flutter 的 DecorationImage
+            // 没有 blendMode，所以离线按原算法合成成一张 PNG 再直接铺满）。
+            Image.asset(
+              tint.asset,
+              fit: BoxFit.fill,
+              filterQuality: FilterQuality.medium,
+              gaplessPlayback: true,
             ),
             CustomPaint(
               painter: _HubSymbolPainter(effective, foreground, size / 30),
@@ -644,14 +638,33 @@ final Map<SettingsHubGlyph, Path Function()> _glyphBuilders = {
   },
 };
 
-/// 用 Phosphor Fill 官方矢量轮廓（256 坐标系）绘制白色实心符号（与 Telegram 同款
-/// 纯白蒙版，不加投影）：居中放到 30 单位瓦片内 23.5x23.5 的方块里，
-/// nonZero 保留内部镂空。
+/// 每枚 Phosphor 图形在 256 坐标系里的真实 bbox（浏览器 getBBox 实测），
+/// 用于去掉图形自带留白、把最大边统一折算到色块 60%（18/30）。
+final Map<SettingsHubGlyph, Rect> _glyphBounds = {
+  SettingsHubGlyph.palette: const Rect.fromLTRB(24, 24, 232, 223.99),
+  SettingsHubGlyph.play: const Rect.fromLTRB(24, 24, 232, 232),
+  SettingsHubGlyph.personCircle: const Rect.fromLTRB(24, 24, 232, 232),
+  SettingsHubGlyph.internalDrive: const Rect.fromLTRB(32, 24, 224, 232),
+  SettingsHubGlyph.history: const Rect.fromLTRB(24, 31.97, 224, 224),
+  SettingsHubGlyph.download: const Rect.fromLTRB(32, 24, 224, 216),
+  SettingsHubGlyph.downloadCircle: const Rect.fromLTRB(24, 24, 232, 232),
+  SettingsHubGlyph.downloadTray: const Rect.fromLTRB(16, 16, 240, 216),
+  SettingsHubGlyph.modules: const Rect.fromLTRB(8, 16.02, 224, 224),
+  SettingsHubGlyph.diagnostics: const Rect.fromLTRB(23.99, 24, 232, 232),
+  SettingsHubGlyph.sources: const Rect.fromLTRB(32, 32, 224, 224),
+  SettingsHubGlyph.proxy: const Rect.fromLTRB(24, 24, 232, 232),
+  SettingsHubGlyph.about: const Rect.fromLTRB(24, 24, 232, 232),
+  SettingsHubGlyph.speed: const Rect.fromLTRB(16, 40.65, 240, 192),
+  SettingsHubGlyph.folder: const Rect.fromLTRB(24, 40, 232, 216),
+};
+
+/// 用 Phosphor Fill 官方矢量轮廓（256 坐标系）绘制白色实心符号（Telegram 同款
+/// 纯白蒙版）：先按真实 bbox 去留白，再把最大边统一缩放到色块 60%（18/30）并居中，
+/// 与 Telegram 截图实测占比（54%~68%）同量级；nonZero 保留内部镂空。
 class _HubSymbolPainter extends CustomPainter {
   const _HubSymbolPainter(this.glyph, this.color, this.scale);
 
-  static const double _span = 23.5;
-  static const double _inset = (30 - _span) / 2;
+  static const double _maxSide = 18; // 30 * 60%
 
   final SettingsHubGlyph glyph;
   final Color color;
@@ -660,11 +673,16 @@ class _HubSymbolPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final path = _glyphBuilders[glyph]?.call();
-    if (path == null) return;
+    final b = _glyphBounds[glyph];
+    if (path == null || b == null) return;
+    final k = _maxSide / (b.width > b.height ? b.width : b.height);
+    final w = b.width * k;
+    final h = b.height * k;
     canvas.save();
     canvas.scale(scale);
-    canvas.translate(_inset, _inset);
-    canvas.scale(_span / 256);
+    canvas.translate((30 - w) / 2, (30 - h) / 2);
+    canvas.scale(k);
+    canvas.translate(-b.left, -b.top);
     canvas.drawPath(path, Paint()..color = color..style = PaintingStyle.fill);
     canvas.restore();
   }

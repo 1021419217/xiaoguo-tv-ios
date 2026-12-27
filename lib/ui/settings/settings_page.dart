@@ -22,9 +22,9 @@ import 'sources_view.dart';
 
 typedef _Subpage = ({String title, WidgetBuilder body});
 
-// 照 Telegram iOS 设置菜单的 iOS 系统色：外观橙 / 播放蓝 / 账号靛紫 / 存储绿，
-// 其余入口按语义用同族鲜亮色（历史紫、下载与代理天蓝、站源青、诊断红、关于灰）。
-const _tintAccent = SettingsHubTint.orange;
+// 照 Telegram 截图的多彩 iOS 系统色：外观天蓝 / 播放蓝 / 账号靛紫 / 存储绿 /
+// 历史紫 / 下载青 / 模块紫粉 / 诊断红 / 站源蓝 / 代理橙 / 关于灰 / 测速橙 / 文件夹天蓝。
+const _tintOrange = SettingsHubTint.orange;
 const _tintBlue = SettingsHubTint.blue;
 const _tintIndigo = SettingsHubTint.violet;
 const _tintGreen = SettingsHubTint.green;
@@ -36,13 +36,13 @@ const _tintGray = SettingsHubTint.gray;
 const _tintTeal = SettingsHubTint.teal;
 
 SettingsHubTint _tintOf(SettingsGroup group) => switch (group) {
-      SettingsGroup.appearance => _tintAccent,
+      SettingsGroup.appearance => _tintLightBlue,
       SettingsGroup.playback => _tintBlue,
       SettingsGroup.users => _tintIndigo,
       SettingsGroup.storage => _tintGreen,
-      SettingsGroup.download => _tintLightBlue,
-      SettingsGroup.modules => _tintTeal,
-      SettingsGroup.proxy => _tintLightBlue,
+      SettingsGroup.download => _tintTeal,
+      SettingsGroup.modules => _tintBlue,
+      SettingsGroup.proxy => _tintOrange,
       SettingsGroup.about => _tintGray,
       SettingsGroup.diagnostics => _tintRed,
     };
@@ -400,7 +400,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         compact: true,
                         icon: Icons.download_rounded,
                         glyph: SettingsHubGlyph.download,
-                        iconColor: _tintLightBlue,
+                        iconColor: _tintTeal,
                         title: '下载管理',
                         subtitle: '下载中、已下载与合并任务',
                         onTap: () =>
@@ -682,7 +682,7 @@ class _SettingsPageState extends State<SettingsPage> {
           label: '下载管理',
           icon: Icons.download_rounded,
           glyph: SettingsHubGlyph.download,
-          color: _tintLightBlue,
+          color: _tintTeal,
           node: _downloadsFocus,
           onTap: () => openFull(widget.downloadsPage!),
         ),
