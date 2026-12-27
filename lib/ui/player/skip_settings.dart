@@ -283,31 +283,14 @@ class SkipSettingsList extends StatelessWidget {
   final ValueChanged<String>? onFeedback;
 
   @override
-  Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
-    return LayoutBuilder(
-      builder: (context, constraints) => FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.center,
-        child: SizedBox(
-          width: constraints.maxWidth,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              12,
-              0,
-              12,
-              10 + (bottomInset > 0 ? 8 : 0),
-            ),
-            child: SkipSettingsPanel(
-              session: session,
-              onFailure: onFailure,
-              onFeedback: onFeedback,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+    child: SkipSettingsPanel(
+      session: session,
+      onFailure: onFailure,
+      onFeedback: onFeedback,
+    ),
+  );
 }
 
 class SkipSettingsPanel extends StatefulWidget {
@@ -388,7 +371,7 @@ class _SkipSettingsPanelState extends State<SkipSettingsPanel> {
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 8,
+          spacing: 6,
           children: [
             if (!desktopMenu)
               Row(
@@ -566,8 +549,8 @@ class _TimelinePreview extends StatelessWidget {
         contentLength > 0;
     return Container(
       padding: cardColor == null
-          ? const EdgeInsets.fromLTRB(8, 6, 8, 0)
-          : const EdgeInsets.fromLTRB(12, 6, 12, 8),
+          ? const EdgeInsets.fromLTRB(8, 4, 8, 4)
+          : const EdgeInsets.fromLTRB(12, 4, 12, 6),
       decoration: ShapeDecoration(
         color: cardColor,
         shape: smoothShape(AppRadius.control),
@@ -801,7 +784,7 @@ class _SkipCard extends StatelessWidget {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 6,
+        spacing: 5,
         children: [
           Row(
             spacing: 8,
@@ -859,23 +842,26 @@ class _SkipCard extends StatelessWidget {
               ),
             ],
           ),
-          if (detail case final detail?)
-            Text(
-              detail,
+          SizedBox(
+            height: 16,
+            child: Text(
+              detail ?? '',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 11,
+                height: 1.2,
                 color: warning ? colors.error : colors.onSurfaceVariant,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
+          ),
           Row(
             spacing: 6,
             children: [
               Expanded(
                 child: Container(
-                  height: 30,
+                  height: 28,
                   decoration: ShapeDecoration(
                     color: colors.onSurface.withValues(alpha: .07),
                     shape: smoothShape(8),
@@ -910,23 +896,28 @@ class _SkipCard extends StatelessWidget {
                   ),
                 ),
               ),
-              if (active)
-                Tooltip(
-                  message: _tr('清除'),
-                  child: Material(
-                    color: colors.onSurface.withValues(alpha: .08),
-                    shape: smoothShape(8),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: onClear,
-                      child: const SizedBox(
-                        width: 30,
-                        height: 30,
-                        child: Icon(Icons.close_rounded, size: 16),
+              Opacity(
+                opacity: active ? 1 : 0,
+                child: IgnorePointer(
+                  ignoring: !active,
+                  child: Tooltip(
+                    message: _tr('清除'),
+                    child: Material(
+                      color: colors.onSurface.withValues(alpha: .08),
+                      shape: smoothShape(8),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: active ? onClear : null,
+                        child: const SizedBox(
+                          width: 28,
+                          height: 28,
+                          child: Icon(Icons.close_rounded, size: 16),
+                        ),
                       ),
                     ),
                   ),
                 ),
+              ),
             ],
           ),
         ],
