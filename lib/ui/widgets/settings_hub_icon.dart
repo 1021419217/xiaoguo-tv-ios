@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 
-/// 设置菜单图标瓦片：直接复刻 Telegram iOS 的 `renderSettingsIcon`
-/// （PresentationResourcesSettings.swift + Gradient + Backdrop + 圆角 8/30）。
+/// 设置菜单图标瓦片：thesvg.org 现成品牌图标 + 暗/亮双底座离线合成。
 ///
-/// 13 枚 90x90 成品图标由 Telegram 官方 30x30 矢量白符号
-/// （TelegramUI/Images.xcassets/Item List/Icons/*.pdf）按原算法离线合成：
-///   iOS 系统色纯色底 → Gradient(plusLighter) → Backdrop(overlay) → 白色符号 → 圆角 8/30 裁切
-/// 放在 assets/settings_icons/ic_*.png，运行时直接铺满，不再需要混合模式或运行时绘制。
+/// 13 枚设置入口各选一枚语义贴合的彩色品牌图标
+/// （Multi-Scrobbler / ShareX / Thunderstore / Bitwarden / Uptime Kuma /
+/// Figma / Infuse / Feedly / Google Drive / Redis / OpenVPN / Keycloak / Apple），
+/// 统一裁透明边后按 65x65 居中放入 95x95 圆角矩形底座：
+///   深色：深灰渐变 + 1px 内高光；白天：浅灰渐变 + 细描边与内高光；
+///   白天模式的 Apple 换官方 mono 黑色版，避免纯白图标在浅底隐身。
+/// 成品放在 assets/settings_icons/ic_*_dark.png 与 ic_*_light.png，
+/// 运行时按 Theme.of(context).brightness 切换，不再需要混合模式或运行时绘制。
 enum SettingsHubGlyph {
   palette,
   play,
@@ -54,7 +57,6 @@ enum SettingsHubGlyph {
   }
 }
 
-/// Telegram iOS 原色板（PresentationResourcesSettings.swift）。
 /// 保留原有常量名与字段，兼容设置页、侧栏及子页面的既有引用。
 class SettingsHubTint {
   const SettingsHubTint(this.base, this.asset);
@@ -77,25 +79,25 @@ class SettingsHubTint {
   final String asset;
 }
 
-/// glyph → Telegram 官方合成图标（含底色、高光与白符号）
+/// glyph → 成品图标资源名（不含明暗后缀与扩展名）
 extension on SettingsHubGlyph {
   String get asset => switch (this) {
-        SettingsHubGlyph.palette => 'assets/settings_icons/ic_appearance.png',
-        SettingsHubGlyph.play => 'assets/settings_icons/ic_play.png',
-        SettingsHubGlyph.personCircle => 'assets/settings_icons/ic_profile.png',
-        SettingsHubGlyph.sourceAccounts => 'assets/settings_icons/ic_members.png',
-        SettingsHubGlyph.internalDrive => 'assets/settings_icons/ic_storage.png',
-        SettingsHubGlyph.history => 'assets/settings_icons/ic_history.png',
-        SettingsHubGlyph.download => 'assets/settings_icons/ic_download.png',
-        SettingsHubGlyph.downloadCircle => 'assets/settings_icons/ic_download.png',
-        SettingsHubGlyph.downloadTray => 'assets/settings_icons/ic_download.png',
-        SettingsHubGlyph.modules => 'assets/settings_icons/ic_icons.png',
-        SettingsHubGlyph.diagnostics => 'assets/settings_icons/ic_diagnostics.png',
-        SettingsHubGlyph.sources => 'assets/settings_icons/ic_sources.png',
-        SettingsHubGlyph.proxy => 'assets/settings_icons/ic_shieldprx.png',
-        SettingsHubGlyph.about => 'assets/settings_icons/ic_about.png',
-        SettingsHubGlyph.speed => 'assets/settings_icons/ic_speed.png',
-        SettingsHubGlyph.folder => 'assets/settings_icons/ic_folder.png',
+        SettingsHubGlyph.palette => 'assets/settings_icons/ic_appearance',
+        SettingsHubGlyph.play => 'assets/settings_icons/ic_play',
+        SettingsHubGlyph.personCircle => 'assets/settings_icons/ic_profile',
+        SettingsHubGlyph.sourceAccounts => 'assets/settings_icons/ic_members',
+        SettingsHubGlyph.internalDrive => 'assets/settings_icons/ic_storage',
+        SettingsHubGlyph.history => 'assets/settings_icons/ic_history',
+        SettingsHubGlyph.download => 'assets/settings_icons/ic_download',
+        SettingsHubGlyph.downloadCircle => 'assets/settings_icons/ic_folder',
+        SettingsHubGlyph.downloadTray => 'assets/settings_icons/ic_folder',
+        SettingsHubGlyph.modules => 'assets/settings_icons/ic_icons',
+        SettingsHubGlyph.diagnostics => 'assets/settings_icons/ic_diagnostics',
+        SettingsHubGlyph.sources => 'assets/settings_icons/ic_sources',
+        SettingsHubGlyph.proxy => 'assets/settings_icons/ic_shieldprx',
+        SettingsHubGlyph.about => 'assets/settings_icons/ic_about',
+        SettingsHubGlyph.speed => 'assets/settings_icons/ic_speed',
+        SettingsHubGlyph.folder => 'assets/settings_icons/ic_folder',
       };
 }
 
@@ -105,7 +107,7 @@ class SettingsHubIcon extends StatelessWidget {
     this.icon,
     this.glyph,
     required this.tint,
-    this.size = 30,
+    this.size = 44,
     this.foreground = Colors.white,
   });
 
@@ -118,8 +120,9 @@ class SettingsHubIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final effective = glyph ?? SettingsHubGlyph.of(icon);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Image.asset(
-      effective.asset,
+      '${effective.asset}_${isDark ? 'dark' : 'light'}.png',
       width: size,
       height: size,
       fit: BoxFit.fill,

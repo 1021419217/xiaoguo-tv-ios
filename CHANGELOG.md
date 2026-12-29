@@ -1,5 +1,9 @@
 # 更新日志
 
+## 4.2.9+250
+
+- 设置菜单图标换用 thesvg.org 现成彩色品牌图标拼配：历史=Multi-Scrobbler、下载管理=ShareX、模块=Thunderstore、站源账号=Bitwarden、诊断=Uptime Kuma、外观=Figma、播放=Infuse、站源=Feedly、下载=Google Drive、存储=Redis、代理=OpenVPN、用户=Keycloak、关于=Apple；每枚裁透明边后以 65x65 居中放进 95x95 圆角矩形底座。
+- 按系统明暗自动切换深浅两套底座（深色深灰 / 白天浅灰），白天模式的 Apple 使用官方 mono 黑色版防隐身；手机设置页图标显示 44、TV 侧栏 36，其余页面与自定义重点色逻辑不变。
 ## 4.2.8+249
 
 - 设置菜单图标重做：直接复刻 Telegram iOS 官方 `renderSettingsIcon` 的 30x30 矢量白符号 + Gradient(plusLighter) + Backdrop(overlay) + 圆角 8/30，离线合成 14 枚成品图标，符号更饱满通透；色板收敛到 Telegram 原色板（蓝/天蓝/靛紫/紫/绿/橙/红/灰），去掉偏跳的青绿与粉紫。

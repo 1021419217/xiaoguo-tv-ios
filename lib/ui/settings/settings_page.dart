@@ -956,7 +956,7 @@ class _GroupItem extends StatelessWidget {
                   icon: icon,
                   glyph: glyph,
                   tint: iconColor ?? SettingsHubTint.warm,
-                  size: 28,
+                  size: 36,
                 ),
               Expanded(
                 child: Text(
