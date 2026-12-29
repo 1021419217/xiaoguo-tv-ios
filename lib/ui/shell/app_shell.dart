@@ -886,9 +886,9 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
           // 纯胶囊，半径 = 高度/2 = 64/2 = 32。之前用 28 是圆角矩形（28 < 32），
           // 与内部半圆的指示器永远不可能同心，这就是“弧度对不上”的根。
           borderRadius: BorderRadius.circular(32),
-          side: dark
-              ? const BorderSide(color: Color(0x17FFFFFF), width: 0.5)
-              : BorderSide.none,
+          border: dark
+              ? Border.all(color: const Color(0x17FFFFFF), width: 0.5)
+              : null,
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.34),
