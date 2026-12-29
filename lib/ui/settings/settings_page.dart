@@ -374,14 +374,19 @@ class _SettingsPageState extends State<SettingsPage> {
                   group != SettingsGroup.diagnostics)
                 group,
           ];
-          // 每 3 个分组一张卡片，卡片之间只留空隙、不再写分类小标题，整体更干净。
+          // 每 3 个分组一段，段名按内容归组，恢复分类小标题增强层次个性。
           const sectionSize = 3;
+          const sections = ['界面与播放', '设备与数据', '账号与关于'];
           return ListView(
             // 底部留出悬浮胶囊导航的空间，避免最后一项被遮住。
             // 顶部不再额外加留白：SafeArea 已经把状态栏与磨砂顶栏让出来了。
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
             children: [
               if (widget.historyPage != null || widget.downloadsPage != null) ...[
+                const SectionHeader(
+                  title: '内容',
+                  padding: EdgeInsets.fromLTRB(4, 2, 8, 6),
+                ),
                 GroupCard(
                   children: [
                     if (widget.historyPage != null)
@@ -408,8 +413,12 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
               ],
+              const SectionHeader(
+                title: '常用',
+                padding: EdgeInsets.fromLTRB(4, 2, 8, 6),
+              ),
               GroupCard(
                 children: [
                   SettingsTile(
@@ -449,7 +458,10 @@ class _SettingsPageState extends State<SettingsPage> {
                 section * sectionSize < groups.length;
                 section++
               ) ...[
-                const SizedBox(height: 12),
+                SectionHeader(
+                  title: sections[section],
+                  padding: const EdgeInsets.fromLTRB(4, 18, 8, 8),
+                ),
                 GroupCard(
                   children: [
                     for (

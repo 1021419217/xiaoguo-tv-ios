@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 /// 13 枚设置入口各选一枚语义贴合的彩色品牌图标
 /// （Multi-Scrobbler / ShareX / Thunderstore / Bitwarden / Uptime Kuma /
 /// Figma / Infuse / Feedly / Google Drive / Redis / OpenVPN / Keycloak / Apple），
-/// 统一裁透明边后按 65x65 居中放入 95x95 圆角矩形底座：
+/// 统一裁透明边后按 54x54 居中放入 95x95 圆形底座：
 ///   深色：深灰渐变 + 1px 内高光；白天：浅灰渐变 + 细描边与内高光；
 ///   白天模式的 Apple 换官方 mono 黑色版，避免纯白图标在浅底隐身。
 /// 成品放在 assets/settings_icons/ic_*_dark.png 与 ic_*_light.png，

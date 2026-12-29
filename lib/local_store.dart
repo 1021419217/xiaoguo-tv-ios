@@ -566,7 +566,7 @@ class LocalStore extends ChangeNotifier {
       ThemeColor.byName(_settings['themeColor']) ?? ThemeColor.orange;
 
   /// 重点色模式：neutral = 素白（默认中性黑玻璃），custom = 自定义色，
-  /// 其余是 ThemeColor.name（预设六色）。
+  /// 其余是 ThemeColor.name（预设色板）。
   String get accentMode {
     final value = _settings['accentMode'];
     if (value == 'neutral' || value == 'custom') return value as String;
@@ -585,7 +585,7 @@ class LocalStore extends ChangeNotifier {
       return Color(accentCustom ?? ThemeColor.orange.seed);
     }
     if (accentMode == 'neutral') return null;
-    return Color((ThemeColor.byName(accentMode) ?? ThemeColor.orange).seed);
+    return accentPresetColor(ThemeColor.byName(accentMode) ?? ThemeColor.orange);
   }
   bool get sideBarExpanded => preferences.getBool('sideBarExpanded') ?? true;
   bool get playerWide => preferences.getBool('playerWide') ?? false;
