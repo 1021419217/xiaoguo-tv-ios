@@ -1,5 +1,9 @@
 # 更新日志
 
+## 4.3.0+251
+
+- 设置菜单图标显示尺寸从 44 收敛到 30（95 底座 / 65 内部图标的比例与深浅双版不变），手机列表不再显得傻大粗；TV / 分栏侧栏仍为 36。
+
 ## 4.2.9+250
 
 - 设置菜单图标换用 thesvg.org 现成彩色品牌图标拼配：历史=Multi-Scrobbler、下载管理=ShareX、模块=Thunderstore、站源账号=Bitwarden、诊断=Uptime Kuma、外观=Figma、播放=Infuse、站源=Feedly、下载=Google Drive、存储=Redis、代理=OpenVPN、用户=Keycloak、关于=Apple；每枚裁透明边后以 65x65 居中放进 95x95 圆角矩形底座。

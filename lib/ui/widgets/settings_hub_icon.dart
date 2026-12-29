@@ -107,7 +107,7 @@ class SettingsHubIcon extends StatelessWidget {
     this.icon,
     this.glyph,
     required this.tint,
-    this.size = 44,
+    this.size = 30,
     this.foreground = Colors.white,
   });
 
