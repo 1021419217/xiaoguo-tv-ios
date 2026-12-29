@@ -8,7 +8,6 @@ import '../widgets/bar_button.dart';
 
 import '../widgets/frosted_header.dart';
 
-import '../widgets/settings_sub_icon.dart';
 bool settingsSplit(BuildContext context) =>
     switch (AppScope.formFactorOf(context)) {
       FormFactor.phone => false,
@@ -72,11 +71,6 @@ Future<T?> showOptionDialog<T>(
                         minTileHeight: 46,
                         autofocus: option.key == selected,
                         selected: option.key == selected,
-                        leading: settingsSubIcon(
-                          pageContext,
-                          option.value,
-                          size: 20,
-                        ),
                         title: Text(
                           option.value,
                           style: TextStyle(
@@ -138,7 +132,6 @@ class SwitchTile extends StatelessWidget {
       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
       // 显式走主题字号，和 SettingsTile 保持同一档大小（标题 17 / 副标题 14.5），
       // 不依赖 SwitchListTile 在不同 Flutter 版本里的默认 textStyle。
-      secondary: settingsSubIcon(context, title),
       title: Text(
         title,
         style: Theme.of(context).textTheme.titleMedium?.copyWith(

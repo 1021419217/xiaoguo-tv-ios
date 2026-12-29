@@ -59,22 +59,23 @@ abstract final class AppTheme {
     final base = ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
     final dark = brightness == Brightness.dark;
 
-    // 纯黑玻璃拟态：深色下用 AMOLED 纯黑底 + 分层深灰容器 + 白色细描边，
-    // 深灰底 + 半透明玻璃层：列表卡片走 GlassCard 的纯绘制渐变，避免逐卡高斯模糊。
+    // 照抄 dsh-Go `DshSurfaces.dark(AppAccent.graphite)`：
+    // 石墨中性色由 OKLCH 保持明度、转色相 262°、彩度 ×0.25 推导，
+    // 页面渐变与光晕由 DshBackdrop 绘制，卡片走 GlassCard 白 5% + 发丝 7%（零模糊）。
     final glassScheme = dark
         ? base.copyWith(
-            surface: const Color(0xFF26262C),
-            onSurface: Colors.white,
-            onSurfaceVariant: const Color(0xFFA6A6B2),
-            outline: Colors.white.withValues(alpha: 0.18),
-            outlineVariant: Colors.white.withValues(alpha: 0.13),
-            surfaceContainerLowest: const Color(0xFF202026),
-            surfaceContainerLow: const Color(0xFF232329),
-            surfaceContainer: const Color(0xFF2C2C33),
-            surfaceContainerHigh: const Color(0xFF32323A),
-            surfaceContainerHighest: const Color(0xFF383842),
-            surfaceDim: const Color(0xFF1E1E24),
-            surfaceBright: const Color(0xFF40404A),
+            surface: const Color(0xFF1E1F21),
+            onSurface: const Color(0xFFE8E9EB),
+            onSurfaceVariant: const Color(0xFFB9BBBD),
+            outline: const Color(0xFF737578),
+            outlineVariant: const Color(0xFF303135),
+            surfaceContainerLowest: const Color(0xFF18191B),
+            surfaceContainerLow: const Color(0xFF222326),
+            surfaceContainer: const Color(0xFF252628),
+            surfaceContainerHigh: const Color(0xFF2A2B2E),
+            surfaceContainerHighest: const Color(0xFF2E3033),
+            surfaceDim: const Color(0xFF18191B),
+            surfaceBright: const Color(0xFF323337),
             // 默认素白（不染色，保持中性黑玻璃）；用户选了重点色（预设或自定义）
             // 时，primary 一组由该色驱动：开关/进度条/选中态/主按钮都跟着变。
             primary: accent ?? const Color(0xFFF2F2F5),
@@ -88,9 +89,9 @@ abstract final class AppTheme {
                 ? Colors.white.withValues(alpha: 0.18)
                 : accent.withValues(alpha: 0.24),
             onPrimaryContainer: accent == null ? Colors.white : accent,
-            secondaryContainer: Colors.white.withValues(alpha: 0.14),
-            onSecondaryContainer: Colors.white,
-            tertiaryContainer: Colors.white.withValues(alpha: 0.14),
+            secondaryContainer: Colors.white.withValues(alpha: 0.06),
+            onSecondaryContainer: const Color(0xFFE8E9EB),
+            tertiaryContainer: Colors.white.withValues(alpha: 0.06),
             onTertiaryContainer: Colors.white,
           )
         : base.copyWith(
@@ -136,12 +137,12 @@ abstract final class AppTheme {
 
     const radius = 18.0;
     final background = dark
-        ? (pureBlack ? Colors.black : const Color(0xFF26262C))
+        ? (pureBlack ? Colors.black : const Color(0xFF1F2022))
         : scheme.surfaceContainerLowest;
     // 卡片用半透明磨砂：低不透明度 + 细描边，让下层内容与模糊透出来。
     final glass = CardThemeData(
       color: dark
-          ? Colors.white.withValues(alpha: 0.07)
+          ? Colors.white.withValues(alpha: 0.05)
           : scheme.surfaceContainer,
       elevation: 0,
       margin: EdgeInsets.zero,

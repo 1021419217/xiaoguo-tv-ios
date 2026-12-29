@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-/// 全局玻璃卡片：深色下用「半透明白渐变 + 细高光描边」模拟磨砂玻璃厚度。
-/// 不逐卡使用 BackdropFilter：列表里几十张卡片同时做高斯模糊会触发大量
-/// saveLayer 合成，造成二级页转场重影与滚动掉帧。底栏等少量静态容器仍保留真模糊。
+/// 全局玻璃卡片：深色照抄 dsh-Go `GlassTier.card`（白 5% 填充 + 白 7% 发丝描边，
+/// blurSigma = 0）。真正的层次来自 DshBackdrop 的固定渐变与两团光晕；
+/// 逐卡高斯模糊会触发大量 saveLayer 合成导致转场重影与掉帧，故不使用。
 class GlassCard extends StatelessWidget {
   const GlassCard({
     super.key,
@@ -31,26 +31,13 @@ class GlassCard extends StatelessWidget {
       );
     }
     return Material(
-      color: tint ?? const Color(0x0DFFFFFF),
+      color: tint ?? const Color(0x0DFFFFFF), // white 5%
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(radius),
-        side: const BorderSide(color: Color(0x2BFFFFFF)),
+        side: const BorderSide(color: Color(0x12FFFFFF), width: 0.5), // hairline white 7%
       ),
       clipBehavior: Clip.antiAlias,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(radius),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0x26FFFFFF), // 15%
-              Color(0x12FFFFFF), // 7%
-            ],
-          ),
-        ),
-        child: child,
-      ),
+      child: child,
     );
   }
 }

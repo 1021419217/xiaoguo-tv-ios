@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+
+import '../widgets/dsh_backdrop.dart';
 import 'package:flutter/services.dart';
 import '../../download_converter.dart';
 import '../../download_overview.dart';
@@ -364,7 +366,12 @@ class _AppShellState extends State<AppShell>
       },
       child: switch (AppScope.formFactorOf(context)) {
         FormFactor.phone => Scaffold(
-          body: pages,
+          body: Stack(
+            children: [
+              const Positioned.fill(child: IgnorePointer(child: DshBackdrop())),
+              pages,
+            ],
+          ),
           extendBody: true,
           bottomNavigationBar: covered ? null : _GlassBottomBar(
             tabs: tabs,
@@ -459,7 +466,10 @@ class _AppShellState extends State<AppShell>
     final roomy = MediaQuery.sizeOf(context).width >= 840;
     final expanded = roomy && widget.store.sideBarExpanded;
     return Scaffold(
-      body: Row(
+      body: Stack(
+        children: [
+          const Positioned.fill(child: IgnorePointer(child: DshBackdrop())),
+          Row(
         children: [
           _SideBar(
             tabs: _tabs,
@@ -482,6 +492,8 @@ class _AppShellState extends State<AppShell>
               ),
             ),
           ),
+        ],
+      ),
         ],
       ),
     );
@@ -874,6 +886,9 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
           // 纯胶囊，半径 = 高度/2 = 64/2 = 32。之前用 28 是圆角矩形（28 < 32），
           // 与内部半圆的指示器永远不可能同心，这就是“弧度对不上”的根。
           borderRadius: BorderRadius.circular(32),
+          side: dark
+              ? const BorderSide(color: Color(0x17FFFFFF), width: 0.5)
+              : BorderSide.none,
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.34),
@@ -891,7 +906,7 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
         child: ClipRRect(
         borderRadius: BorderRadius.circular(32),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final itemWidth = count == 0 ? 0.0 : constraints.maxWidth / count;
@@ -905,7 +920,7 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
                     Positioned.fill(
                       child: ColoredBox(
                         color: dark
-                            ? const Color(0xFF1C1815).withValues(alpha: 0.38)
+                            ? const Color(0xFF2D2E31).withValues(alpha: 0.72)
                             : const Color(0xFFFBF9F5).withValues(alpha: 0.90),
                       ),
                     ),
@@ -919,9 +934,9 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
                             end: Alignment.bottomCenter,
                             colors: dark
                                 ? [
-                                    Colors.white.withValues(alpha: 0.09),
+                                    Colors.white.withValues(alpha: 0.12),
                                     Colors.white.withValues(alpha: 0.0),
-                                    Colors.black.withValues(alpha: 0.07),
+                                    Colors.white.withValues(alpha: 0.0),
                                   ]
                                 : [
                                     Colors.white.withValues(alpha: 0.50),
