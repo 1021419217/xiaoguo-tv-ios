@@ -9,6 +9,7 @@ import '../ui/widgets/bar_button.dart';
 import '../ui/widgets/category_tabs.dart';
 import '../ui/widgets/choice_panel.dart';
 import '../ui/widgets/focus_ring.dart';
+import '../ui/widgets/glass_card.dart';
 import '../ui/widgets/glass_app_bar.dart';
 import '../ui/widgets/status_view.dart';
 import 'live_models.dart';
@@ -756,11 +757,13 @@ class _ChannelTile extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return FocusRing(
       radius: 18,
-      child: Material(
-        color: colors.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(18),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
+      child: GlassCard(
+        radius: 18,
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(18),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
           onTap: onTap,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -854,6 +857,7 @@ class _ChannelTile extends StatelessWidget {
               ),
             ],
           ),
+        ),
         ),
       ),
     );

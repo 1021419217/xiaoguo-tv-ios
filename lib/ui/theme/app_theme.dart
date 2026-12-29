@@ -63,18 +63,18 @@ abstract final class AppTheme {
     // 模拟毛玻璃的分层通透感（真 BackdropFilter 用在有背景图的页面）。
     final glassScheme = dark
         ? base.copyWith(
-            surface: const Color(0xFF2A2A30),
+            surface: const Color(0xFF0E0E13),
             onSurface: Colors.white,
-            onSurfaceVariant: const Color(0xFFA4A4AE),
+            onSurfaceVariant: const Color(0xFF9C9CA8),
             outline: Colors.white.withValues(alpha: 0.14),
             outlineVariant: Colors.white.withValues(alpha: 0.09),
-            surfaceContainerLowest: const Color(0xFF25252A),
-            surfaceContainerLow: const Color(0xFF2E2E34),
-            surfaceContainer: const Color(0xFF38383E),
-            surfaceContainerHigh: const Color(0xFF404048),
-            surfaceContainerHighest: const Color(0xFF484852),
-            surfaceDim: const Color(0xFF212126),
-            surfaceBright: const Color(0xFF4C4C56),
+            surfaceContainerLowest: const Color(0xFF0A0A0E),
+            surfaceContainerLow: const Color(0xFF121218),
+            surfaceContainer: const Color(0xFF16161D),
+            surfaceContainerHigh: const Color(0xFF1C1C24),
+            surfaceContainerHighest: const Color(0xFF24242D),
+            surfaceDim: const Color(0xFF08080B),
+            surfaceBright: const Color(0xFF2C2C36),
             // 默认素白（不染色，保持中性黑玻璃）；用户选了重点色（预设或自定义）
             // 时，primary 一组由该色驱动：开关/进度条/选中态/主按钮都跟着变。
             primary: accent ?? const Color(0xFFF2F2F5),
@@ -136,7 +136,7 @@ abstract final class AppTheme {
 
     const radius = 18.0;
     final background = dark
-        ? (pureBlack ? Colors.black : const Color(0xFF2A2A30))
+        ? (pureBlack ? Colors.black : const Color(0xFF0E0E13))
         : scheme.surfaceContainerLowest;
     // 卡片用半透明磨砂：低不透明度 + 细描边，让下层内容与模糊透出来。
     final glass = CardThemeData(
@@ -156,7 +156,7 @@ abstract final class AppTheme {
     final theme = ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      scaffoldBackgroundColor: background,
+      scaffoldBackgroundColor: dark && !pureBlack ? Colors.transparent : background,
       canvasColor: background,
       // 角标（底栏下载数）之前走 M3 默认的 error 色，深色主题下是紫色，
       // 和纯黑玻璃拟态割裂。统一用中性高光：深色=白底深字，浅色=深底白字。

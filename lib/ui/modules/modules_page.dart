@@ -23,6 +23,7 @@ import '../widgets/bar_button.dart';
 import '../widgets/category_tabs.dart';
 import '../widgets/choice_panel.dart';
 import '../widgets/focus_ring.dart';
+import '../widgets/glass_card.dart';
 import '../widgets/form_text_field.dart';
 import '../widgets/group_card.dart';
 import '../widgets/settings_hub_icon.dart';
@@ -1071,13 +1072,8 @@ class _ModuleCard extends StatelessWidget {
     );
     final footer = leading.isNotEmpty || actions.isNotEmpty;
     final trimmed = name.trim();
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: colors.surfaceContainer.withValues(alpha: 0.72),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: colors.outlineVariant),
-      ),
+    return GlassCard(
+      radius: 20,
       child: Material(
         color: Colors.transparent,
         child: InkWell(

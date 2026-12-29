@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'focus_ring.dart';
+import 'glass_card.dart';
 import 'settings_hub_icon.dart';
 import 'settings_sub_icon.dart';
 
@@ -15,14 +16,15 @@ class GroupCard extends StatelessWidget {
     // 用 Material 承载底色而不是 Container：ListTile / InkWell 的水波纹只会画在
     // 最近的 Material 上，套一层带底色的 Container 会把水波纹盖在下面——
     // 设置页所有条目点下去都没有任何反馈，就是这个原因。
-    return Material(
-      color: colors.surfaceContainer.withValues(alpha: 0.72),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: colors.outlineVariant),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
+    return GlassCard(
+      radius: 18,
+      child: Material(
+        type: MaterialType.transparency,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (var i = 0; i < children.length; i++) ...[
@@ -34,6 +36,7 @@ class GroupCard extends StatelessWidget {
             children[i],
           ],
         ],
+        ),
       ),
     );
   }
