@@ -9,7 +9,7 @@ class GlassCard extends StatelessWidget {
     super.key,
     required this.child,
     this.radius = 18,
-    this.blur = 24,
+    this.blur = 22,
     this.tint,
   });
 
@@ -44,11 +44,11 @@ class GlassCard extends StatelessWidget {
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                Colors.white.withValues(alpha: 0.10),
-                Colors.white.withValues(alpha: 0.035),
+                Colors.white.withValues(alpha: 0.15),
+                Colors.white.withValues(alpha: 0.07),
               ],
             ),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.17)),
           ),
           child: child,
         ),
