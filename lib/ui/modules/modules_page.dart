@@ -84,7 +84,7 @@ class _ModulesPageState extends State<ModulesPage>
   static ModuleStore? _indexCache;
   static ModuleStore? _personalCache;
 
-  // 「导入」并入「内置」后共 4 个分类：已安装 / 在线 / 个人仓库 / 内置·导入。
+  // 「导入」并入「内置」后共 4 个分类：已安装 / 个人仓库 / 在线 / 内置·导入。
   late final _tabs = TabController(length: 4, vsync: this)
     ..addListener(_tabChanged);
   List<SourceModule>? _modules = _modulesCache;
@@ -107,13 +107,17 @@ class _ModulesPageState extends State<ModulesPage>
 
   bool get _canInstall => _store.profile.admin && !_store.locked && !_busy;
 
+  /// 本次进入页面后的首次刷新是否已完成。旧缓存里的已装版本与索引版本
+  /// 可能短暂对不上，直接算「可更新」会让顶部横幅先闪一下再消失；
+  /// 等三路刷新都回来后再判断，消除这层抖动。
+  bool _ready = false;
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _refresh();
-      _loadIndex();
-      _loadPersonalIndex();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await Future.wait([_refresh(), _loadIndex(), _loadPersonalIndex()]);
+      if (mounted) setState(() => _ready = true);
     });
   }
 
@@ -148,8 +152,8 @@ class _ModulesPageState extends State<ModulesPage>
   Widget _tabBar() {
     final labels = [
       '已安装 ${_modules?.length ?? 0}',
-      '在线 ${_onlineCount()}',
       '个人仓库 ${_personalIndex?.entries.length ?? 0}',
+      '在线 ${_onlineCount()}',
       '内置·导入',
     ];
     final options = [
@@ -527,7 +531,8 @@ class _ModulesPageState extends State<ModulesPage>
           child: Column(spacing: 10, children: header),
         ),
       // 一键更新：仅当有模块可更新时显示，毛玻璃卡片，点了先刷新索引再批量更新。
-      if (!_store.locked) _buildUpdateBanner(context, _updatableModules().length),
+      if (!_store.locked)
+        _buildUpdateBanner(context, _ready ? _updatableModules().length : 0),
       // 原先这里是两张整块 SettingsCard（各占一行图标+标题+副标题+箭头），
       // 加起来一百多像素高。改成一行两个按钮，节省了大部分纵向空间。
       if (!_store.locked)
@@ -991,7 +996,7 @@ class _ModulesPageState extends State<ModulesPage>
             BarButton(
               icon: Icons.refresh_rounded,
               tooltip: '刷新',
-              onPressed: _tabs.index == 2
+              onPressed: _tabs.index == 1
                   ? (_personalIndex == null && _personalIndexError == null
                       ? null
                       : () => _loadPersonalIndex(notify: true))
@@ -1014,8 +1019,8 @@ class _ModulesPageState extends State<ModulesPage>
               controller: _tabs,
               children: [
                 _installedTab(),
-                _catalogTab(bundled: false),
                 _catalogTab(bundled: false, personal: true),
+                _catalogTab(bundled: false),
                 _catalogTab(bundled: true, withImport: true),
               ],
             ),
