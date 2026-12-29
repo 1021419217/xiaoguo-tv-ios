@@ -1402,14 +1402,14 @@ class _AmbientBackdrop extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        const ColoredBox(color: Color(0xFF26262C)),
+        const ColoredBox(color: Color(0xFF0E0E13)),
         const DecoratedBox(
           decoration: BoxDecoration(
             gradient: RadialGradient(
               center: Alignment(0.78, -0.72),
               radius: 0.72,
               colors: [
-                Color(0x195B4E96),
+                Color(0x2E5B4E96),
                 Color(0x005B4E96),
               ],
             ),
@@ -1421,7 +1421,7 @@ class _AmbientBackdrop extends StatelessWidget {
               center: Alignment(-0.82, 0.86),
               radius: 0.68,
               colors: [
-                Color(0x19366E9E),
+                Color(0x24366E9E),
                 Color(0x00366E9E),
               ],
             ),
