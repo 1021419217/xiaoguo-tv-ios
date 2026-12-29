@@ -60,21 +60,21 @@ abstract final class AppTheme {
     final dark = brightness == Brightness.dark;
 
     // 纯黑玻璃拟态：深色下用 AMOLED 纯黑底 + 分层深灰容器 + 白色细描边，
-    // 模拟毛玻璃的分层通透感（真 BackdropFilter 用在有背景图的页面）。
+    // 深灰底 + 半透明玻璃层：列表卡片走 GlassCard 的纯绘制渐变，避免逐卡高斯模糊。
     final glassScheme = dark
         ? base.copyWith(
-            surface: const Color(0xFF0E0E13),
+            surface: const Color(0xFF26262C),
             onSurface: Colors.white,
-            onSurfaceVariant: const Color(0xFF9C9CA8),
-            outline: Colors.white.withValues(alpha: 0.14),
-            outlineVariant: Colors.white.withValues(alpha: 0.09),
-            surfaceContainerLowest: const Color(0xFF0A0A0E),
-            surfaceContainerLow: const Color(0xFF121218),
-            surfaceContainer: const Color(0xFF16161D),
-            surfaceContainerHigh: const Color(0xFF1C1C24),
-            surfaceContainerHighest: const Color(0xFF24242D),
-            surfaceDim: const Color(0xFF08080B),
-            surfaceBright: const Color(0xFF2C2C36),
+            onSurfaceVariant: const Color(0xFFA6A6B2),
+            outline: Colors.white.withValues(alpha: 0.18),
+            outlineVariant: Colors.white.withValues(alpha: 0.13),
+            surfaceContainerLowest: const Color(0xFF202026),
+            surfaceContainerLow: const Color(0xFF232329),
+            surfaceContainer: const Color(0xFF2C2C33),
+            surfaceContainerHigh: const Color(0xFF32323A),
+            surfaceContainerHighest: const Color(0xFF383842),
+            surfaceDim: const Color(0xFF1E1E24),
+            surfaceBright: const Color(0xFF40404A),
             // 默认素白（不染色，保持中性黑玻璃）；用户选了重点色（预设或自定义）
             // 时，primary 一组由该色驱动：开关/进度条/选中态/主按钮都跟着变。
             primary: accent ?? const Color(0xFFF2F2F5),
@@ -136,12 +136,12 @@ abstract final class AppTheme {
 
     const radius = 18.0;
     final background = dark
-        ? (pureBlack ? Colors.black : const Color(0xFF0E0E13))
+        ? (pureBlack ? Colors.black : const Color(0xFF26262C))
         : scheme.surfaceContainerLowest;
     // 卡片用半透明磨砂：低不透明度 + 细描边，让下层内容与模糊透出来。
     final glass = CardThemeData(
       color: dark
-          ? scheme.surfaceContainer.withValues(alpha: 0.72)
+          ? Colors.white.withValues(alpha: 0.07)
           : scheme.surfaceContainer,
       elevation: 0,
       margin: EdgeInsets.zero,
@@ -156,7 +156,7 @@ abstract final class AppTheme {
     final theme = ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      scaffoldBackgroundColor: dark && !pureBlack ? Colors.transparent : background,
+      scaffoldBackgroundColor: background,
       canvasColor: background,
       // 角标（底栏下载数）之前走 M3 默认的 error 色，深色主题下是紫色，
       // 和纯黑玻璃拟态割裂。统一用中性高光：深色=白底深字，浅色=深底白字。

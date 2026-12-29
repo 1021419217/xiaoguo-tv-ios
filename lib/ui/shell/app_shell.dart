@@ -353,7 +353,7 @@ class _AppShellState extends State<AppShell>
     final tabs = _tabs;
     if (!tabs.contains(_tab)) _tab = AppTab.explore;
     final covered = _navigator?.canPop() ?? false;
-    return _AmbientBackdrop(child: PopScope(
+    return PopScope(
       canPop:
           _exitWindow != null &&
           _tab == AppTab.explore &&
@@ -419,7 +419,7 @@ class _AppShellState extends State<AppShell>
           ),
         ),
       },
-    ));
+    );
   }
 
   Widget _badged(AppTab tab, Widget icon) => tab == AppTab.settings
@@ -1386,49 +1386,6 @@ class _TelevisionTab extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// 深黑底 + 两团极淡冷色氛围光：玻璃卡片的高斯模糊有真实内容可折射，
-/// 不会退化成一块死灰；浅色与「纯黑深色模式」下保持干净纯色。
-class _AmbientBackdrop extends StatelessWidget {
-  const _AmbientBackdrop({required this.child});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    if (Theme.of(context).brightness != Brightness.dark) return child;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        const ColoredBox(color: Color(0xFF0E0E13)),
-        const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              center: Alignment(0.78, -0.72),
-              radius: 0.72,
-              colors: [
-                Color(0x2E5B4E96),
-                Color(0x005B4E96),
-              ],
-            ),
-          ),
-        ),
-        const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              center: Alignment(-0.82, 0.86),
-              radius: 0.68,
-              colors: [
-                Color(0x24366E9E),
-                Color(0x00366E9E),
-              ],
-            ),
-          ),
-        ),
-        child,
-      ],
     );
   }
 }
