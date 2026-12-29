@@ -1,0 +1,90 @@
+import 'package:flutter/material.dart';
+
+/// 二级 / 三级设置菜单前置图标。
+/// 取自 Phosphor Icons（MIT，https://github.com/phosphor-icons/core）官方 duotone SVG，
+/// 离线渲染为深浅两套 PNG（assets/settings_sub_icons/ic_<key>_dark|light.png）。
+/// 一级主页仍使用 thesvg 圆形彩色图标，此处只做 22dp / 18dp 的层级递降。
+const Map<String, String> _subIconMap = {
+  '上下滑动切换剧集': 'skip',
+  '下载完成后自动导出': 'download',
+  '下载管理': 'download',
+  '不隐藏播控': 'eyeOff',
+  '主题模式': 'appearance',
+  '代理地址': 'proxy',
+  '允许下载': 'download',
+  '全局震动': 'vibrate',
+  '全屏显示时间': 'sliders',
+  '全屏显示网速': 'speed',
+  '兼容渲染模式': 'sliders',
+  '删除全部数据': 'trash',
+  '刷新用量': 'stats',
+  '匿名使用统计': 'stats',
+  '历史': 'history',
+  '双击快退/快进': 'skip',
+  '取消此用户密码': 'lock',
+  '启动时检查更新': 'update',
+  '启动时需要登录': 'lock',
+  '在主页显示模糊封面按钮': 'eyeOff',
+  '导出备份': 'export',
+  '开屏自动模糊封面': 'eyeOff',
+  '当前下载目录': 'folder',
+  '恢复备份': 'restore',
+  '恢复默认下载目录': 'folder',
+  '手动导出后删除 App 内副本': 'export',
+  '按站源分类保存': 'folder',
+  '搜索用字母键盘': 'keyboard',
+  '播放调试日记': 'diary',
+  '无法读取网络与下载设置': 'warning',
+  '更改并迁移目录': 'folder',
+  '检查更新': 'update',
+  '模块': 'modules',
+  '模糊所有界面的封面': 'eyeOff',
+  '横屏底部进度线': 'sliders',
+  '横屏视频也使用竖屏样式': 'desktop',
+  '横屏视频默认横屏播放': 'desktop',
+  '添加用户': 'userAdd',
+  '清理缓存': 'trash',
+  '滑动快进震动': 'vibrate',
+  '滑动调节亮度/音量': 'brightness',
+  '状态栏跟随播控隐藏': 'eyeOff',
+  '界面模式': 'desktop',
+  '离开应用时自动小窗': 'pip',
+  '窗口置顶': 'pip',
+  '竖屏自动隐藏播控': 'eyeOff',
+  '站源账号': 'account',
+  '纯黑深色模式': 'dark',
+  '自动导出后删除 App 内副本': 'restore',
+  '自动播放下一集': 'skip',
+  '记忆播放': 'play',
+  '过滤 HLS 插播广告': 'shield',
+  '重点色': 'palette',
+  '锁定当前用户': 'lock',
+  '长按封面追剧': 'bookmark',
+  '预加载下一集': 'skip',
+  '首页大海报': 'image',
+  '默认包含 VIP 集': 'download',
+  '默认清晰度': 'sliders',
+  '默认画面比例': 'desktop',
+
+  '浅色': 'appearance',
+  '深色': 'dark',
+  '跟随系统': 'desktop',
+  '自动识别设备': 'desktop',
+  '电视': 'desktop',
+  '手机': 'account',
+  '平板': 'desktop',
+  '窗口': 'desktop',
+  '选项': 'sliders',
+};
+
+Widget? settingsSubIcon(BuildContext context, String title, {double size = 22}) {
+  final key = _subIconMap[title];
+  if (key == null) return null;
+  final suffix = Theme.of(context).brightness == Brightness.dark ? 'dark' : 'light';
+  return Image.asset(
+    'assets/settings_sub_icons/ic_${key}_$suffix.png',
+    width: size,
+    height: size,
+    fit: BoxFit.contain,
+  );
+}

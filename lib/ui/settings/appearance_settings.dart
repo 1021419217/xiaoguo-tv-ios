@@ -1,13 +1,10 @@
 import 'package:flutter/material.dart';
-
 import '../../local_store.dart';
 import '../app_scope.dart';
 import '../widgets/group_card.dart';
 import 'accent_color_picker.dart';
 import 'settings_rows.dart';
-
 const themeModes = {'light': '浅色', 'dark': '深色', 'system': '跟随系统'};
-
 // 界面模式（改设备形态）：用户可手动切换 手机/平板/电视/窗口 形态。
 const displayModes = {
   'auto': '自动识别设备',
@@ -16,24 +13,21 @@ const displayModes = {
   'pad': '平板',
   'window': '窗口',
 };
-
 Map<String, String> get availableDisplayModes => {
   for (final MapEntry(:key, :value) in displayModes.entries)
     if (desktopPlatform || key != 'window') key: value,
 };
-
 String platformDisplayMode(String mode) =>
     mode == 'window' && !desktopPlatform ? 'pad' : mode;
-
 class AppearanceSettings extends StatelessWidget {
   const AppearanceSettings({super.key, required this.store});
   final LocalStore store;
-
   @override
   Widget build(BuildContext context) {
     return Column(
-      spacing: 12,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        const SectionHeader(title: '主题与色彩', compact: true),
         GroupCard(
           children: [
             SettingsTile(
@@ -60,7 +54,12 @@ class AppearanceSettings extends StatelessWidget {
               subtitle: accentColorLabel(store),
               onTap: () => showAccentColorSheet(context, store),
             ),
-            const Divider(indent: 16, endIndent: 16),
+          ],
+        ),
+        const SizedBox(height: 12),
+        const SectionHeader(title: '交互与开关', compact: true),
+        GroupCard(
+          children: [
             SwitchTile(
               title: '纯黑深色模式',
               subtitle: '深色时背景改为纯黑，适合 OLED 屏幕',
@@ -86,6 +85,8 @@ class AppearanceSettings extends StatelessWidget {
             ),
           ],
         ),
+        const SizedBox(height: 12),
+        const SectionHeader(title: '封面显示', compact: true),
         GroupCard(
           children: [
             if (!AppScope.of(context).television) ...[
@@ -157,6 +158,8 @@ class AppearanceSettings extends StatelessWidget {
               ),
           ],
         ),
+        const SizedBox(height: 12),
+        const SectionHeader(title: '设备形态', compact: true),
         GroupCard(
           children: [
             SettingsTile(

@@ -1,8 +1,6 @@
 import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-
 import '../../local_store.dart';
 import '../../resource_settings_editor.dart';
 import '../app_scope.dart';
@@ -19,9 +17,7 @@ import 'settings_rows.dart';
 import 'settings_sections.dart';
 import '../widgets/settings_hub_icon.dart';
 import 'sources_view.dart';
-
 typedef _Subpage = ({String title, WidgetBuilder body});
-
 // 照 Telegram 截图的多彩 iOS 系统色：外观天蓝 / 播放蓝 / 账号靛紫 / 存储绿 /
 // 历史紫 / 下载青 / 模块紫粉 / 诊断红 / 站源蓝 / 代理橙 / 关于灰 / 测速橙 / 文件夹天蓝。
 const _tintOrange = SettingsHubTint.orange;
@@ -34,7 +30,6 @@ const _tintPinkViolet = SettingsHubTint.pinkViolet;
 const _tintRed = SettingsHubTint.red;
 const _tintGray = SettingsHubTint.gray;
 const _tintTeal = SettingsHubTint.teal;
-
 SettingsHubTint _tintOf(SettingsGroup group) => switch (group) {
       SettingsGroup.appearance => _tintLightBlue,
       SettingsGroup.playback => _tintBlue,
@@ -46,7 +41,6 @@ SettingsHubTint _tintOf(SettingsGroup group) => switch (group) {
       SettingsGroup.about => _tintGray,
       SettingsGroup.diagnostics => _tintRed,
     };
-
 void openUsers(BuildContext context, LocalStore store) => openPage<void>(
   context,
   (context) => settingsSplit(context)
@@ -64,21 +58,16 @@ void openUsers(BuildContext context, LocalStore store) => openPage<void>(
           ),
         ),
 );
-
 Future<void> openProxySettings(BuildContext context, LocalStore store) =>
     openPage<void>(context, (_) => _ProxySettingsPage(store: store));
-
 class _ProxySettingsPage extends StatefulWidget {
   const _ProxySettingsPage({required this.store});
   final LocalStore store;
-
   @override
   State<_ProxySettingsPage> createState() => _ProxySettingsPageState();
 }
-
 class _ProxySettingsPageState extends State<_ProxySettingsPage> {
   ResourceSettingsEditor? _editor;
-
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -87,13 +76,11 @@ class _ProxySettingsPageState extends State<_ProxySettingsPage> {
       widget.store,
     )..load();
   }
-
   @override
   void dispose() {
     _editor?.dispose();
     super.dispose();
   }
-
   @override
   Widget build(BuildContext context) => Scaffold(
     // 与设置主页同款：磨砂顶栏 + 玻璃胶囊标题。
@@ -132,7 +119,6 @@ class _ProxySettingsPageState extends State<_ProxySettingsPage> {
     ),
   );
 }
-
 void _openFullPage(BuildContext context, String title, WidgetBuilder body) =>
     openPage<void>(
       context,
@@ -141,7 +127,6 @@ void _openFullPage(BuildContext context, String title, WidgetBuilder body) =>
         body: body(context),
       ),
     );
-
 class SettingsPage extends StatefulWidget {
   const SettingsPage({
     super.key,
@@ -154,11 +139,9 @@ class SettingsPage extends StatefulWidget {
   final SettingsGroup initialGroup;
   final WidgetBuilder? historyPage;
   final WidgetBuilder? downloadsPage;
-
   @override
   State<SettingsPage> createState() => _SettingsPageState();
 }
-
 class _SettingsPageState extends State<SettingsPage> {
   ResourceSettingsEditor? _editor;
   final _groupsScope = FocusScopeNode(
@@ -178,7 +161,6 @@ class _SettingsPageState extends State<SettingsPage> {
   _Subpage? _subpage;
   FocusNode? _opener;
   var _detailFocused = false;
-
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -187,7 +169,6 @@ class _SettingsPageState extends State<SettingsPage> {
       widget.store,
     )..load();
   }
-
   @override
   void dispose() {
     _editor?.dispose();
@@ -202,7 +183,6 @@ class _SettingsPageState extends State<SettingsPage> {
     _downloadsFocus.dispose();
     super.dispose();
   }
-
   String _summary(SettingsGroup group) {
     final store = widget.store;
     final scope = AppScope.of(context);
@@ -222,7 +202,6 @@ class _SettingsPageState extends State<SettingsPage> {
       SettingsGroup.diagnostics => '播放调试日记、备份与恢复',
     };
   }
-
   Widget _section(SettingsGroup group) => Theme(
     // 设置页行距收紧：SettingsTile 的 minTileHeight 已改成 48/64，
     // 这里再给 SwitchListTile 这类没写死高度的行补上 dense，一起变矮。
@@ -236,7 +215,6 @@ class _SettingsPageState extends State<SettingsPage> {
       open: _open,
     ),
   );
-
   void _open(String title, WidgetBuilder body) {
     if (!settingsSplit(context)) {
       _openFullPage(context, title, body);
@@ -246,7 +224,6 @@ class _SettingsPageState extends State<SettingsPage> {
     setState(() => _subpage = (title: title, body: body));
     WidgetsBinding.instance.addPostFrameCallback((_) => _focusDetail());
   }
-
   void _closeSubpage() {
     final opener = _opener;
     _opener = null;
@@ -256,7 +233,6 @@ class _SettingsPageState extends State<SettingsPage> {
       if (opener != null && opener.context != null) revealFocus(opener);
     });
   }
-
   void _select(SettingsGroup group) {
     if (group == _group) return;
     setState(() {
@@ -265,7 +241,6 @@ class _SettingsPageState extends State<SettingsPage> {
       _opener = null;
     });
   }
-
   FocusNode? _detailTarget({required bool resume}) {
     final last = _detailScope.focusedChild;
     if (resume && last != null && last.canRequestFocus) return last;
@@ -274,12 +249,10 @@ class _SettingsPageState extends State<SettingsPage> {
     ).findFirstFocus(_detailScope, ignoreCurrentFocus: true);
     return first == _detailScope ? null : first;
   }
-
   void _focusDetail() {
     if (!mounted || !AppScope.of(context).television) return;
     if (_detailTarget(resume: false) case final target?) revealFocus(target);
   }
-
   KeyEventResult _onGroupsKey(KeyEvent event) {
     if (event is KeyUpEvent ||
         event.logicalKey != LogicalKeyboardKey.arrowRight) {
@@ -290,7 +263,6 @@ class _SettingsPageState extends State<SettingsPage> {
     revealFocus(target);
     return KeyEventResult.handled;
   }
-
   KeyEventResult _onDetailKey(KeyEvent event) {
     if (!AppScope.of(context).television ||
         event is KeyUpEvent ||
@@ -305,7 +277,6 @@ class _SettingsPageState extends State<SettingsPage> {
     revealFocus(_groupFocus[_group.index]);
     return KeyEventResult.handled;
   }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -352,7 +323,6 @@ class _SettingsPageState extends State<SettingsPage> {
       child: settingsSplit(context) ? _split(context) : _phone(context),
     );
   }
-
   Widget _phone(BuildContext context) => Scaffold(
     // 与首页同款：内容从磨砂顶栏背后透出，标题文字换成玻璃胶囊。
     extendBodyBehindAppBar: true,
@@ -487,7 +457,6 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     ),
   );
-
   void _openGroup(SettingsGroup group) => openPage<void>(
     context,
     (pageContext) => Scaffold(
@@ -514,12 +483,26 @@ class _SettingsPageState extends State<SettingsPage> {
         bottom: false,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-          children: [_section(group)],
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+              child: Text(
+                '设置  ›  ${group.label}',
+                style: Theme.of(pageContext).textTheme.bodySmall?.copyWith(
+                  fontSize: 11.5,
+                  color: Theme.of(pageContext)
+                      .colorScheme
+                      .onSurfaceVariant
+                      .withValues(alpha: 0.72),
+                ),
+              ),
+            ),
+            _section(group),
+          ],
         ),
       ),
     ),
   );
-
   /// 站源账号：通用登录入口。模块声明 account 能力后才会在里面列出登录按钮；
   /// 没有此类站源时给出空态说明，避免用户以为改动没生效。
   void _openSourceAccounts() => openPage<void>(
@@ -546,7 +529,6 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     ),
   );
-
   Widget _split(BuildContext context) {
     final television = AppScope.of(context).television;
     return PopScope(
@@ -595,7 +577,6 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     );
   }
-
   Widget _groupList(bool television) {
     final left = television ? televisionInset : 16.0;
     return Column(
@@ -641,7 +622,6 @@ class _SettingsPageState extends State<SettingsPage> {
       ],
     );
   }
-
   /// 与手机端设置页一致：内容（历史/下载管理）、常用（模块/站源账号/诊断）、其余分组。
   /// 旧版桌面侧栏直接罗列枚举：模块那组还叫「站源」且内容为空（SettingsSection 无该分支），
   /// 也没有「模块」页面入口，导致电脑端找不到模块管理。
@@ -751,7 +731,6 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
     ];
   }
-
   Widget _detail(bool television) {
     final subpage = _subpage;
     final top = television ? 27.0 : 20.0;
@@ -816,7 +795,6 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 }
-
 /// 分组详情切换动画（小果原有，保留）：淡入 + 轻微上滑。
 class _PaneSwitcher extends StatelessWidget {
   const _PaneSwitcher({
@@ -824,11 +802,9 @@ class _PaneSwitcher extends StatelessWidget {
     required this.offset,
     required this.child,
   });
-
   final Duration duration;
   final Offset offset;
   final Widget child;
-
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
     duration: Motion.of(context, duration),
@@ -851,7 +827,6 @@ class _PaneSwitcher extends StatelessWidget {
     ),
     child: child,
   );
-
   // 新旧内容保持同一层级和同一 key，切换时不会重建内部状态
   static Widget _inert(Widget child, bool inert) => ExcludeFocus(
     key: child.key,
@@ -862,7 +837,6 @@ class _PaneSwitcher extends StatelessWidget {
     ),
   );
 }
-
 class _DetailHeader extends StatelessWidget {
   const _DetailHeader({
     required this.title,
@@ -874,7 +848,6 @@ class _DetailHeader extends StatelessWidget {
   final double top;
   final double right;
   final VoidCallback? onBack;
-
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.fromLTRB(onBack == null ? 24 : 16, top, right, 0),
@@ -909,7 +882,6 @@ class _DetailHeader extends StatelessWidget {
     ),
   );
 }
-
 class _GroupItem extends StatelessWidget {
   const _GroupItem({
     super.key,
@@ -929,12 +901,10 @@ class _GroupItem extends StatelessWidget {
   final bool autofocus;
   final VoidCallback onTap;
   final VoidCallback? onFocus;
-
   /// 分栏侧栏的彩色圆角方块图标（与手机端设置主页同一套渐变色块）。
   final IconData? icon;
   final SettingsHubGlyph? glyph;
   final SettingsHubTint? iconColor;
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);

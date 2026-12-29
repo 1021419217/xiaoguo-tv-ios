@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'focus_ring.dart';
 import 'settings_hub_icon.dart';
+import 'settings_sub_icon.dart';
 
 /// 深灰分组圆角卡：项目之间用极细分隔线，卡片带半透明磨砂底色与细描边。
 class GroupCard extends StatelessWidget {
@@ -85,14 +86,14 @@ class SettingsTile extends StatelessWidget {
         // 对齐「有个果」SettingsHubRow 的紧凑行距与 12pt 图标-文字间距。
         minTileHeight: compact
             ? (subtitle == null ? 44 : 56)
-            : (subtitle == null ? 48 : 64),
+            : (subtitle == null ? 46 : 56),
         contentPadding: compact
             ? const EdgeInsets.fromLTRB(16, 3, 12, 3)
             : const EdgeInsets.fromLTRB(16, 4, 12, 4),
         horizontalTitleGap: compact ? 12 : 14,
         // 对齐「有个果」SettingsHubRow：30×30 圆角 8 垂直渐变 + 白色实心符号。
         leading: icon == null
-            ? null
+            ? settingsSubIcon(context, title)
             : SettingsHubIcon(
                 icon: icon,
                 glyph: glyph,
@@ -113,8 +114,9 @@ class SettingsTile extends StatelessWidget {
                   color: colors.onSurface,
                 )
               : Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.3,
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: -0.2,
                   color: colors.onSurface,
                 ),
         ),
@@ -131,8 +133,9 @@ class SettingsTile extends StatelessWidget {
                         color: colors.onSurfaceVariant.withValues(alpha: 0.95),
                       )
                     : Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        height: 1.4,
-                        fontWeight: FontWeight.w500,
+                        fontSize: 12.5,
+                        height: 1.35,
+                        fontWeight: FontWeight.w400,
                         letterSpacing: -0.1,
                         color: colors.onSurfaceVariant.withValues(alpha: 0.95),
                       ),
@@ -176,17 +179,23 @@ class SectionHeader extends StatelessWidget {
     this.action,
     this.onAction,
     this.padding = const EdgeInsets.fromLTRB(20, 12, 8, 0),
+    this.compact = false,
   });
   final String title;
   final String? action;
   final VoidCallback? onAction;
   final EdgeInsets padding;
 
+  /// 二级页段标题：比一级小一号，保持层级递降。
+  final bool compact;
+
   @override
   Widget build(BuildContext context) => Padding(
-    padding: padding,
+    padding: compact
+        ? const EdgeInsets.fromLTRB(8, 6, 8, 2)
+        : padding,
     child: SizedBox(
-      height: 40,
+      height: compact ? 26 : 40,
       child: Row(
         children: [
           Expanded(
@@ -195,8 +204,8 @@ class SectionHeader extends StatelessWidget {
               child: Text(
                 title,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
+                  fontSize: compact ? 14 : 18,
+                  fontWeight: compact ? FontWeight.w700 : FontWeight.w800,
                 ),
               ),
             ),
