@@ -63,18 +63,18 @@ abstract final class AppTheme {
     // 模拟毛玻璃的分层通透感（真 BackdropFilter 用在有背景图的页面）。
     final glassScheme = dark
         ? base.copyWith(
-            surface: const Color(0xFF0B0B0E),
+            surface: const Color(0xFF1C1C20),
             onSurface: Colors.white,
             onSurfaceVariant: const Color(0xFF8E8E93),
             outline: Colors.white.withValues(alpha: 0.14),
             outlineVariant: Colors.white.withValues(alpha: 0.09),
-            surfaceContainerLowest: const Color(0xFF0A0A0C),
-            surfaceContainerLow: const Color(0xFF141416),
-            surfaceContainer: const Color(0xFF1C1C1E),
-            surfaceContainerHigh: const Color(0xFF232326),
-            surfaceContainerHighest: const Color(0xFF2A2A2E),
-            surfaceDim: const Color(0xFF000000),
-            surfaceBright: const Color(0xFF303036),
+            surfaceContainerLowest: const Color(0xFF17171B),
+            surfaceContainerLow: const Color(0xFF202025),
+            surfaceContainer: const Color(0xFF28282E),
+            surfaceContainerHigh: const Color(0xFF303037),
+            surfaceContainerHighest: const Color(0xFF383840),
+            surfaceDim: const Color(0xFF131316),
+            surfaceBright: const Color(0xFF3C3C44),
             // 默认素白（不染色，保持中性黑玻璃）；用户选了重点色（预设或自定义）
             // 时，primary 一组由该色驱动：开关/进度条/选中态/主按钮都跟着变。
             primary: accent ?? const Color(0xFFF2F2F5),
@@ -136,7 +136,7 @@ abstract final class AppTheme {
 
     const radius = 18.0;
     final background = dark
-        ? (pureBlack ? Colors.black : const Color(0xFF0A0A0C))
+        ? (pureBlack ? Colors.black : const Color(0xFF1C1C20))
         : scheme.surfaceContainerLowest;
     // 卡片用半透明磨砂：低不透明度 + 细描边，让下层内容与模糊透出来。
     final glass = CardThemeData(
