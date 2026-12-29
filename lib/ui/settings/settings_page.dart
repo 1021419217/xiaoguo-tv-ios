@@ -427,7 +427,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   SettingsTile(
                     compact: true,
                     icon: Icons.manage_accounts,
-                    glyph: SettingsHubGlyph.personCircle,
+                    glyph: SettingsHubGlyph.sourceAccounts,
                     iconColor: _tintIndigo,
                     title: '站源账号',
                     subtitle: '登录需要账号的站源（通用登录）',
