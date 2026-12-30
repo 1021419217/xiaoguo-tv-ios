@@ -186,7 +186,7 @@ class GlassDialogCard extends StatelessWidget {
           child: Container(
             width: width,
             padding: const EdgeInsets.fromLTRB(24, 22, 24, 14),
-            decoration: BoxDecoration(
+            decoration: ShapeDecoration(
               color: glass.withValues(alpha: dark ? 0.80 : 0.92),
               shape: smoothShape(28, side: BorderSide(color: ink.withValues(alpha: 0.10))),
             ),
