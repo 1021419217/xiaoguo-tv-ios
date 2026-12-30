@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_theme.dart';
 import 'focus_ring.dart';
 import 'glass_card.dart';
 import 'settings_hub_icon.dart';
@@ -20,9 +21,7 @@ class GroupCard extends StatelessWidget {
       radius: 18,
       child: Material(
         type: MaterialType.transparency,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-        ),
+        shape: smoothShape(18),
         clipBehavior: Clip.antiAlias,
         child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

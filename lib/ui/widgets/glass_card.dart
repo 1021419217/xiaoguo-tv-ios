@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_theme.dart';
+
 /// 全局玻璃卡片：深色照抄 dsh-Go `GlassTier.card`（白 5% 填充 + 白 7% 发丝描边，
 /// blurSigma = 0）。真正的层次来自 DshBackdrop 的固定渐变与两团光晕；
 /// 逐卡高斯模糊会触发大量 saveLayer 合成导致转场重影与掉帧，故不使用。
@@ -22,8 +24,8 @@ class GlassCard extends StatelessWidget {
     if (!dark) {
       return Material(
         color: tint ?? theme.colorScheme.surfaceContainer,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radius),
+        shape: smoothShape(
+          radius,
           side: BorderSide(color: theme.colorScheme.outlineVariant),
         ),
         clipBehavior: Clip.antiAlias,
@@ -32,9 +34,9 @@ class GlassCard extends StatelessWidget {
     }
     return Material(
       color: tint ?? const Color(0x0DFFFFFF), // white 5%
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(radius),
-        side: const BorderSide(color: Color(0x12FFFFFF), width: 0.5), // hairline white 7%
+      shape: smoothShape(
+        radius,
+        side: const BorderSide(color: Color(0x12FFFFFF), width: 0.5),
       ),
       clipBehavior: Clip.antiAlias,
       child: child,

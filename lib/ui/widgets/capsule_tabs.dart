@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/motion.dart';
+
 /// 统一的胶囊分段控件：模块页、下载页、追剧页共用同一套外观与手感。
 ///
 /// 关键点（上一版几个页面的痛点都在这里）：
@@ -78,7 +80,7 @@ class _CapsuleTabsState extends State<CapsuleTabs> {
     Scrollable.ensureVisible(
       target,
       alignment: 0.5,
-      duration: const Duration(milliseconds: 220),
+      duration: Motion.of(context, const Duration(milliseconds: 220)),
       curve: Curves.easeOutCubic,
     );
   }
@@ -100,7 +102,7 @@ class _CapsuleTabsState extends State<CapsuleTabs> {
           if (i != widget.index) widget.onChanged(i);
         },
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
+          duration: Motion.of(context, const Duration(milliseconds: 180)),
           curve: Curves.easeOutCubic,
           height: widget.height - 6,
           padding: EdgeInsets.only(

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app_scope.dart';
+import '../theme/motion.dart';
 import '../../haptics.dart';
 
 /// 「左右翻页切换分类」层，对齐上游短剧之家的 TabView(.page) 手感。
@@ -190,7 +191,7 @@ class _SwipeCategoryLayerState extends State<SwipeCategoryLayer>
         controller
             .animateToPage(
               target,
-              duration: const Duration(milliseconds: 320),
+              duration: Motion.of(context, const Duration(milliseconds: 320)),
               curve: Curves.easeOutCubic,
             )
             .whenComplete(() {

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
+import '../theme/motion.dart';
 import 'focus_ring.dart';
 
 class ChoiceOption<T> {
@@ -89,7 +90,7 @@ Future<T?> showChoicePanel<T>({
           context,
         ).modalBarrierDismissLabel,
         barrierColor: Colors.black54,
-        transitionDuration: const Duration(milliseconds: 220),
+        transitionDuration: Motion.of(context, const Duration(milliseconds: 220)),
         pageBuilder: (context, _, _) => Align(
           alignment: Alignment.centerRight,
           child: Material(

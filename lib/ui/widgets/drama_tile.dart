@@ -70,7 +70,7 @@ class _PosterButtonState extends State<_PosterButton> {
                   widget.cover,
                   IgnorePointer(
                     child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 120),
+                      duration: Motion.of(context, const Duration(milliseconds: 120)),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(_coverRadius),
                         color: Theme.of(
@@ -117,7 +117,7 @@ class _PosterButtonState extends State<_PosterButton> {
         },
         child: AnimatedScale(
           scale: visible && AppScope.of(context).television ? 1.06 : 1,
-          duration: const Duration(milliseconds: 120),
+          duration: Motion.of(context, const Duration(milliseconds: 120)),
           child: button,
         ),
       ),
@@ -440,7 +440,7 @@ class ProgressPoster extends StatelessWidget {
                   height: 42,
                   child: InkWell(
                     onTap: onDelete,
-                    borderRadius: BorderRadius.circular(21),
+                    borderRadius: BorderRadius.circular(999),
                     child: Center(
                       child: Container(
                         // 和左上角勾选圈同尺寸 26、同圆心距边 8、同一套白描边 2px

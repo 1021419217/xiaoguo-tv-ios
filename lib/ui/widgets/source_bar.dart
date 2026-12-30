@@ -140,12 +140,12 @@ class _SourceSwitcher extends StatelessWidget {
         child: Material(
           color: Colors.transparent,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(999),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () => onSwitchSource(anchor),
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(999),
             splashColor: Colors.transparent,
             highlightColor: Colors.transparent,
             hoverColor: Colors.transparent,
@@ -161,7 +161,7 @@ class _SourceSwitcher extends StatelessWidget {
                       glass.withValues(alpha: dark ? 0.05 : 0.03),
                     ],
                   ),
-                  borderRadius: BorderRadius.circular(22),
+                  borderRadius: BorderRadius.circular(999),
                   border: Border.all(
                     color: glass.withValues(alpha: dark ? 0.16 : 0.12),
                   ),
@@ -234,16 +234,16 @@ class _SearchPill extends StatelessWidget {
       label: tooltip,
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(21),
+        borderRadius: BorderRadius.circular(999),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onPressed,
-          borderRadius: BorderRadius.circular(21),
+          borderRadius: BorderRadius.circular(999),
           splashColor: Colors.transparent,
           highlightColor: Colors.transparent,
           hoverColor: Colors.transparent,
           child: ClipRRect(
-              borderRadius: BorderRadius.circular(21),
+              borderRadius: BorderRadius.circular(999),
               child: BackdropFilter(
                 filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
                 child: Container(
@@ -258,7 +258,7 @@ class _SearchPill extends StatelessWidget {
                         glass.withValues(alpha: dark ? 0.05 : 0.03),
                       ],
                     ),
-                    borderRadius: BorderRadius.circular(21),
+                    borderRadius: BorderRadius.circular(999),
                     border: Border.all(
                       color: glass.withValues(alpha: dark ? 0.16 : 0.12),
                     ),

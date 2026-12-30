@@ -22,6 +22,7 @@ import 'theme/motion.dart';
 import 'theme/system_color.dart';
 import 'users/unlock_page.dart';
 import 'widgets/focus_ring.dart';
+import 'widgets/frosted_header.dart';
 
 class DuanjuApp extends StatefulWidget {
   const DuanjuApp({
@@ -334,7 +335,22 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
                           policy: ReadingOrderTraversalPolicy(
                             requestFocusCallback: revealFocus,
                           ),
-                          child: child!,
+                          child: NotificationListener<ScrollNotification>(
+                            onNotification: (notification) {
+                              if (!television &&
+                                  notification.metrics.axis == Axis.vertical) {
+                                final next =
+                                    (notification.metrics.pixels / 120)
+                                        .clamp(0.0, 1.0);
+                                if ((next - headerScrollProgress.value).abs() >
+                                    0.02) {
+                                  headerScrollProgress.value = next;
+                                }
+                              }
+                              return false;
+                            },
+                            child: child!,
+                          ),
                         ),
                       ),
                     );

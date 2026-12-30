@@ -3,6 +3,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
+import '../theme/app_theme.dart';
 
 /// 全应用统一的确认/提示弹窗：磨砂玻璃 + 大圆角 + 胶囊按钮。
 ///
@@ -178,7 +179,7 @@ class GlassDialogCard extends StatelessWidget {
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      child: ClipRRect(
+      child: ClipRSuperellipse(
         borderRadius: BorderRadius.circular(28),
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
@@ -187,8 +188,7 @@ class GlassDialogCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(24, 22, 24, 14),
             decoration: BoxDecoration(
               color: glass.withValues(alpha: dark ? 0.80 : 0.92),
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(color: ink.withValues(alpha: 0.10)),
+              shape: smoothShape(28, side: BorderSide(color: ink.withValues(alpha: 0.10))),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,

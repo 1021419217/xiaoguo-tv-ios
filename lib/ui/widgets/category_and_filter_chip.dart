@@ -40,14 +40,14 @@ class CategoryAndFilterChip extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             ClipRRect(
-              borderRadius: BorderRadius.circular(19),
+              borderRadius: BorderRadius.circular(999),
               child: BackdropFilter(
                 filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
                 child: Container(
                   height: 38,
                   decoration: BoxDecoration(
                     color: ink.withValues(alpha: dark ? 0.09 : 0.06),
-                    borderRadius: BorderRadius.circular(19),
+                    borderRadius: BorderRadius.circular(999),
                     border: Border.all(
                       color: ink.withValues(alpha: dark ? 0.12 : 0.10),
                     ),

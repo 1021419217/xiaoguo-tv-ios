@@ -101,7 +101,7 @@ class CategoryTabsState<T> extends State<CategoryTabs<T>> {
       Scrollable.ensureVisible(
         context,
         alignment: 0.5,
-        duration: const Duration(milliseconds: 200),
+        duration: Motion.of(context, const Duration(milliseconds: 200)),
         curve: Curves.easeOutCubic,
       );
       return;
@@ -123,7 +123,7 @@ class CategoryTabsState<T> extends State<CategoryTabs<T>> {
       alignmentPolicy: atStart
           ? ScrollPositionAlignmentPolicy.keepVisibleAtStart
           : ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-      duration: const Duration(milliseconds: 160),
+      duration: Motion.of(context, const Duration(milliseconds: 160)),
       curve: Curves.easeOutCubic,
     ).whenComplete(() {
       _revealInFlight = false;
@@ -553,14 +553,14 @@ class _AllCategoriesChip extends StatelessWidget {
                 label: '全部分类',
                 child: Material(
                   color: Colors.transparent,
-                  borderRadius: BorderRadius.circular(19),
+                  borderRadius: BorderRadius.circular(999),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: () => onShowAll(anchor),
-                    borderRadius: BorderRadius.circular(19),
+                    borderRadius: BorderRadius.circular(999),
                     splashColor: ink.withValues(alpha: 0.10),
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(19),
+                      borderRadius: BorderRadius.circular(999),
                       child: BackdropFilter(
                         filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
                         child: Container(
@@ -568,7 +568,7 @@ class _AllCategoriesChip extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 13),
                           decoration: BoxDecoration(
                             color: ink.withValues(alpha: dark ? 0.09 : 0.06),
-                            borderRadius: BorderRadius.circular(19),
+                            borderRadius: BorderRadius.circular(999),
                             border: Border.all(
                               color: ink.withValues(alpha: dark ? 0.12 : 0.10),
                             ),
