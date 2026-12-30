@@ -23,9 +23,38 @@ LinearGradient _featherFade(Color color, double height, double solidUntil) {
   );
 }
 
+class _FeatherFadePainter extends CustomPainter {
+  const _FeatherFadePainter(this.color, this.feather);
+
+  final Color color;
+  final double feather;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.height <= 0) return;
+    final height = size.height;
+    final solidUntil = (height - feather).clamp(0.0, height);
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = _featherFade(color, height, solidUntil)
+            .createShader(Offset.zero & size),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _FeatherFadePainter old) =>
+      old.color != color || old.feather != feather;
+}
+
 /// dsh-Go 的顶栏羽化罩（TopFade）：顶栏没有整条大玻璃底板、没有底部亮线，
-/// 静止时页面是一整张连续表面；只在状态栏后面铺页面同色实心 + 16dp 羽化，
-/// 防止滚动内容穿到状态栏图标下。浮动控件是 44 圆形 chrome 返回钮（BarButton）。
+/// 羽化罩实心铺住整个顶栏按钮区，只在底部最后 16dp 羽化淡出。
+///
+/// 高度契约：
+/// - [fill] 为 true（AppBar `flexibleSpace`）：铺满 AppBar 给定的约束高度
+///   （状态栏 + 工具栏），按钮区实心、底部 16dp 羽化，不额外加高。
+/// - [child] 非空（浮在列表上的顶栏）：自身高度由 [child] 决定，child 正常参与
+///   布局绝不溢出，`_headerKey` 量到的即是含状态栏的完整顶栏高度。
 class FrostedHeader extends StatelessWidget {
   const FrostedHeader({super.key, this.child, this.fill = false});
 
@@ -35,20 +64,27 @@ class FrostedHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = Theme.of(context).colorScheme.surface;
-    final status = MediaQuery.paddingOf(context).top;
-    final height = status + 16;
-    return Align(
-      alignment: Alignment.topCenter,
-      child: SizedBox(
-        height: height,
-        width: double.infinity,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: _featherFade(color, height, status),
+    if (fill) {
+      return SizedBox.expand(
+        child: CustomPaint(painter: _FeatherFadePainter(color, 16)),
+      );
+    }
+    final child = this.child;
+    if (child != null) {
+      return Stack(
+        children: [
+          Positioned.fill(
+            child: CustomPaint(painter: _FeatherFadePainter(color, 16)),
           ),
-          child: fill ? null : child,
-        ),
-      ),
+          child,
+        ],
+      );
+    }
+    final fallback = MediaQuery.paddingOf(context).top + kToolbarHeight + 12;
+    return SizedBox(
+      height: fallback,
+      width: double.infinity,
+      child: CustomPaint(painter: _FeatherFadePainter(color, 16)),
     );
   }
 }

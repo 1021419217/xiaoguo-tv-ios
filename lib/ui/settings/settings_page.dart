@@ -12,7 +12,6 @@ import '../widgets/bar_button.dart';
 import '../widgets/dsh_backdrop.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/focus_ring.dart';
-import '../widgets/frosted_header.dart';
 import '../widgets/group_card.dart';
 import 'appearance_settings.dart';
 import 'settings_rows.dart';
@@ -89,18 +88,7 @@ class _ProxySettingsPageState extends State<_ProxySettingsPage> {
     return Scaffold(
       // 无整条磨砂底板：44 圆形 chrome 返回钮浮动 + 内容顶部大字小字。
       extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        surfaceTintColor: Colors.transparent,
-        flexibleSpace: const FrostedHeader(fill: true),
-        leading: Padding(
-          padding: const EdgeInsets.only(left: DshChrome.edgeInset),
-          child: BarButton(
-            icon: Icons.arrow_back_rounded,
-            tooltip: '返回',
-            onPressed: () => Navigator.pop(context),
-          ),
-        ),
-      ),
+      appBar: glassAppBar(),
       body: SafeArea(
         top: true,
         bottom: false,
@@ -108,7 +96,7 @@ class _ProxySettingsPageState extends State<_ProxySettingsPage> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 64),
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(8, kToolbarHeight + 6, 8, 20),
+              padding: EdgeInsets.fromLTRB(8, 6, 8, 20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -156,7 +144,7 @@ void _openFullPage(BuildContext context, String title, WidgetBuilder body) =>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: EdgeInsets.fromLTRB(24, kToolbarHeight + 6, 24, 20),
+                  padding: EdgeInsets.fromLTRB(24, 6, 24, 20),
                   child: Semantics(
                     header: true,
                     child: Text(title, style: theme.textTheme.headlineLarge),
@@ -344,11 +332,7 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget _phone(BuildContext context) => Scaffold(
     // 无整条磨砂底板、无玻璃标题胶囊：内容顶部 26/600 大字 + 14 灰副标题。
     extendBodyBehindAppBar: true,
-    appBar: AppBar(
-      surfaceTintColor: Colors.transparent,
-      flexibleSpace: const FrostedHeader(fill: true),
-      automaticallyImplyLeading: false,
-    ),
+    appBar: glassAppBar(automaticallyImplyLeading: false),
     body: SafeArea(
       top: true,
       bottom: false,
@@ -368,10 +352,10 @@ class _SettingsPageState extends State<SettingsPage> {
           final theme = Theme.of(context);
           return ListView(
             // 底部留出悬浮胶囊导航的空间，避免最后一项被遮住。
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
             children: [
               Padding(
-                padding: EdgeInsets.fromLTRB(8, kToolbarHeight + 6, 8, 20),
+                padding: EdgeInsets.fromLTRB(8, 6, 8, 20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -501,9 +485,8 @@ class _SettingsPageState extends State<SettingsPage> {
     context,
     (pageContext) => Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        surfaceTintColor: Colors.transparent,
-        flexibleSpace: const FrostedHeader(fill: true),
+      appBar: glassAppBar(
+        titleSpacing: 0,
         leading: Padding(
           padding: const EdgeInsets.only(left: DshChrome.edgeInset),
           child: BarButton(
@@ -524,7 +507,7 @@ class _SettingsPageState extends State<SettingsPage> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(8, kToolbarHeight + 6, 8, 20),
+              padding: EdgeInsets.fromLTRB(8, 6, 8, 20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -557,9 +540,8 @@ class _SettingsPageState extends State<SettingsPage> {
     context,
     (pageContext) => Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        surfaceTintColor: Colors.transparent,
-        flexibleSpace: const FrostedHeader(fill: true),
+      appBar: glassAppBar(
+        titleSpacing: 0,
         leading: Padding(
           padding: const EdgeInsets.only(left: DshChrome.edgeInset),
           child: BarButton(
@@ -576,7 +558,7 @@ class _SettingsPageState extends State<SettingsPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(24, kToolbarHeight + 6, 24, 20),
+              padding: EdgeInsets.fromLTRB(24, 6, 24, 20),
               child: Semantics(
                 header: true,
                 child: Text(
