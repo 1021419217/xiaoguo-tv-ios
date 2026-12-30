@@ -309,35 +309,54 @@ function askWebView(pageUrl) {
 // ② 用持久化 state 里的会话令牌重建（杀后台后靠这条救命）；③ 实在没有令牌才
 // 退回裸链接（游客态或首次进入，站点多半挑战，交给上层走验证流程）。
 function detailUrl(key) {
-  try {
-    const cached = String(host.cacheGet('page:' + key) || '');
-    if (cached && cached.indexOf('view_video.php') >= 0) return cached;
-  } catch (e) { /* 忽略 */ }
-  const csrf = csrfOf();
-  if (csrf) {
-    return SITE + '/view_video.php?viewkey=' + key +
-      '&page=1&c=' + encodeURIComponent(csrf) + '&viewtype=basic&category=md';
-  }
+  // 2026-12-31 实测定论：搜索结果卡片里的 c= 令牌在详情页会把页面打成
+  // 200 空正文（同一 viewkey，WebView 抓裸链接拿到 45922 字符真页面，
+  // 抓带 &c= 的链接直接失败）；首页/分类能播只是因为它们的 c= 恰好有效。
+  // 因此统一以裸链接为首选——它同时是 prefetchUrl 返回的 URL，
+  // WebView 预抓缓存和模块 host.fetch 才能严格命中同一条；带 c= 的链接
+  // 退到 fetchDetailPage 的兜底顺序，不再让坏令牌挡住真页面。
   return SITE + '/view_video.php?viewkey=' + key;
 }
 
 // 取详情页 HTML：带 c= 的完整链接优先；拿到空壳/报错就退回裸链接再试一次。
 // 返回真正取到内容的那条 URL，播放时的 Referer 要用同一个（站点校验一致性）。
 function fetchDetailPage(key) {
-  const primary = detailUrl(key);
-  const fallback = SITE + '/view_video.php?viewkey=' + key;
-  const urls = primary === fallback ? [primary] : [primary, fallback];
-  let result = { html: '', url: primary };
+  const bare = detailUrl(key);
+  const urls = [bare];
+  // 卡片里带 c= 的完整链接（首页/分类实测有效）作为兜底
+  try {
+    const cached = String(host.cacheGet('page:' + key) || '');
+    if (cached && cached.indexOf('view_video.php') >= 0 && urls.indexOf(cached) < 0) urls.push(cached);
+  } catch (e) { /* 忽略 */ }
+  // 持久化 state 里最新会话令牌重建的标准链接
+  const csrf = csrfOf();
+  if (csrf) {
+    const rebuilt = SITE + '/view_video.php?viewkey=' + key +
+      '&page=1&c=' + encodeURIComponent(csrf) + '&viewtype=basic&category=md';
+    if (urls.indexOf(rebuilt) < 0) urls.push(rebuilt);
+  }
+  let result = { html: '', url: bare };
+  let best = { html: '', url: bare, score: 0 };
+  let limited = null;
   for (let i = 0; i < urls.length; i++) {
     try {
       const html = get(urls[i]);
-      result = { html: html, url: urls[i] };
-      if (html && !isEmptyShell(html)) return result;
+      if (!html) continue;
+      if (isLoginLimited(html)) {
+        if (!limited) limited = { html: html, url: urls[i] };
+        continue;
+      }
+      // 只有带真实播放器或真标题的才算成功；空壳/模板页继续尝试下一条
+      const score = (html.indexOf('vbG') >= 0 || decodeSources(html).length > 0) ? 3
+        : (detailMeta(html).title ? 2 : (isEmptyShell(html) ? 0 : 1));
+      if (score > best.score) {
+        best = { html: html, url: urls[i], score: score };
+        result = { html: html, url: urls[i] };
+      }
+      if (score >= 2) return result;
     } catch (e) { /* 换下一条 */ }
   }
-  // 带旧令牌拿到空壳：多半是站点换了会话令牌。抓一次列表页刷新 c=，用新令牌
-  // 重建详情链接再试一次。这样令牌过期也能自愈，不用弹「去验证」。
-  // 列表页本身是轻量 GET，且本机列表页实测稳定 200（不挑战）。
+  // 三条都拿到空壳：抓一次列表页刷新 c=，用新令牌重建再试一次（自愈，不弹验证）
   if (isEmptyShell(result.html)) {
     try {
       const listHtml = get('/v.php?next=watch');
@@ -346,10 +365,13 @@ function fetchDetailPage(key) {
         const rebuilt = SITE + '/view_video.php?viewkey=' + key +
           '&page=1&c=' + encodeURIComponent(fresh) + '&viewtype=basic&category=md';
         const html = get(rebuilt);
-        result = { html: html, url: rebuilt };
+        if (html && !isEmptyShell(html)) result = { html: html, url: rebuilt };
       }
     } catch (e) { /* 刷新失败就维持原结果，交给上层报空壳 */ }
   }
+  // 所有候选都拿不到真页面，但其中一条是登录墙：把登录墙交回上层，
+  // 让 detail() 第一时间提示登录，而不是误报「页面空内容」。
+  if ((!result.html || isEmptyShell(result.html)) && limited) return limited;
   return result;
 }
 
@@ -1259,12 +1281,12 @@ module.exports = {
       try {
         host.log('91porn 没解析到播放地址，页面诊断：' + describePage(html));
       } catch (e) { /* 忽略 */ }
-      // 空正文（len=0）是站点/代理瞬时抖动，不是「视频已下架」。
-      // 文案带「人机验证」让 App 的静默补抓（silentRepair）命中，
-      // 用已验证 WebView 重抓该页后自动重试，不弹窗打扰用户。
+      // 空正文（len=0）是站点瞬时抖动，不要带「人机验证」字样——
+      // 那会误触发 App 全局重抓（连其它站的 pending URL 一起抓）并弹出
+      // 一直转圈的「验证中…」。只登记本页供后续 WebView 预抓，提示用户重试。
       if (!html || html.length === 0) {
         askWebView(page);
-        throw new Error('91porn 页面暂时返回空内容，需要人机验证式补抓：正在自动重试，也可稍后手动重试');
+        throw new Error('91porn 页面暂时返回空内容，请点「重试」或稍后再试');
       }
       // 不是限制页却也没有地址：视频下架、或整页被 Cloudflare 拦住。
       if (looksBlocked(html)) {
