@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/bar_button.dart';
 
 import '../../catalog_filter.dart';
 import '../../local_store.dart';
@@ -151,7 +152,7 @@ class _AuthorPageState extends State<AuthorPage> {
             padding: const EdgeInsets.only(right: 4),
             child: CatalogFilterButton(onPressed: _openFilter),
           ),
-          IconButton(
+          BarButton(
             tooltip: '刷新',
             onPressed: _loading
                 ? null
@@ -164,7 +165,7 @@ class _AuthorPageState extends State<AuthorPage> {
                     });
                     _load();
                   },
-            icon: const Icon(Icons.refresh_rounded),
+            icon: Icons.refresh_rounded,
           ),
         ],
       ),

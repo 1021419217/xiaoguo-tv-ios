@@ -561,12 +561,15 @@ class _DownloadsPageState extends State<DownloadsPage>
           ? glassAppBar(
               titleSpacing: 16,
               leading: widget.headerChild == null
-                  ? IconButton(
-                      tooltip: '返回',
-                      onPressed: () => Navigator.maybePop(context),
-                      icon: const Icon(Icons.arrow_back_rounded),
+                  ? Padding(
+                      padding: const EdgeInsets.only(left: 12),
+                      child: BarButton(
+                        icon: Icons.arrow_back_rounded,
+                        tooltip: '返回',
+                        onPressed: () => Navigator.maybePop(context),
+                      ),
                     )
-                  : null,
+                  : const SizedBox.shrink(),
               title: widget.headerChild == null ? '下载管理' : null,
               titleWidget: widget.headerChild,
               actions: [

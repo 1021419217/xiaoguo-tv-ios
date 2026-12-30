@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../widgets/frosted_header.dart';
+import '../widgets/glass_app_bar.dart';
 import 'dart:io';
 import 'dart:ui' show ImageFilter;
 
@@ -988,8 +990,9 @@ class _ModulesPageState extends State<ModulesPage>
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: _store,
     builder: (context, _) => Scaffold(
-      appBar: AppBar(
-        title: const Text('模块'),
+      appBar: glassAppBar(
+        titleSpacing: 12,
+        titleWidget: const GlassTitle(title: '模块'),
         actions: [
           // 一键更新的入口收敛到「已安装」页横幅，顶栏只留刷新，
           // 不再和刷新挤在一起（用户反馈两个圆钮挨太近、图标不统一）。
