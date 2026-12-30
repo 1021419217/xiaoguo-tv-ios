@@ -78,8 +78,8 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell>
     with SingleTickerProviderStateMixin {
-  /// 底部 tab 切换过渡（爱短剧同款动效）：
-  /// ① 页面层 18pt 方向性滑入 + 淡入 + 轻微缩放；
+  /// 底部 tab 切换过渡：
+  /// ① 页面层淡入；
   /// ② 一层短促的暗色「阴影遮罩」从 0.28 扫到 0，制造柔和的压暗过渡；
   /// ③ 曲线 cubic-bezier(0.32, 0.72, 0, 1)，420ms（见 DesignKit.continuityCapsule）。
   /// 初始停在完成态，切换时 forward(from: 0) 重播；减少动画/电视端降为 150ms。
@@ -89,7 +89,6 @@ class _AppShellState extends State<AppShell>
     value: 1.0,
   );
   static const Cubic _tabCurve = Cubic(0.32, 0.72, 0, 1);
-  int _tabDirection = 1;
 
   final _heroes = [
     for (final _ in AppTab.values) MaterialApp.createMaterialHeroController(),
@@ -183,16 +182,13 @@ class _AppShellState extends State<AppShell>
 
   void _select(AppTab tab) {
     if (tab == _tab) return;
-    // 按 tab 顺序决定新页从左侧还是右侧滑入，和首页滑分类的方向感一致。
-    _tabDirection = tab.index > _tab.index ? 1 : -1;
     _tabAnim.forward(from: 0);
     setState(() => _tab = tab);
   }
 
   /// 只包裹绘制层：IndexedStack 仍保留各 tab 独立的 Navigator 栈与页面状态，
-  /// 动画期间新页从反侧滑入 18px（爱短剧同款）、淡入并轻微放大回原尺寸。
-  /// 另外叠一层短促的暗色遮罩，随切换从 0.28 淡出到 0，制造柔和的压暗过渡，
-  /// 也就是爱短剧切底栏时那层「阴影遮罩」的观感。底栏与顶栏不动。
+  /// 动画期间新页淡入，并叠一层短促的暗色遮罩随切换从 0.28 淡出到 0，
+  /// 制造柔和的压暗过渡；页面不做横向位移或缩放，避免边缘露出底色。底栏与顶栏不动。
   Widget _animatedPages(Widget child) => AnimatedBuilder(
     animation: _tabAnim,
     child: child,
@@ -200,18 +196,11 @@ class _AppShellState extends State<AppShell>
       final raw = _tabAnim.value;
       final reduced = Motion.reduced(context);
       final t = reduced ? 1.0 : _tabCurve.transform(raw);
-      final slide = (1 - t) * 18.0 * _tabDirection;
       final veil = reduced ? 0.0 : (1 - raw) * 0.28;
       return Stack(
         fit: StackFit.passthrough,
         children: [
-          Transform.translate(
-            offset: Offset(slide, 0),
-            child: Transform.scale(
-              scale: 0.99 + 0.01 * t,
-              child: Opacity(opacity: 0.6 + 0.4 * t, child: pages),
-            ),
-          ),
+          Opacity(opacity: 0.6 + 0.4 * t, child: pages),
           if (veil > 0.002)
             Positioned.fill(
               child: IgnorePointer(
