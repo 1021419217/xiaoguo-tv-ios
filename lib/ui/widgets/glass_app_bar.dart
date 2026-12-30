@@ -22,7 +22,7 @@ AppBar glassAppBar({
       builder: (context) {
         if (!Navigator.of(context).canPop()) return const SizedBox.shrink();
         return Padding(
-          padding: const EdgeInsets.only(left: 16),
+          padding: const EdgeInsets.only(left: 12),
           child: BarButton(
             icon: Icons.arrow_back_rounded,
             tooltip: '返回',

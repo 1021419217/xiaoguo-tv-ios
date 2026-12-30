@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../widgets/bar_button.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -604,12 +605,12 @@ class _DetailPageState extends State<DetailPage> {
     return glassAppBar(
       toolbarHeight: height,
       actions: [
-        IconButton(
+        BarButton(
           tooltip: '更新剧集信息',
           onPressed: details.loading ? null : _refresh,
-          icon: const Icon(Icons.refresh_rounded),
+          icon: Icons.refresh_rounded,
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: 12),
       ],
     );
   }

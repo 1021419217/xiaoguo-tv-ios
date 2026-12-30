@@ -995,7 +995,7 @@ class _ModulesPageState extends State<ModulesPage>
         titleSpacing: 12,
         title: '模块',
         leading: Padding(
-          padding: const EdgeInsets.only(left: 16),
+          padding: const EdgeInsets.only(left: 12),
           child: BarButton(
             icon: Icons.arrow_back_rounded,
             tooltip: '返回',
@@ -1017,7 +1017,7 @@ class _ModulesPageState extends State<ModulesPage>
               }
             },
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 12),
         ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(48),

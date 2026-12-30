@@ -256,9 +256,9 @@ class _SearchPageState extends State<SearchPage> {
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: glassAppBar(
-        titleSpacing: 10,
+        titleSpacing: 8,
         titleWidget: Padding(
-          padding: EdgeInsets.only(right: canFilter ? 8 : 16),
+          padding: EdgeInsets.only(right: canFilter ? 8 : 12),
           child: field,
         ),
         actions: [

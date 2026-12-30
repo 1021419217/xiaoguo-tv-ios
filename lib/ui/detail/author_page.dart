@@ -149,23 +149,8 @@ class _AuthorPageState extends State<AuthorPage> {
         title: _title,
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 4),
+            padding: const EdgeInsets.only(right: 12),
             child: CatalogFilterButton(onPressed: _openFilter),
-          ),
-          BarButton(
-            tooltip: '刷新',
-            onPressed: _loading
-                ? null
-                : () {
-                    setState(() {
-                      _items.clear();
-                      _page = 0;
-                      _hasMore = true;
-                      _error = '';
-                    });
-                    _load();
-                  },
-            icon: Icons.refresh_rounded,
           ),
         ],
       ),
