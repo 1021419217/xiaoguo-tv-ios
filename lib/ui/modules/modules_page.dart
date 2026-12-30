@@ -991,11 +991,18 @@ class _ModulesPageState extends State<ModulesPage>
     listenable: _store,
     builder: (context, _) => Scaffold(
       appBar: glassAppBar(
+        centerTitle: true,
         titleSpacing: 12,
-        titleWidget: const GlassTitle(title: '模块'),
+        titleWidget: const GlassTitle(title: '模块', expand: false),
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 16),
+          child: BarButton(
+            icon: Icons.arrow_back_rounded,
+            tooltip: '返回',
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+        ),
         actions: [
-          // 一键更新的入口收敛到「已安装」页横幅，顶栏只留刷新，
-          // 不再和刷新挤在一起（用户反馈两个圆钮挨太近、图标不统一）。
           if (_tabs.index == 1 || _tabs.index == 2)
             BarButton(
               icon: Icons.refresh_rounded,
@@ -1008,7 +1015,7 @@ class _ModulesPageState extends State<ModulesPage>
                       ? null
                       : () => _loadIndex(notify: true)),
             ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 16),
         ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(48),

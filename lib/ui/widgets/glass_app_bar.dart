@@ -16,6 +16,7 @@ AppBar glassAppBar({
   double? toolbarHeight,
   double? titleSpacing,
   bool automaticallyImplyLeading = true,
+  bool centerTitle = false,
 }) {
   Widget? resolvedLeading = leading;
   if (resolvedLeading == null && automaticallyImplyLeading) {
@@ -41,6 +42,7 @@ AppBar glassAppBar({
     flexibleSpace: const FrostedHeader(fill: true),
     automaticallyImplyLeading: false,
     titleSpacing: titleSpacing,
+    centerTitle: centerTitle,
     leading: resolvedLeading,
     bottom: bottom,
     toolbarHeight: toolbarHeight,
