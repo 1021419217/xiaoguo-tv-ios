@@ -55,74 +55,36 @@ class GlassTitle extends StatelessWidget {
   final String title;
   final String? count;
 
-  /// 是否用 Spacer 占满整行。嵌在一行里（标题后面还要放筛选胶囊）时传 false，
-  /// 否则内部 Spacer 会把后面的胶囊挤出去。
+  /// 兼容保留参数：true 时占满可用宽度（文字靠左），false 时按文字内容宽度收缩。
   final bool expand;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final ink = dark ? Colors.white : theme.colorScheme.onSurface;
+    final label = Semantics(
+      header: true,
+      child: Text(
+        title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: theme.textTheme.titleLarge?.copyWith(
+          color: theme.colorScheme.onSurface,
+        ),
+      ),
+    );
     return Row(
+      mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
       children: [
-        Semantics(
-          header: true,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(19),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-              child: Container(
-                height: 38,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      ink.withValues(alpha: dark ? 0.11 : 0.07),
-                      ink.withValues(alpha: dark ? 0.05 : 0.025),
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(19),
-                  border: Border.all(
-                    color: ink.withValues(alpha: dark ? 0.15 : 0.10),
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: -0.4,
-                          color: ink,
-                        ),
-                      ),
-                    ),
-                    if (count case final value?) ...[
-                      const SizedBox(width: 6),
-                      Text(
-                        '· $value',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: ink.withValues(alpha: 0.55),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
+        Flexible(child: label),
+        if (count case final value?) ...[
+          const SizedBox(width: 6),
+          Text(
+            '· $value',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-        ),
-        if (expand) const Spacer(),
+        ],
       ],
     );
   }

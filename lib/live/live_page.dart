@@ -449,7 +449,7 @@ class _LivePageState extends State<LivePage> {
               ? null
               : () => unawaited(_loadPlatforms(force: true)),
         ),
-        const SizedBox(width: 20),
+        const SizedBox(width: 16),
       ],
     ),
     // SafeArea 已经把「状态栏 + 顶栏」一起让出来了（extendBodyBehindAppBar
