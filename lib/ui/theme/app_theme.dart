@@ -58,6 +58,11 @@ abstract final class AppTheme {
   }) {
     final base = ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
     final dark = brightness == Brightness.dark;
+    final chipSelected = accent ??
+        (dark ? const Color(0xFFF2F2F5) : const Color(0xFF1C1C1E));
+    final chipSelectedInk = accent == null
+        ? (dark ? const Color(0xFF111114) : Colors.white)
+        : (accent.computeLuminance() > 0.62 ? Colors.black : Colors.white);
 
     // 照抄 dsh-Go `DshSurfaces.dark(AppAccent.graphite)`：
     // 石墨中性色由 OKLCH 保持明度、转色相 262°、彩度 ×0.25 推导，
@@ -150,7 +155,11 @@ abstract final class AppTheme {
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(radius),
-        side: BorderSide(color: scheme.outlineVariant),
+        side: BorderSide(
+          color: dark
+              ? Colors.white.withValues(alpha: 0.07)
+              : scheme.outlineVariant,
+        ),
       ),
     );
 
@@ -159,6 +168,15 @@ abstract final class AppTheme {
       colorScheme: scheme,
       scaffoldBackgroundColor: background,
       canvasColor: background,
+      highlightColor: dark
+          ? Colors.white.withValues(alpha: 0.06)
+          : Colors.black.withValues(alpha: 0.06),
+      splashColor: dark
+          ? Colors.white.withValues(alpha: 0.10)
+          : Colors.black.withValues(alpha: 0.10),
+      hoverColor: dark
+          ? Colors.white.withValues(alpha: 0.05)
+          : Colors.black.withValues(alpha: 0.05),
       // 角标（底栏下载数）之前走 M3 默认的 error 色，深色主题下是紫色，
       // 和纯黑玻璃拟态割裂。统一用中性高光：深色=白底深字，浅色=深底白字。
       badgeTheme: BadgeThemeData(
@@ -211,6 +229,7 @@ abstract final class AppTheme {
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: scheme.surfaceContainerHigh,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
@@ -219,9 +238,52 @@ abstract final class AppTheme {
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: scheme.surfaceContainerHigh,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: dark
+            ? Colors.white.withValues(alpha: 0.06)
+            : Colors.black.withValues(alpha: 0.05),
+        selectedColor: chipSelected,
+        labelStyle: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: dark
+              ? const Color(0xFFE8E9EB)
+              : const Color(0xFF1C1C1E),
+        ),
+        secondaryLabelStyle: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: chipSelectedInk,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        shape: const StadiumBorder(),
+        side: BorderSide(
+          color: dark
+              ? Colors.white.withValues(alpha: 0.10)
+              : scheme.outlineVariant,
+        ),
+        showCheckmark: false,
+        elevation: 0,
+        shadowColor: Colors.transparent,
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: scheme.outlineVariant),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: scheme.outlineVariant),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: accent ?? scheme.primary),
         ),
       ),
       // 主按钮一律「白底黑字胶囊」，选中态同样靠反色，而不是主题色高亮。
