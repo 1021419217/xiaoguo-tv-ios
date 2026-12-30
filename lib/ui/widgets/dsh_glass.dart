@@ -482,7 +482,7 @@ class DshThemeStyle {
 
   Object? get pack => null;
   double get cardRadius => AppShape.md;
-  BorderRadiusGeometry shapeFor(BorderRadius resolved) =>
+  ShapeBorder shapeFor(BorderRadius resolved) =>
       RoundedSuperellipseBorder(borderRadius: resolved);
 
   static DshThemeStyle of(BuildContext context) => const DshThemeStyle();
