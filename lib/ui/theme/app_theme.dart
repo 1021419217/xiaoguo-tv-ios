@@ -168,7 +168,7 @@ abstract final class AppTheme {
         largeSize: 18,
         textStyle: const TextStyle(
           fontSize: 11,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
           height: 1.1,
         ),
       ),
@@ -203,10 +203,10 @@ abstract final class AppTheme {
         indicatorColor: accent ?? (dark ? Colors.white : scheme.primary),
         indicatorSize: TabBarIndicatorSize.label,
         dividerColor: Colors.transparent,
-        labelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+        labelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         unselectedLabelStyle: const TextStyle(
           fontSize: 14,
-          fontWeight: FontWeight.w500,
+          fontWeight: FontWeight.w400,
         ),
       ),
       dialogTheme: DialogThemeData(
@@ -234,7 +234,7 @@ abstract final class AppTheme {
           shape: const StadiumBorder(),
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ),
       // 开关：默认走黑白反色（开启白轨+深色圆点，关闭极淡白轨+灰点）；
@@ -301,30 +301,54 @@ abstract final class AppTheme {
       ),
     );
 
+    // 照搬 dsh-Go 的 AppType.textTheme：字重只留 400 / 600 两档，
+    // 层级靠字号 + 灰度 + 行高，不靠满屏 700/800 堆重心；
+    // iOS 用系统字距（大标题轻收 -0.2，其余 0），均匀行高分布。
+    const tight = TextStyle(letterSpacing: -0.2);
+    const normal = TextStyle(letterSpacing: 0);
+    final dshType = const TextTheme(
+      displayLarge: TextStyle(fontSize: 36, fontWeight: FontWeight.w300, height: 1.2, leadingDistribution: TextLeadingDistribution.even),
+      displayMedium: TextStyle(fontSize: 32, fontWeight: FontWeight.w300, height: 1.2, leadingDistribution: TextLeadingDistribution.even),
+      displaySmall: TextStyle(fontSize: 28, fontWeight: FontWeight.w300, height: 1.25, leadingDistribution: TextLeadingDistribution.even),
+      headlineLarge: TextStyle(fontSize: 26, fontWeight: FontWeight.w600, height: 1.3, leadingDistribution: TextLeadingDistribution.even),
+      headlineMedium: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, height: 1.3, leadingDistribution: TextLeadingDistribution.even),
+      headlineSmall: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, height: 1.35, leadingDistribution: TextLeadingDistribution.even),
+      titleLarge: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, height: 1.4, leadingDistribution: TextLeadingDistribution.even),
+      titleMedium: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.45, leadingDistribution: TextLeadingDistribution.even),
+      titleSmall: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.45, leadingDistribution: TextLeadingDistribution.even),
+      bodyLarge: TextStyle(fontSize: 16, fontWeight: FontWeight.w400, height: 1.65, leadingDistribution: TextLeadingDistribution.even),
+      bodyMedium: TextStyle(fontSize: 14, fontWeight: FontWeight.w400, height: 1.55, leadingDistribution: TextLeadingDistribution.even),
+      bodySmall: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, height: 1.5, leadingDistribution: TextLeadingDistribution.even),
+      labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.4, letterSpacing: 0.1, leadingDistribution: TextLeadingDistribution.even),
+      labelMedium: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1.35, letterSpacing: 0.2, leadingDistribution: TextLeadingDistribution.even),
+      labelSmall: TextStyle(fontSize: 11, fontWeight: FontWeight.w400, height: 1.35, letterSpacing: 0.2, leadingDistribution: TextLeadingDistribution.even),
+    );
     final titled = theme.copyWith(
-      textTheme: theme.textTheme.copyWith(
-        headlineMedium: theme.textTheme.headlineMedium?.copyWith(
-          fontWeight: FontWeight.w800,
-          letterSpacing: -0.5,
-        ),
-        headlineSmall: theme.textTheme.headlineSmall?.copyWith(
-          fontWeight: FontWeight.w800,
-          letterSpacing: -0.4,
-        ),
-        titleLarge: theme.textTheme.titleLarge?.copyWith(
-          fontWeight: FontWeight.w800,
-        ),
-        titleMedium: theme.textTheme.titleMedium?.copyWith(
-          fontWeight: FontWeight.w700,
-        ),
-      ),
+      textTheme: defaultTargetPlatform == TargetPlatform.iOS
+          ? dshType.merge(const TextTheme(
+              displayLarge: tight,
+              displayMedium: tight,
+              displaySmall: tight,
+              headlineLarge: tight,
+              headlineMedium: tight,
+              headlineSmall: tight,
+              titleLarge: tight,
+              titleMedium: normal,
+              titleSmall: normal,
+              bodyLarge: normal,
+              bodyMedium: normal,
+              bodySmall: normal,
+              labelLarge: normal,
+              labelMedium: normal,
+              labelSmall: normal,
+            ))
+          : dshType,
       appBarTheme: theme.appBarTheme.copyWith(
-        titleTextStyle: theme.textTheme.titleLarge?.copyWith(
-          fontSize: 21,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -0.4,
-          color: scheme.onSurface,
-        ),
+        titleTextStyle: (defaultTargetPlatform == TargetPlatform.iOS
+                ? dshType.merge(const TextTheme(titleMedium: tight))
+                : dshType)
+            .titleMedium!
+            .copyWith(color: scheme.onSurface),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: dark
@@ -336,7 +360,7 @@ abstract final class AppTheme {
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return theme.textTheme.labelMedium?.copyWith(
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
             color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
           );
         }),

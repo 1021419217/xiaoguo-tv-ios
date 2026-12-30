@@ -88,7 +88,7 @@ class CategoryAndFilterChip extends StatelessWidget {
                                       '分类',
                                       style: TextStyle(
                                         fontSize: 13,
-                                        fontWeight: FontWeight.w700,
+                                        fontWeight: FontWeight.w600,
                                         letterSpacing: -0.2,
                                         color: ink.withValues(alpha: 0.92),
                                       ),

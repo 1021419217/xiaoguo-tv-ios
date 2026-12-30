@@ -734,8 +734,8 @@ class _SideItemState extends State<_SideItem> {
                           style: theme.textTheme.titleSmall!.copyWith(
                             fontSize: metrics.labelSize,
                             fontWeight: selected
-                                ? FontWeight.w700
-                                : FontWeight.w500,
+                                ? FontWeight.w600
+                                : FontWeight.w400,
                             color: color,
                           ),
                           child: Padding(
@@ -1279,7 +1279,7 @@ class _GlassBottomItemState extends State<_GlassBottomItem> {
     final selected = widget.selected;
     final color = selected ? colors.onSurface : colors.onSurfaceVariant;
     final label = theme.textTheme.labelSmall?.copyWith(
-          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
           color: color,
         ) ??
         TextStyle(color: color, fontSize: 11);
@@ -1384,7 +1384,7 @@ class _TelevisionTab extends StatelessWidget {
         selected: selected,
         textStyle: theme.textTheme.titleMedium?.copyWith(
           fontSize: 16,
-          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
           color: theme.colorScheme.onSurfaceVariant,
         ),
         child: InkWell(

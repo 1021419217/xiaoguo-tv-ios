@@ -163,7 +163,18 @@ class _SearchPageState extends State<SearchPage> {
     _debounce?.cancel();
     final query = text.trim();
     final generation = ++_suggestion;
-    if (!widget.source.searchSuggestions || query.isEmpty) {
+    if (query.isEmpty) {
+      // 清空搜索词：撤销上一次结果，立刻回到「最近搜索」，
+      // 让其他历史词自动出现可直接点选（不必退出再进搜索页）。
+      _results?.dispose();
+      _results = null;
+      _submitted = '';
+      _verifying = false;
+      _filter = CatalogFilter.none;
+      setState(() => _suggestions = const []);
+      return;
+    }
+    if (!widget.source.searchSuggestions) {
       setState(() => _suggestions = const []);
       return;
     }
@@ -175,6 +186,12 @@ class _SearchPageState extends State<SearchPage> {
         }
       } catch (_) {}
     });
+  }
+
+  void _clear() {
+    _controller.clear();
+    _changed('');
+    _focus.requestFocus();
   }
 
   void _open(Drama drama) => openPage<void>(
@@ -211,6 +228,7 @@ class _SearchPageState extends State<SearchPage> {
       focusNode: _focus,
       autofocus: widget.query.isEmpty,
       onChanged: _changed,
+      onClear: _clear,
       onSubmitted: _submit,
       letterKeyboard: widget.store.televisionKeyboard,
       matches: widget.source.searchSuggestions
@@ -236,29 +254,56 @@ class _SearchPageState extends State<SearchPage> {
       );
     }
     final canFilter = _results != null && _submitted.isNotEmpty;
+    final theme = Theme.of(context);
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: glassAppBar(
-        titleSpacing: 0,
-        titleWidget: Padding(
-          padding: EdgeInsets.only(right: canFilter ? 4 : 16),
-          child: field,
-        ),
-        actions: [
-          if (canFilter)
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: Center(
-                child: CatalogFilterButton(onPressed: _openFilter),
-              ),
-            ),
-        ],
-      ),
-      // SafeArea 已经让出顶栏高度，再叠 kToolbarHeight 会多出空白。
+      // 浮动的 44 圆形 chrome 返回钮，无整条磨砂底板。
+      appBar: glassAppBar(titleSpacing: 0),
       body: SafeArea(
         top: true,
         bottom: false,
-        child: FadeSwitcher(child: _body(context)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: kToolbarHeight),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 6, 24, 20),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: Text('搜索', style: theme.textTheme.headlineLarge),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '在 ${widget.source.name} 中搜索',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (canFilter) ...[
+                    const SizedBox(width: 12),
+                    CatalogFilterButton(onPressed: _openFilter),
+                  ],
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: field,
+            ),
+            Expanded(child: FadeSwitcher(child: _body(context))),
+          ],
+        ),
       ),
     );
   }
@@ -438,6 +483,12 @@ class _SearchPageState extends State<SearchPage> {
       );
     }
     final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    // 照搬 dsh-Go 设置搜索「常用词」胶囊（CapsuleChoiceChip）：
+    // 白 7% 底、无描边、无阴影、零模糊、13/600；分区眉题用 12/600 字距 0.8。
+    final chipFill = dark
+        ? Colors.white.withValues(alpha: 0.07)
+        : theme.colorScheme.onSurface.withValues(alpha: 0.05);
     return ListView(
       key: const ValueKey('recent'),
       padding: AppScope.of(context).television
@@ -447,16 +498,26 @@ class _SearchPageState extends State<SearchPage> {
         Row(
           children: [
             Expanded(
-              child: Text(
-                '最近搜索',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
+              child: Semantics(
+                header: true,
+                child: Text(
+                  '最近搜索',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    letterSpacing: 0.8,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ),
             FocusRing(
               radius: 999,
               child: TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: theme.colorScheme.onSurfaceVariant,
+                  textStyle: theme.textTheme.labelMedium,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: const Size(44, 34),
+                ),
                 onPressed: () => widget.store.clearRecentSearches().catchError(
                   (Object _) {},
                 ),
@@ -476,14 +537,38 @@ class _SearchPageState extends State<SearchPage> {
             children: [
               for (final query in recent)
                 FocusRing(
-                  radius: 8,
+                  radius: 999,
                   child: GestureDetector(
                     onLongPress: () => _forget(query),
                     onSecondaryTap: () => _forget(query),
-                    child: ActionChip(
-                      avatar: const Icon(Icons.history_rounded, size: 16),
-                      label: Text(query),
-                      onPressed: () => _submit(query),
+                    child: Material(
+                      color: Colors.transparent,
+                      shape: const StadiumBorder(),
+                      child: InkWell(
+                        onTap: () => _submit(query),
+                        customBorder: const StadiumBorder(),
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 34),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          decoration: ShapeDecoration(
+                            color: chipFill,
+                            shape: const StadiumBorder(),
+                          ),
+                          child: Text(
+                            query,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),

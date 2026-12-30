@@ -3,15 +3,14 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
+import '../theme/motion.dart';
+import 'dsh_backdrop.dart';
 import 'focus_ring.dart';
 
-/// 顶栏操作按钮：单层低对比磨砂圆钮（40×40）。
-///
-/// 只用「一层圆形玻璃 + 一圈极细描边 + 图标」，不再叠加渐变、顶部内高光、
-/// 外发光等多重圆形装饰：那些层在浅色详情页（背景取自封面）上会叠出好几个
-/// 同心圆边界，尤其深色内高光会在圆里糊出一块深色半圆，看起来像图标重影。
-/// [accent] 仅把玻璃调亮一点点区分主次，不额外加发光。
-class BarButton extends StatelessWidget {
+/// 顶栏 44 圆形 chrome 按钮：照搬 dsh-Go `GlassIconButton` +
+/// `DshSurfaces.dark(graphite).chrome`，参数统一从 [DshChrome] 取。
+/// 按下缩到 0.97（150ms，经 Motion.of 尊重系统「减少动态效果」）。
+class BarButton extends StatefulWidget {
   const BarButton({
     super.key,
     required this.icon,
@@ -19,12 +18,24 @@ class BarButton extends StatelessWidget {
     required this.onPressed,
     this.accent = false,
   });
+
   final IconData icon;
   final String tooltip;
   final VoidCallback? onPressed;
 
-  /// 主操作强调：略微提亮玻璃，不产生额外图层或发光。
+  /// 主操作强调：底色更实一点，不产生额外图层或发光。
   final bool accent;
+
+  @override
+  State<BarButton> createState() => _BarButtonState();
+}
+
+class _BarButtonState extends State<BarButton> {
+  var _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed != value) setState(() => _pressed = value);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -35,12 +46,12 @@ class BarButton extends StatelessWidget {
       return FocusRing(
         radius: 999,
         child: IconButton(
-          tooltip: tooltip,
-          onPressed: onPressed,
-          icon: Icon(icon, size: 20),
+          tooltip: widget.tooltip,
+          onPressed: widget.onPressed,
+          icon: Icon(widget.icon, size: 22),
           style: IconButton.styleFrom(
-            fixedSize: const Size.square(42),
-            minimumSize: const Size.square(42),
+            fixedSize: const Size.square(DshChrome.size),
+            minimumSize: const Size.square(DshChrome.size),
             padding: EdgeInsets.zero,
             backgroundColor: colors.surfaceContainerHigh,
             foregroundColor: Colors.white,
@@ -50,58 +61,65 @@ class BarButton extends StatelessWidget {
       );
     }
 
-    final dark = theme.brightness == Brightness.dark;
-    final tint = dark ? Colors.white : colors.onSurface;
-    final ink = dark ? Colors.white : colors.onSurface;
-    final inactive = onPressed == null;
-
-    // 单层均匀玻璃：一个圆、一层底色、一圈极细描边，没有第二层圆形边界。
-    final fill = tint.withValues(
-      alpha: inactive
-          ? 0.04
-          : accent
-          ? 0.16
-          : 0.10,
-    );
-    final hairline = tint.withValues(
-      alpha: inactive
-          ? 0.08
-          : accent
-          ? 0.24
-          : 0.16,
-    );
-
+    final inactive = widget.onPressed == null;
     return FocusRing(
       radius: 999,
       child: Tooltip(
-        message: tooltip,
+        message: widget.tooltip,
         child: Semantics(
           button: true,
-          label: tooltip,
-          child: Material(
-            color: Colors.transparent,
-            shape: const CircleBorder(),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onPressed,
-              customBorder: const CircleBorder(),
-              splashColor: ink.withValues(alpha: 0.10),
-              child: ClipOval(
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                  child: Container(
-                    width: 42,
-                    height: 42,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: fill,
-                      border: Border.all(color: hairline, width: 0.8),
-                    ),
-                    child: Icon(
-                      icon,
-                      size: 20,
-                      color: ink.withValues(alpha: inactive ? 0.38 : 0.92),
+          label: widget.tooltip,
+          child: AnimatedScale(
+            scale: _pressed && !inactive ? 0.97 : 1,
+            duration: Motion.of(context, Motion.short),
+            curve: Motion.standard,
+            child: Container(
+              width: DshChrome.size,
+              height: DshChrome.size,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                boxShadow: DshChrome.shadows(context),
+              ),
+              child: Material(
+                color: Colors.transparent,
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: widget.onPressed,
+                  onTapDown: (_) => _setPressed(true),
+                  onTapUp: (_) => _setPressed(false),
+                  onTapCancel: () => _setPressed(false),
+                  customBorder: const CircleBorder(),
+                  splashColor: colors.onSurface.withValues(alpha: 0.10),
+                  child: ClipOval(
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(
+                        sigmaX: DshChrome.blurSigma,
+                        sigmaY: DshChrome.blurSigma,
+                      ),
+                      child: Container(
+                        width: DshChrome.size,
+                        height: DshChrome.size,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: DshChrome.surfaceGradient(
+                            context,
+                            active: !inactive,
+                            emphasis: widget.accent,
+                          ),
+                          border: Border.all(
+                            color: DshChrome.hairline(context),
+                            width: 0.5,
+                          ),
+                        ),
+                        child: Icon(
+                          widget.icon,
+                          size: DshChrome.iconSize,
+                          color: colors.onSurface
+                              .withValues(alpha: inactive ? 0.38 : 0.92),
+                        ),
+                      ),
                     ),
                   ),
                 ),

@@ -120,7 +120,7 @@ class _CapsuleTabsState extends State<CapsuleTabs> {
             style: TextStyle(
               fontSize: widget.fontSize,
               height: 1.15,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
               letterSpacing: -0.1,
               color: Color.lerp(dim, ink, weight),
             ),

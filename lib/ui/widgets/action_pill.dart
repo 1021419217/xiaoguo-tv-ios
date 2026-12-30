@@ -105,8 +105,9 @@ class ActionPill extends StatelessWidget {
         colors.error.withValues(alpha: active ? 0.92 : 0.36),
       ),
       ActionTone.neutral => (
-        ink.withValues(alpha: active ? 0.10 : 0.04),
-        ink.withValues(alpha: active ? 0.16 : 0.08),
+        // dsh-Go pill 层：白 7% 底、无描边，靠灰度分层而不是一圈亮边。
+        ink.withValues(alpha: active ? 0.07 : 0.03),
+        Colors.transparent,
         ink.withValues(alpha: active ? 0.92 : 0.30),
       ),
     };
@@ -136,8 +137,8 @@ class ActionPill extends StatelessWidget {
               softWrap: false,
               style: TextStyle(
                 fontSize: fontSize,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.1,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0,
                 color: inkColor,
               ),
             ),
@@ -163,7 +164,7 @@ class ActionPill extends StatelessWidget {
       surface = ClipRRect(
         borderRadius: BorderRadius.circular(999),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
           child: DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(

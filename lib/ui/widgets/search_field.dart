@@ -13,8 +13,9 @@ class SearchField extends StatelessWidget {
     this.controller,
     this.focusNode,
     this.onChanged,
+    this.onClear,
     this.autofocus = false,
-    this.height = 40,
+    this.height = 44,
     this.letterKeyboard = false,
     this.matches,
   });
@@ -23,38 +24,71 @@ class SearchField extends StatelessWidget {
   final TextEditingController? controller;
   final FocusNode? focusNode;
   final ValueChanged<String>? onChanged;
+  final VoidCallback? onClear;
   final bool autofocus;
   final double height;
   final bool letterKeyboard;
   final TitleMatches? matches;
 
-  InputDecoration _decoration(ColorScheme colors) {
+  /// 照搬 dsh-Go SearchCapsule：44 槽位、白 7% 填充、无描边（含聚焦态），
+  /// 图标 20 / 清空 18，文字 14/400；有字时右侧出现清空钮，清空立即回调。
+  InputDecoration _decoration(ColorScheme colors, TextEditingController? field) {
     final radius = BorderRadius.circular(height / 2);
+    const capsule = OutlineInputBorder(
+      borderRadius: BorderRadius.all(Radius.circular(999)),
+      borderSide: BorderSide.none,
+    );
+    final dark = colors.brightness == Brightness.dark;
     return InputDecoration(
       hintText: hint,
-      isDense: true,
-      filled: true,
-      fillColor: colors.surfaceContainerHigh,
-      contentPadding: EdgeInsets.zero,
-      prefixIcon: Icon(
-        Icons.search_rounded,
-        size: 20,
+      hintStyle: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w400,
         color: colors.onSurfaceVariant,
       ),
-      border: OutlineInputBorder(
-        borderRadius: radius,
-        borderSide: BorderSide.none,
+      isDense: true,
+      filled: true,
+      fillColor: dark
+          ? Colors.white.withValues(alpha: 0.07)
+          : colors.onSurface.withValues(alpha: 0.05),
+      contentPadding: EdgeInsets.zero,
+      prefixIcon: SizedBox(
+        width: 44,
+        child: Icon(Icons.search_rounded, size: 20, color: colors.onSurfaceVariant),
       ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: radius,
-        borderSide: BorderSide(color: colors.primary, width: 2),
-      ),
+      prefixIconConstraints: BoxConstraints.tightFor(width: 44, height: height),
+      suffixIcon: field == null
+          ? null
+          : ValueListenableBuilder<TextEditingValue>(
+              valueListenable: field,
+              builder: (context, value, _) => value.text.isEmpty
+                  ? const SizedBox(width: 44)
+                  : Semantics(
+                      button: true,
+                      label: '清空',
+                      child: IconButton(
+                        tooltip: '清空',
+                        icon: Icon(Icons.close_rounded, size: 18, color: colors.onSurfaceVariant),
+                        padding: EdgeInsets.zero,
+                        constraints: BoxConstraints.tightFor(width: 44, height: height),
+                        onPressed: () {
+                          field.clear();
+                          onChanged?.call('');
+                          onClear?.call();
+                        },
+                      ),
+                    ),
+            ),
+      suffixIconConstraints: BoxConstraints.tightFor(width: 44, height: height),
+      border: capsule,
+      enabledBorder: capsule,
+      focusedBorder: capsule,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final decoration = _decoration(Theme.of(context).colorScheme);
+    final decoration = _decoration(Theme.of(context).colorScheme, controller);
     final television = AppScope.of(context).television;
     return SizedBox(
       height: height,
@@ -79,7 +113,8 @@ class SearchField extends StatelessWidget {
               onChanged: onChanged,
               onSubmitted: onSubmitted,
               textInputAction: TextInputAction.search,
-              style: const TextStyle(fontSize: 14),
+              textAlignVertical: TextAlignVertical.center,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w400),
               decoration: decoration,
             ),
     );
