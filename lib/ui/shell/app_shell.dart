@@ -917,7 +917,7 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
                     Positioned.fill(
                       child: ColoredBox(
                         color: dark
-                            ? const Color(0xFF1C1815).withValues(alpha: 0.38)
+                            ? const Color(0xFF2C2D32).withValues(alpha: 0.50)
                             : const Color(0xFFFBF9F5).withValues(alpha: 0.90),
                       ),
                     ),
@@ -931,9 +931,9 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
                             end: Alignment.bottomCenter,
                             colors: dark
                                 ? [
-                                    Colors.white.withValues(alpha: 0.09),
+                                    Colors.white.withValues(alpha: 0.08),
                                     Colors.white.withValues(alpha: 0.0),
-                                    Colors.black.withValues(alpha: 0.07),
+                                    Colors.black.withValues(alpha: 0.04),
                                   ]
                                 : [
                                     Colors.white.withValues(alpha: 0.50),
@@ -962,8 +962,8 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
                             gradient: LinearGradient(
                               colors: [
                                 Colors.white.withValues(alpha: 0.0),
-                                Colors.white.withValues(alpha: 0.09),
-                                Colors.white.withValues(alpha: 0.09),
+                                Colors.white.withValues(alpha: 0.08),
+                                  Colors.white.withValues(alpha: 0.08),
                                 Colors.white.withValues(alpha: 0.0),
                               ],
                               stops: const [0.0, 0.2, 0.8, 1.0],
@@ -997,7 +997,7 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
                             decoration: ShapeDecoration(
                               shape: const StadiumBorder(),
                               color: dark
-                                  ? Colors.white.withValues(alpha: 0.14)
+                                  ? Colors.white.withValues(alpha: 0.10)
                                   : Colors.black.withValues(alpha: 0.08),
                             ),
                           ),
