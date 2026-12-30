@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+
+import '../../haptics.dart';
 
 /// 和首页「搜索」胶囊同一套视觉：毛玻璃模糊 + 对角渐变 + 极细描边，
 /// 高 42、圆角 21、14px 粗体字。用在一二级页顶栏的「管理 / 完成」等操作入口。
@@ -38,14 +41,19 @@ class GlassPillButton extends StatelessWidget {
           opacity: active ? 1 : 0.4,
           child: Material(
             color: Colors.transparent,
-            borderRadius: BorderRadius.circular(21),
+            borderRadius: BorderRadius.circular(999),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
-              onTap: onPressed,
-              borderRadius: BorderRadius.circular(21),
+              onTap: onPressed == null
+                  ? null
+                  : () {
+                      unawaited(Haptics.tick());
+                      onPressed!();
+                    },
+              borderRadius: BorderRadius.circular(999),
               splashColor: glass.withValues(alpha: 0.10),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(21),
+                borderRadius: BorderRadius.circular(999),
                 child: BackdropFilter(
                   filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
                   child: Container(
@@ -65,7 +73,7 @@ class GlassPillButton extends StatelessWidget {
                           glass.withValues(alpha: bottomAlpha),
                         ],
                       ),
-                      borderRadius: BorderRadius.circular(21),
+                      borderRadius: BorderRadius.circular(999),
                       border: Border.all(
                         color: glass.withValues(alpha: dark ? 0.16 : 0.12),
                       ),
@@ -136,7 +144,12 @@ class GlassIconButton extends StatelessWidget {
             shape: const CircleBorder(),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
-              onTap: onPressed,
+              onTap: onPressed == null
+                  ? null
+                  : () {
+                      unawaited(Haptics.tick());
+                      onPressed!();
+                    },
               customBorder: const CircleBorder(),
               splashColor: glass.withValues(alpha: 0.10),
               child: ClipOval(

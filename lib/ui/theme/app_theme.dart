@@ -153,8 +153,8 @@ abstract final class AppTheme {
       margin: EdgeInsets.zero,
       shadowColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(radius),
+      shape: smoothShape(
+        radius,
         side: BorderSide(
           color: dark
               ? Colors.white.withValues(alpha: 0.07)
@@ -231,8 +231,8 @@ abstract final class AppTheme {
         backgroundColor: scheme.surfaceContainerHigh,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
+        shape: smoothShape(
+          24,
           side: BorderSide(color: scheme.outlineVariant),
         ),
       ),
@@ -240,7 +240,7 @@ abstract final class AppTheme {
         backgroundColor: scheme.surfaceContainerHigh,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        shape: const RoundedRectangleBorder(
+        shape: const RoundedSuperellipseBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
       ),
@@ -334,7 +334,9 @@ abstract final class AppTheme {
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: accent ?? (dark ? Colors.white : scheme.primary),
-        linearTrackColor: Colors.white.withValues(alpha: 0.22),
+        linearTrackColor: dark
+            ? Colors.white.withValues(alpha: 0.22)
+            : Colors.black.withValues(alpha: 0.10),
       ),
       listTileTheme: ListTileThemeData(
         iconColor: scheme.onSurfaceVariant,
@@ -345,19 +347,27 @@ abstract final class AppTheme {
       // 深色半透底 + 极细白描边 + 大圆角，悬浮在底栏之上。
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: Colors.black.withValues(alpha: dark ? 0.72 : 0.80),
+        backgroundColor: dark
+            ? Colors.black.withValues(alpha: 0.72)
+            : const Color(0xFFF7F5F8).withValues(alpha: 0.94),
         elevation: 0,
         insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-        contentTextStyle: const TextStyle(
-          color: Colors.white,
+        contentTextStyle: TextStyle(
+          color: dark ? Colors.white : const Color(0xFF1C1C1E),
           fontSize: 13.5,
           fontWeight: FontWeight.w600,
           height: 1.3,
         ),
-        actionTextColor: const Color(0xFF8EC5FF),
+        actionTextColor: dark
+            ? const Color(0xFF8EC5FF)
+            : (accent ?? const Color(0xFF1C1C1E)),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22),
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.22)),
+          borderRadius: BorderRadius.circular(999),
+          side: BorderSide(
+            color: dark
+                ? Colors.white.withValues(alpha: 0.22)
+                : Colors.black.withValues(alpha: 0.10),
+          ),
         ),
         dismissDirection: DismissDirection.down,
       ),

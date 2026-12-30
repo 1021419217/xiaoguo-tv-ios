@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
+import '../../haptics.dart';
 import 'focus_ring.dart';
 
 /// 「有新版可升」用的薄荷绿。
@@ -153,7 +155,12 @@ class ActionPill extends StatelessWidget {
       child: InkWell(
         focusNode: focusNode,
         autofocus: autofocus,
-        onTap: onPressed,
+        onTap: onPressed == null
+            ? null
+            : () {
+                unawaited(Haptics.tick());
+                onPressed!();
+              },
         customBorder: const StadiumBorder(),
         child: body,
       ),
@@ -254,15 +261,18 @@ class TextActionPill extends StatelessWidget {
         ink.withValues(alpha: active ? 0.92 : 0.45),
       ),
     };
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(21),
-    );
+    final shape = const StadiumBorder();
     final surface = Material(
       color: background,
       clipBehavior: Clip.antiAlias,
       shape: shape,
       child: InkWell(
-        onTap: onPressed,
+        onTap: onPressed == null
+            ? null
+            : () {
+                unawaited(Haptics.tick());
+                onPressed!();
+              },
         customBorder: shape,
         child: SizedBox(
           height: height,
@@ -287,6 +297,6 @@ class TextActionPill extends StatelessWidget {
         ),
       ),
     );
-    return FocusRing(radius: 21, child: surface);
+    return FocusRing(radius: 999, child: surface);
   }
 }

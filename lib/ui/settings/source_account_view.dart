@@ -759,7 +759,7 @@ class _SliderCaptchaState extends State<_SliderCaptcha> {
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           color: colors.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(22),
+                          borderRadius: BorderRadius.circular(999),
                         ),
                       ),
                     ),
@@ -771,7 +771,7 @@ class _SliderCaptchaState extends State<_SliderCaptcha> {
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           color: colors.primaryContainer,
-                          borderRadius: BorderRadius.circular(22),
+                          borderRadius: BorderRadius.circular(999),
                         ),
                       ),
                     ),
@@ -792,7 +792,7 @@ class _SliderCaptchaState extends State<_SliderCaptcha> {
                             color: widget.enabled
                                 ? colors.primary
                                 : colors.onSurface.withValues(alpha: 0.38),
-                            borderRadius: BorderRadius.circular(22),
+                            borderRadius: BorderRadius.circular(999),
                           ),
                           child: Icon(
                             Icons.arrow_forward_rounded,

@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import 'focus_ring.dart';
 
+final ValueNotifier<double> headerScrollProgress = ValueNotifier<double>(0);
+
 /// 首页同款磨砂顶栏：内容从背后透出并被模糊，底部一道极细亮线收边。
 ///
 /// [child] 是顶栏内容（标题、按钮等）；作为 AppBar.flexibleSpace 使用时要
@@ -17,26 +19,37 @@ class FrostedHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                colors.surface.withValues(alpha: 0.66),
-                colors.surface.withValues(alpha: 0.34),
-              ],
-            ),
-            border: Border(
-              bottom: BorderSide(color: Colors.white.withValues(alpha: 0.07)),
+    final dark = colors.brightness == Brightness.dark;
+    return ValueListenableBuilder<double>(
+      valueListenable: headerScrollProgress,
+      builder: (context, progress, _) {
+        final sigma = 24.0 + 6.0 * progress;
+        return ClipRect(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    colors.surface.withValues(alpha: 0.66 + 0.20 * progress),
+                    colors.surface.withValues(alpha: 0.34 + 0.28 * progress),
+                  ],
+                ),
+                border: Border(
+                  bottom: BorderSide(
+                    color: (dark ? Colors.white : Colors.black).withValues(
+                      alpha: (dark ? 0.07 : 0.08) + 0.06 * progress,
+                    ),
+                  ),
+                ),
+              ),
+              child: fill ? const SizedBox.expand() : child,
             ),
           ),
-          child: fill ? const SizedBox.expand() : child,
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -120,7 +133,7 @@ class GlassChip extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(999),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
           child: Material(
             color: Colors.transparent,
             shape: const StadiumBorder(),

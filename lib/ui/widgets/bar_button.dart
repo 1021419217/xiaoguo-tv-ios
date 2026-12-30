@@ -88,7 +88,7 @@ class BarButton extends StatelessWidget {
               splashColor: ink.withValues(alpha: 0.10),
               child: ClipOval(
                 child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                  filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
                   child: Container(
                     width: 42,
                     height: 42,

@@ -440,7 +440,7 @@ class ProgressPoster extends StatelessWidget {
                   height: 42,
                   child: InkWell(
                     onTap: onDelete,
-                    borderRadius: BorderRadius.circular(21),
+                    borderRadius: BorderRadius.circular(999),
                     child: Center(
                       child: Container(
                         // 和左上角勾选圈同尺寸 26、同圆心距边 8、同一套白描边 2px
