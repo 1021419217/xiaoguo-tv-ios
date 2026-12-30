@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
@@ -91,7 +89,7 @@ class SourceBar extends StatelessWidget {
             const Spacer(),
             Text(
               source,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
             ),
             switcher,
             tvSearch,
@@ -117,9 +115,8 @@ class SourceBar extends StatelessWidget {
   }
 }
 
-/// 站源切换胶囊：主题色地球徽标 + 当前站源名 + 下拉箭头，
-/// 磨砂玻璃底与细白描边，和右侧搜索胶囊形成左右同款呼应。
-/// 整块都可点击，点开即为全部站源列表，换源一步到位。
+/// 站源切换胶囊：照搬 dsh-Go 胶囊准则——44 高、白 7% 底、无描边、
+/// 零模糊、无彩色徽标底，靠 600 字重与间距分层。整块可点，一步换源。
 class _SourceSwitcher extends StatelessWidget {
   const _SourceSwitcher({required this.source, required this.onSwitchSource});
   final String source;
@@ -128,96 +125,70 @@ class _SourceSwitcher extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
-    // 深色用白色磨砂玻璃，浅色换成淡墨色玻璃，保证两种主题下都清晰。
-    final ink = dark ? Colors.white : colors.onSurface;
-    final glass = dark ? Colors.white : colors.onSurface;
+    final ink = dark ? Colors.white : theme.colorScheme.onSurface;
+    final fill = dark
+        ? Colors.white.withValues(alpha: 0.07)
+        : theme.colorScheme.onSurface.withValues(alpha: 0.05);
     return Builder(
       builder: (anchor) => Semantics(
         button: true,
         label: '当前站源 $source，点击切换',
         child: Material(
           color: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(22),
-          ),
-          clipBehavior: Clip.antiAlias,
+          shape: const StadiumBorder(),
           child: InkWell(
             onTap: () => onSwitchSource(anchor),
-            borderRadius: BorderRadius.circular(22),
+            customBorder: const StadiumBorder(),
             splashColor: Colors.transparent,
             highlightColor: Colors.transparent,
             hoverColor: Colors.transparent,
-              child: Container(
-                height: 42,
-                padding: const EdgeInsets.fromLTRB(8, 0, 12, 0),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      glass.withValues(alpha: dark ? 0.12 : 0.07),
-                      glass.withValues(alpha: dark ? 0.05 : 0.03),
-                    ],
+            child: Container(
+              height: 44,
+              padding: const EdgeInsets.fromLTRB(10, 0, 12, 0),
+              decoration: ShapeDecoration(
+                color: fill,
+                shape: const StadiumBorder(),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  Icon(
+                    Icons.public_rounded,
+                    size: 20,
+                    color: ink.withValues(alpha: 0.92),
                   ),
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(
-                    color: glass.withValues(alpha: dark ? 0.16 : 0.12),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 132),
+                    child: Text(
+                      source,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: ink,
+                      ),
+                    ),
                   ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: colors.primary.withValues(alpha: 0.22),
-                      ),
-                      child: Icon(
-                        Icons.public_rounded,
-                        size: 17,
-                        color: colors.primary,
-                      ),
-                    ),
-                    const SizedBox(width: 9),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 132),
-                      child: Text(
-                        source,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.3,
-                          color: ink,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      size: 18,
-                      color: ink.withValues(alpha: 0.55),
-                    ),
-                  ],
-                ),
+                  Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 18,
+                    color: ink.withValues(alpha: 0.55),
+                  ),
+                ],
               ),
             ),
           ),
         ),
-      );
+      ),
+    );
   }
 }
 
-/// 顶栏搜索胶囊：对齐参考图右上角那枚「✦ 发现 ⌄」的低对比磨砂胶囊。
-///
-/// 均匀半透明玻璃 + 轻模糊 + 极细描边，图标 / 文字 / 箭头三段，
-/// 刻意不加渐变、内高光、外发光，让控件退到背景后面，
-/// 与左上角换源胶囊左右同款呼应。
+/// 顶栏搜索胶囊：与换源胶囊、dsh-Go 常用词胶囊同一套白 7% 材质，
+/// 44 高、无描边、零模糊，图标 / 文字 / 箭头三段，控件退到背景之后。
 class _SearchPill extends StatelessWidget {
   const _SearchPill({required this.tooltip, required this.onPressed});
   final String tooltip;
@@ -228,72 +199,55 @@ class _SearchPill extends StatelessWidget {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     final ink = dark ? Colors.white : theme.colorScheme.onSurface;
-    final glass = dark ? Colors.white : theme.colorScheme.onSurface;
+    final fill = dark
+        ? Colors.white.withValues(alpha: 0.07)
+        : theme.colorScheme.onSurface.withValues(alpha: 0.05);
     return Semantics(
       button: true,
       label: tooltip,
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(21),
-        clipBehavior: Clip.antiAlias,
+        shape: const StadiumBorder(),
         child: InkWell(
           onTap: onPressed,
-          borderRadius: BorderRadius.circular(21),
+          customBorder: const StadiumBorder(),
           splashColor: Colors.transparent,
           highlightColor: Colors.transparent,
           hoverColor: Colors.transparent,
-          child: ClipRRect(
-              borderRadius: BorderRadius.circular(21),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                child: Container(
-                  height: 42,
-                  padding: const EdgeInsets.fromLTRB(13, 0, 11, 0),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        glass.withValues(alpha: dark ? 0.12 : 0.07),
-                        glass.withValues(alpha: dark ? 0.05 : 0.03),
-                      ],
-                    ),
-                    borderRadius: BorderRadius.circular(21),
-                    border: Border.all(
-                      color: glass.withValues(alpha: dark ? 0.16 : 0.12),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.search_rounded,
-                        size: 18,
-                        color: ink.withValues(alpha: 0.92),
-                      ),
-                      const SizedBox(width: 7),
-                      Text(
-                        '搜索',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.2,
-                          color: ink.withValues(alpha: 0.92),
-                        ),
-                      ),
-                      const SizedBox(width: 2),
-                      Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        size: 17,
-                        color: ink.withValues(alpha: 0.5),
-                      ),
-                    ],
+          child: Container(
+            height: 44,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: ShapeDecoration(
+              color: fill,
+              shape: const StadiumBorder(),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 6,
+              children: [
+                Icon(
+                  Icons.search_rounded,
+                  size: 20,
+                  color: ink.withValues(alpha: 0.92),
+                ),
+                Text(
+                  '搜索',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: ink.withValues(alpha: 0.92),
                   ),
                 ),
-              ),
+                Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  size: 17,
+                  color: ink.withValues(alpha: 0.5),
+                ),
+              ],
             ),
           ),
         ),
-      );
+      ),
+    );
   }
 }
