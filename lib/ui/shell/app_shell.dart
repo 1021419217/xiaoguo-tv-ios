@@ -851,47 +851,135 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
     final reduced = Motion.reduced(context);
     final index = widget.tabs.indexOf(widget.selected);
     final count = widget.tabs.length;
 
-    // dsh-Go chrome 底栏：与顶栏圆钮同一套 DshChrome 材质（smoke 72% + σ18 +
-    // 白 9% 发丝 + 两层黑投影），不铺 12% 白雾渐变、不叠中线实色遮罩，
-    // 选中态只用白 7% 简洁药丸 + 高对比图标文字，不做盒子套盒子。
-    return Padding(
+    // 玻璃胶囊：不再叠加 22pt 下沉（会把 64pt 胶囊底部顶出屏幕、只显示一半）。
+    // 自定义 Container 不自带 safe area，Scaffold.bottomNavigationBar 也不补。
+    // 底部留 24pt：旧版「通栏 NavigationBar + 22pt 下沉」实测文字底到小白条约
+    // 30pt；新胶囊内文字底距胶囊底约 13.5pt、小白条顶距屏幕底约 8pt，
+    // 故 13.5 + 24 - 8 ≈ 29.5pt，回到旧版同款间距（贴近但不压住小白条）。
+    return Stack(
+      children: [
+        // 底栏中线以下铺实色遮罩（对齐爱短剧）：内容滚到这里就被盖住，
+        // 不再从胶囊下半部透出来，玻璃背后只剩干净的软件底色。
+        // 高度 = 胶囊底距屏幕底 24 + 半个胶囊高 32 = 56，正好落在胶囊中线。
+        // 盖在页面内容之上、胶囊之下，所以胶囊上半部仍能透出滚动的封面。
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: 56,
+          child: IgnorePointer(
+            child: ColoredBox(color: colors.surface),
+          ),
+        ),
+        Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
       child: DecoratedBox(
+        // 阴影必须画在 ClipRRect 之外：上一版留在里面，被圆角裁掉，等于没阴影。
         decoration: BoxDecoration(
+          // 爱短剧源码 :291 `.ymDockSurface(Capsule(style: .continuous))` —— 底栏外框是
+          // 纯胶囊，半径 = 高度/2 = 64/2 = 32。之前用 28 是圆角矩形（28 < 32），
+          // 与内部半圆的指示器永远不可能同心，这就是“弧度对不上”的根。
           borderRadius: BorderRadius.circular(32),
-          border: Border.all(color: DshChrome.hairline(context), width: 0.5),
-          boxShadow: DshChrome.shadows(context),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.34),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
+            ),
+            // 贴地短阴影：压住下沿，玻璃才有厚度而不是飘在画面上。
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.16),
+              blurRadius: 3,
+              offset: const Offset(0, 1),
+            ),
+          ],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(32),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(
-              sigmaX: DshChrome.blurSigma,
-              sigmaY: DshChrome.blurSigma,
-            ),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final itemWidth =
-                    count == 0 ? 0.0 : constraints.maxWidth / count;
-                return Container(
-                  height: 64,
-                  color: DshChrome.fill(context),
-                  child: Stack(
-                    children: [
+        borderRadius: BorderRadius.circular(32),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final itemWidth = count == 0 ? 0.0 : constraints.maxWidth / count;
+              return Container(
+                height: 64,
+                child: Stack(
+                  children: [
+                    // ① 压暗层：暖调深色(0x1C1815) 38%。
+                    // 上一版直接铺 13% 纯白，等于给背后画面蒙一层白雾 → 泛白、发灰、
+                    // 像脏玻璃。iOS 玻璃的做法相反：先压暗，让原画面的色彩透出来。
+                    Positioned.fill(
+                      child: ColoredBox(
+                        color: dark
+                            ? const Color(0xFF1C1815).withValues(alpha: 0.38)
+                            : const Color(0xFFFBF9F5).withValues(alpha: 0.90),
+                      ),
+                    ),
+                    // ② 受光层：只有顶部有光，45% 处衰减到 0，底部再轻微压暗。
+                    // 均匀铺白就是发灰的根源；玻璃的亮只在边缘。
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: dark
+                                ? [
+                                    Colors.white.withValues(alpha: 0.09),
+                                    Colors.white.withValues(alpha: 0.0),
+                                    Colors.black.withValues(alpha: 0.07),
+                                  ]
+                                : [
+                                    Colors.white.withValues(alpha: 0.50),
+                                    Colors.white.withValues(alpha: 0.0),
+                                  ],
+                            stops: dark
+                                ? const [0.0, 0.45, 1.0]
+                                : const [0.0, 1.0],
+                          ),
+                        ),
+                      ),
+                    ),
+                    // ③ 顶部内高光：玻璃被光照到的边缘反光，但改成横向渐隐的柔光。
+                    // 原来是整条 0.8pt 白色 0.16 的硬线：首页背后是明亮海报时刚好，
+                    // 可切到纯黑背景（历史页）时胶囊主体几乎全黑，只剩这条硬线，
+                    // 看着就是一道突兀的白光横条——硬线的亮度不随背景变化，属设计缺陷。
+                    // 现在两端 20% 内淡出到 0、峰值降到 0.09，黑背景下自然消隐。
+                    if (dark)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        top: 0,
+                        child: Container(
+                          height: 1,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                Colors.white.withValues(alpha: 0.0),
+                                Colors.white.withValues(alpha: 0.09),
+                                Colors.white.withValues(alpha: 0.09),
+                                Colors.white.withValues(alpha: 0.0),
+                              ],
+                              stops: const [0.0, 0.2, 0.8, 1.0],
+                            ),
+                          ),
+                        ),
+                      ),
+                      // 滑动胶囊指示器：matchedGeometryEffect 的 Flutter 等价实现，
+                      // 用 LayoutBuilder 的真实像素宽度精确定位，避免按比例位移带来的偏差。
                       AnimatedPositioned(
                         left: index * itemWidth,
                         top: 7,
                         bottom: 7,
                         width: itemWidth,
-                        duration: Motion.of(
-                          context,
-                          const Duration(milliseconds: 420),
-                        ),
+                        duration:
+                            Motion.of(context, const Duration(milliseconds: 420)),
                         curve: _capsuleCurve,
                         child: AnimatedBuilder(
                           animation: _stretch,
@@ -901,12 +989,16 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
                             child: pill,
                           ),
                           child: Container(
+                            // 爱短剧 :369 选中指示器同样用 `Capsule()`，半径 = 半高。
+                            // 外框 r32 @ h64，内框 r25 @ h50（上下留白 7），左右留白也 7：
+                            // 外框圆心 (32,32)，内框圆心 (7+25, 7+25) = (32,32) ——
+                            // 严格同心，两圈弧处处等距 7pt，与爱短剧完全同构。
                             margin: const EdgeInsets.symmetric(horizontal: 7),
                             decoration: ShapeDecoration(
                               shape: const StadiumBorder(),
                               color: dark
-                                  ? Colors.white.withValues(alpha: 0.07)
-                                  : Colors.black.withValues(alpha: 0.06),
+                                  ? Colors.white.withValues(alpha: 0.14)
+                                  : Colors.black.withValues(alpha: 0.08),
                             ),
                           ),
                         ),
@@ -927,12 +1019,14 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
                       ),
                     ],
                   ),
-                );
-              },
-            ),
+              );
+            },
           ),
         ),
+        ),
       ),
+      ),
+      ],
     );
   }
 }

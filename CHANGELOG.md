@@ -1,6 +1,12 @@
 # 更新日志
 
-## 4.4.0+261
+## 4.4.1+262
+
+- 底栏按用户要求回退至 4.3.8 之前的原版通透玻璃（底栏为例外，不跟 dsh chrome 走）：恢复暖黑 #1C1815 38% 半透明底色、顶部 9% 受光到底部 7% 黑压暗渐变、无外框白描边、σ20 模糊与原版双层阴影；撤掉 4.3.8 改的 #2D2E31 72% 闷灰底色、12% 白渐变与 9% 白外框边。
+- 源码级照搬修复 chrome 按钮材质：从 dsh-Go 源码原样移植 GlassSurface 及其内部 _GlassEdgePainter、_GlassShadowPainter、_filterFor 饱和度模糊矩阵（新增 lib/ui/widgets/dsh_glass.dart），删除自创的 DshChrome.surfaceGradient 浅灰渐变。BarButton 与 DshChromeSurface（管理胶囊、筛选圆钮、关注按钮等）直接调用原版 GlassSurface(tier: chrome)，纯色 smoke@72% 填充 + σ18/saturation 1.2 模糊 + 内沿白9%发丝与顶边 rim 描边高光 + 外部 even-odd 投影（不再透过玻璃内部）+ 内部内容级按压缩放。
+- 继承 4.4.0+261（未交付过渡提交）已确认的顶栏与设置页修复：FrostedHeader 由顶栏内容撑开真实高度（修发现页重影与海报压顶），设置主页与二级页改用透明 glassAppBar 并撤掉重复的 kToolbarHeight + 6（顶部只留 6pt）。
+
+## 4.4.0+261（未交付过渡提交，构建已取消，底栏与按钮问题在 4.4.1+262 修正）
 
 - 修复发现页顶栏重影与顶栏下紫色刷新条错位：`FrostedHeader` 改为由顶栏内容撑开真实高度（不再固定为「状态栏 + 16」），首屏留白恢复完整顶栏高度，站源行与分类栏不再溢出压海报；AppBar `flexibleSpace` 模式下羽化罩铺满工具栏并只在底部 16dp 羽化。
 - 修复设置主页与各设置二级页顶部大片空白：统一使用透明底 `glassAppBar`，`SafeArea` 已让出状态栏与工具栏高度，大标题顶部按 dsh-Go `AppPage` 只留 6pt（撤掉重复的 `kToolbarHeight + 6`）。

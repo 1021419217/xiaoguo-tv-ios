@@ -48,17 +48,7 @@ abstract final class DshChrome {
     ];
   }
 
-  /// 顶高光混进底色，不开第二层装饰、不盖住图标。
-  static LinearGradient surfaceGradient(BuildContext context, {bool active = true, bool emphasis = false}) {
-    final base = fill(context, active: active, emphasis: emphasis);
-    final top = Color.lerp(base, rim(context), 0.55)!;
-    return LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [top, base],
-      stops: const [0, 0.45],
-    );
-  }
+
 }
 
 /// 页面背景：照抄 dsh-Go `AppBackdrop._gradient`（石墨深色）。

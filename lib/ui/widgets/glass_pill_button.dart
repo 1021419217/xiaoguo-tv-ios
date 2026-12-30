@@ -1,14 +1,10 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 
-import '../theme/motion.dart';
-import 'dsh_backdrop.dart';
+import 'dsh_glass.dart';
 
-/// dsh-Go chrome 玻璃的单一出口（参数集中在 [DshChrome]，与 BarButton 一致）：
-/// 44 高、烟灰 72% + 白 9% 发丝 + 顶高光白 12% + σ18 + 两层外投影；
-/// 按下缩到 0.97（150ms，经 Motion.of）。
-class DshChromeSurface extends StatefulWidget {
+/// dsh-Go chrome 玻璃按钮容器：直接包装原样移植的 [GlassSurface]
+/// （chrome 层：纯色 smoke 72% + σ18 + 饱和度 1.2 + 内沿发丝与顶光 + 外部 even-odd 投影）。
+class DshChromeSurface extends StatelessWidget {
   const DshChromeSurface({
     super.key,
     required this.child,
@@ -27,88 +23,20 @@ class DshChromeSurface extends StatefulWidget {
   final String? semanticLabel;
 
   @override
-  State<DshChromeSurface> createState() => _DshChromeSurfaceState();
-}
-
-class _DshChromeSurfaceState extends State<DshChromeSurface> {
-  var _pressed = false;
-
-  void _setPressed(bool value) {
-    if (_pressed != value) setState(() => _pressed = value);
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final ink = Theme.of(context).colorScheme.onSurface;
-    final active = widget.onTap != null;
-    final borderRadius = widget.circle ? null : BorderRadius.circular(widget.radius);
-    final shape = widget.circle
-        ? const CircleBorder()
-        : RoundedRectangleBorder(borderRadius: borderRadius!);
-    final border = Border.all(color: DshChrome.hairline(context), width: 0.5);
-    final inner = Container(
-      decoration: BoxDecoration(
-        shape: widget.circle ? BoxShape.circle : BoxShape.rectangle,
-        borderRadius: borderRadius,
-        gradient: DshChrome.surfaceGradient(
-          context,
-          active: active,
-          emphasis: widget.emphasis,
-        ),
-        border: border,
-      ),
-      child: widget.child,
-    );
     return Semantics(
       button: true,
-      enabled: active,
-      label: widget.semanticLabel,
-      child: AnimatedScale(
-        scale: _pressed && active ? 0.97 : 1,
-        duration: Motion.of(context, Motion.short),
-        curve: Motion.standard,
-        child: Container(
-          height: widget.circle ? DshChrome.size : 44,
-          width: widget.circle ? DshChrome.size : null,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: widget.circle ? BoxShape.circle : BoxShape.rectangle,
-            borderRadius: borderRadius,
-            boxShadow: DshChrome.shadows(context),
-          ),
-          child: Material(
-            color: Colors.transparent,
-            shape: shape,
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: widget.onTap,
-              onTapDown: (_) => _setPressed(true),
-              onTapUp: (_) => _setPressed(false),
-              onTapCancel: () => _setPressed(false),
-              customBorder: shape,
-              splashColor: ink.withValues(alpha: 0.10),
-              child: widget.circle
-                  ? ClipOval(
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(
-                          sigmaX: DshChrome.blurSigma,
-                          sigmaY: DshChrome.blurSigma,
-                        ),
-                        child: inner,
-                      ),
-                    )
-                  : ClipRRect(
-                      borderRadius: borderRadius!,
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(
-                          sigmaX: DshChrome.blurSigma,
-                          sigmaY: DshChrome.blurSigma,
-                        ),
-                        child: inner,
-                      ),
-                    ),
-            ),
-          ),
+      enabled: onTap != null,
+      label: semanticLabel,
+      child: SizedBox(
+        height: 44,
+        width: circle ? 44 : null,
+        child: GlassSurface(
+          tier: GlassTier.chrome,
+          circle: circle,
+          stadium: !circle,
+          onTap: onTap,
+          child: child,
         ),
       ),
     );
@@ -133,33 +61,30 @@ class GlassPillButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ink = Theme.of(context).colorScheme.onSurface;
+    final alpha = onPressed == null ? 0.4 : 0.92;
     return Tooltip(
       message: label,
-      child: Opacity(
-        opacity: onPressed == null ? 0.4 : 1,
-        child: DshChromeSurface(
-          onTap: onPressed,
-          emphasis: emphasis,
-          semanticLabel: label,
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: icon == null ? 18 : 15),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (icon case final icon?) ...[
-                  Icon(icon, size: 20, color: ink.withValues(alpha: 0.92)),
-                  const SizedBox(width: 7),
-                ],
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: ink.withValues(alpha: 0.92),
-                  ),
+      child: DshChromeSurface(
+        onTap: onPressed,
+        emphasis: emphasis,
+        semanticLabel: label,
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: icon == null ? 18 : 15),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 7,
+            children: [
+              if (icon case final icon?)
+                Icon(icon, size: 20, color: ink.withValues(alpha: alpha)),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: ink.withValues(alpha: alpha),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -167,7 +92,7 @@ class GlassPillButton extends StatelessWidget {
   }
 }
 
-/// 44 圆形 chrome 图标钮：与 [GlassPillButton] / [BarButton] 同一套材质。
+/// 44 圆形 chrome 图标钮：与 [GlassPillButton] 共用原版 GlassSurface。
 class GlassIconButton extends StatelessWidget {
   const GlassIconButton({
     super.key,
@@ -185,13 +110,14 @@ class GlassIconButton extends StatelessWidget {
     final ink = Theme.of(context).colorScheme.onSurface;
     return Tooltip(
       message: tooltip,
-      child: Opacity(
-        opacity: onPressed == null ? 0.4 : 1,
-        child: DshChromeSurface(
-          circle: true,
-          onTap: onPressed,
-          semanticLabel: tooltip,
-          child: Icon(icon, size: 22, color: ink.withValues(alpha: 0.92)),
+      child: DshChromeSurface(
+        circle: true,
+        onTap: onPressed,
+        semanticLabel: tooltip,
+        child: Icon(
+          icon,
+          size: 22,
+          color: ink.withValues(alpha: onPressed == null ? 0.4 : 0.92),
         ),
       ),
     );
