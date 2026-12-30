@@ -1,10 +1,10 @@
 import 'dart:async';
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 
 import '../../catalog_filter.dart';
 import '../../haptics.dart';
+
+import 'bar_button.dart';
 
 /// 搜索页顶栏右侧的圆形筛选按钮（与首页两段式胶囊同款磨砂视觉）。
 class CatalogFilterButton extends StatelessWidget {
@@ -13,49 +13,15 @@ class CatalogFilterButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final ink = dark ? Colors.white : theme.colorScheme.onSurface;
-    return Semantics(
-      button: true,
-      label: '排序与筛选',
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(19),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () {
-            unawaited(Haptics.tick());
-            onPressed();
-          },
-          borderRadius: BorderRadius.circular(19),
-          splashColor: Colors.transparent,
-          highlightColor: Colors.transparent,
-          hoverColor: Colors.transparent,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(19),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-              child: Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: ink.withValues(alpha: dark ? 0.09 : 0.06),
-                  borderRadius: BorderRadius.circular(19),
-                  border: Border.all(
-                    color: ink.withValues(alpha: dark ? 0.12 : 0.10),
-                  ),
-                ),
-                child: Icon(
-                  Icons.tune_rounded,
-                  size: 18,
-                  color: ink.withValues(alpha: 0.92),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+    // 与顶栏默认返回钮共用 BarButton（42x42 圆形磨砂玻璃），
+    // 保证作者页 / 搜索页顶部左右两个圆钮大小、材质、描边完全一致。
+    return BarButton(
+      icon: Icons.tune_rounded,
+      tooltip: '排序与筛选',
+      onPressed: () {
+        unawaited(Haptics.tick());
+        onPressed();
+      },
     );
   }
 }

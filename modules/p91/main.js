@@ -131,14 +131,15 @@ function get(path) {
   const cookie = cookieOf();
   if (cookie) headers['Cookie'] = cookie;
   // 站点/宿主偶发返回 200 但正文为空（实测 08:50:58~08:51:04 连着 6 秒 len=0，
-  // 过几秒自己恢复）。原来一次空响应就返回 ''，上层据此报「视频已下架」，
-  // 实际只是瞬时抖动。空正文最多重试 2 次；403/429/503 是真挑战，不重试，
-  // 否则只会白等几秒、最后还是要用户去验证。
+  // 过几秒自己恢复）。原来只重试 2 次共 0.9 秒，撞上 6 秒空窗就返回 ''，
+  // 上层据此报「视频已下架」或搜索页报「没有找到」。改为 6 次递增间隔
+  // （0.4+0.8+1.2+1.6+2.0=6 秒，覆盖实测空窗），6 次全空才登记给 WebView
+  // 补抓队列；403/429/503 是真挑战，不重试。
   let body = '';
-  for (let attempt = 1; attempt <= 3; attempt++) {
+  for (let attempt = 1; attempt <= 6; attempt++) {
     if (attempt > 1) {
-      try { host.log('91porn 空响应重试 ' + (attempt - 1) + '/2：' + path); } catch (e) { /* 忽略 */ }
-      host.sleep(300 * (attempt - 1));
+      try { host.log('91porn 空响应重试 ' + (attempt - 1) + '/5：' + path); } catch (e) { /* 忽略 */ }
+      host.sleep(400 * (attempt - 1));
     }
     const res = host.fetch({
       method: 'GET',
@@ -159,6 +160,8 @@ function get(path) {
     body = res.body || '';
     if (body.length > 0) return body;
   }
+  // 只有 6 次全空才登记补抓，成功后不往待抓队列里留垃圾 URL
+  askWebView(url);
   return body;
 }
 
@@ -1017,7 +1020,10 @@ module.exports = {
       return { items: [], hasMore: false };
     }
     // 挑战页（正文被注释、无卡片）也当"翻到头/被限流"处理，正常收尾。
+    // 空正文时登记 WebView 补抓：App 侧 search() 会据此静默重抓并重试一次，
+    // 不再把站点瞬时抖动误报成「没有找到，换个关键词试试」。
     if (!html || isEmptyShell(html)) {
+      askWebView(url);
       return { items: [], hasMore: false };
     }
     const items = parseCards(html).map(toDrama);
@@ -1056,6 +1062,7 @@ module.exports = {
     // 只有真的解析不出标题时，才可能是登录限制页。正常页面一律放行。
     if (!meta.title) {
       requireLogin(html, 'detail 解析不到标题');
+      if (!html || html.length === 0) askWebView(pageUrl);
       try {
         host.log('91porn 详情页解析不到标题，页面诊断：' + describePage(html));
       } catch (e) { /* 忽略 */ }
@@ -1252,6 +1259,13 @@ module.exports = {
       try {
         host.log('91porn 没解析到播放地址，页面诊断：' + describePage(html));
       } catch (e) { /* 忽略 */ }
+      // 空正文（len=0）是站点/代理瞬时抖动，不是「视频已下架」。
+      // 文案带「人机验证」让 App 的静默补抓（silentRepair）命中，
+      // 用已验证 WebView 重抓该页后自动重试，不弹窗打扰用户。
+      if (!html || html.length === 0) {
+        askWebView(page);
+        throw new Error('91porn 页面暂时返回空内容，需要人机验证式补抓：正在自动重试，也可稍后手动重试');
+      }
       // 不是限制页却也没有地址：视频下架、或整页被 Cloudflare 拦住。
       if (looksBlocked(html)) {
         throw new Error('91porn 被 Cloudflare 拦住了，需要人机验证：请点「去验证」过一下再重试');

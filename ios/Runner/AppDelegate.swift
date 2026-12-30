@@ -488,6 +488,7 @@ final class ChallengeWebView: NSObject, WKNavigationDelegate {
     let js = """
     try {
       const r = await fetch(u, {credentials: 'include', cache: 'no-store'});
+      if (!r.ok) return '';
       return await r.text();
     } catch (e) { return ''; }
     """
@@ -507,8 +508,11 @@ final class ChallengeWebView: NSObject, WKNavigationDelegate {
         let challenge = head.contains("cf_chl_opt") || head.contains("cf-chl-opt")
           || head.contains("just a moment") || head.contains("请稍候")
           || head.contains("challenge-platform") || head.contains("attention required")
-        // 最多补取 8 轮（12 秒）：加上 waitAndFetch 的 45 秒仍在 Dart 60 秒超时内。
-        if challenge && attempt < 8 {
+        // 空正文同样视为失败重试：91porn 等站偶发 HTTP 200 但正文 len=0
+        // （实测连着 6 秒空窗），旧版直接返回 nil → WebPage 缓存不写 → Go 端
+        // 再撞空窗 → 搜索误报「没有找到」、详情 len=0 播不了。
+        // 与 challenges 共用重试，最多 12 轮（18 秒），仍在 Dart 60 秒超时内。
+        if (challenge || html.isEmpty) && attempt < 12 {
           try? await Task.sleep(nanoseconds: 1_500_000_000)
           doFetch(attempt + 1)
           return

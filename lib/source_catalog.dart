@@ -139,11 +139,24 @@ class SourceCatalog {
       repository, source.id,
       page: page, query: query,
     );
-    final result = await repository.catalog(
+    var result = await repository.catalog(
       source.id,
       query: query,
       page: page,
     );
+    // 站点偶发 200 空正文时，模块会把空页当「没有找到」。若被拦 URL 已登记
+    // 进待抓队列，先用已验证 WebView 静默补抓再重试一次，避免把网络抖动
+    // 误报成「换个关键词试试」（pending 为空时几乎零开销）。
+    if (result.items.isEmpty) {
+      final host = Uri.tryParse(source.baseUrl)?.host ?? '';
+      if (host.isNotEmpty && await silentRepair(repository, host)) {
+        result = await repository.catalog(
+          source.id,
+          query: query,
+          page: page,
+        );
+      }
+    }
     return CatalogPage(
       result.items,
       hasMore: source.pagedSearch && result.hasMore,
