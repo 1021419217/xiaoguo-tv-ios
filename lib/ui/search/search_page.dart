@@ -561,7 +561,7 @@ class _SearchPageState extends State<SearchPage> {
                             query,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                               color: theme.colorScheme.onSurfaceVariant,

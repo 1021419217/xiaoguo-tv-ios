@@ -33,7 +33,6 @@ class SearchField extends StatelessWidget {
   /// 照搬 dsh-Go SearchCapsule：44 槽位、白 7% 填充、无描边（含聚焦态），
   /// 图标 20 / 清空 18，文字 14/400；有字时右侧出现清空钮，清空立即回调。
   InputDecoration _decoration(ColorScheme colors, TextEditingController? field) {
-    final radius = BorderRadius.circular(height / 2);
     const capsule = OutlineInputBorder(
       borderRadius: BorderRadius.all(Radius.circular(999)),
       borderSide: BorderSide.none,

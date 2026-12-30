@@ -15,7 +15,6 @@ abstract final class DshChrome {
 
   static Color fill(BuildContext context, {bool active = true, bool emphasis = false}) {
     final dark = Theme.of(context).colorScheme.brightness == Brightness.dark;
-    final ink = Theme.of(context).colorScheme.onSurface;
     if (dark) {
       return smoke.withValues(alpha: emphasis && active ? 0.88 : active ? 0.72 : 0.40);
     }

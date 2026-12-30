@@ -775,7 +775,7 @@ class _SettingsPageState extends State<SettingsPage> {
               : null,
         ),
       ),
-      for (final (index, group) in groups.indexed)
+      for (final group in groups)
         Padding(
           padding: const EdgeInsets.only(top: 4),
           child: _GroupItem(
