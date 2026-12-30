@@ -101,7 +101,7 @@ class GlassAction extends StatelessWidget {
           foregroundColor: ink.withValues(alpha: 0.62),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           shape: const StadiumBorder(),
-          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
         child: Text(label),
       );
@@ -117,7 +117,7 @@ class GlassAction extends StatelessWidget {
             : (dark ? const Color(0xFF111114) : colors.onPrimary),
         padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
         elevation: 0,
-        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+        textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
       ),
       child: Text(label),
     );
@@ -197,7 +197,7 @@ class GlassDialogCard extends StatelessWidget {
                 Text(
                   title,
                   style: TextStyle(
-                    fontSize: 19,
+                    fontSize: 20,
                     fontWeight: FontWeight.w600,
                     height: 1.35,
                     color: ink,

@@ -280,48 +280,7 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final text = theme.textTheme;
-    // 设置页统一字体风格（全剧TV 同款）：整体加粗、放大一档，分组标题、
-    // 条目、说明文字形成一致层级，子页面与各分组详情自动继承这套字重。
-    final scoped = theme.copyWith(
-      textTheme: text.copyWith(
-        bodyLarge: text.bodyLarge?.copyWith(
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-          letterSpacing: -0.2,
-        ),
-        bodyMedium: text.bodyMedium?.copyWith(
-          fontSize: 14.5,
-          fontWeight: FontWeight.w600,
-          letterSpacing: -0.1,
-        ),
-        bodySmall: text.bodySmall?.copyWith(
-          fontSize: 12.5,
-          fontWeight: FontWeight.w500,
-        ),
-        titleMedium: text.titleMedium?.copyWith(
-          fontSize: 17,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -0.3,
-        ),
-        titleSmall: text.titleSmall?.copyWith(
-          fontSize: 15,
-          fontWeight: FontWeight.w700,
-        ),
-        labelLarge: text.labelLarge?.copyWith(
-          fontSize: 15,
-          fontWeight: FontWeight.w700,
-        ),
-        labelMedium: text.labelMedium?.copyWith(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-    return Theme(
-      data: scoped,
-      child: settingsSplit(context) ? _split(context) : _phone(context),
-    );
+    return settingsSplit(context) ? _split(context) : _phone(context);
   }
   Widget _phone(BuildContext context) => Scaffold(
     // 与首页同款：内容从磨砂顶栏背后透出，标题文字换成玻璃胶囊。
@@ -489,12 +448,10 @@ class _SettingsPageState extends State<SettingsPage> {
               child: Text(
                 '设置  ›  ${group.label}',
                 style: Theme.of(pageContext).textTheme.bodySmall?.copyWith(
-                  fontSize: 11.5,
                   color: Theme.of(pageContext)
                       .colorScheme
                       .onSurfaceVariant
-                      .withValues(alpha: 0.72),
-                ),
+                      .withValues(alpha: 0.72)),
               ),
             ),
             _section(group),
@@ -597,9 +554,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   child: Text(
                     '设置',
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                    ),
+                      fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
@@ -870,10 +825,8 @@ class _DetailHeader extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.4,
-                ),
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: -0.4),
               ),
             ),
           ),
@@ -913,11 +866,9 @@ class _GroupItem extends StatelessWidget {
       focusNode: focusNode,
       selected: selected,
       textStyle: theme.textTheme.titleSmall?.copyWith(
-        fontSize: 16,
-        fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+        fontWeight: selected ? FontWeight.w600 : FontWeight.w600,
         letterSpacing: -0.2,
-        color: theme.colorScheme.onSurface,
-      ),
+        color: theme.colorScheme.onSurface),
       child: InkWell(
         focusNode: focusNode,
         autofocus: autofocus,

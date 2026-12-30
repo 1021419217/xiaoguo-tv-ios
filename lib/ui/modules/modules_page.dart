@@ -722,8 +722,8 @@ class _ModulesPageState extends State<ModulesPage>
                             '$count 个站源可更新',
                             style: TextStyle(
                               color: ink.withValues(alpha: enabled ? 0.95 : 0.42),
-                              fontWeight: FontWeight.w700,
-                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
                             ),
                           ),
                           Text(
@@ -1065,11 +1065,9 @@ class _ModuleCard extends StatelessWidget {
     final colors = theme.colorScheme;
     final meta = theme.textTheme.bodySmall?.copyWith(
       color: colors.onSurfaceVariant,
-      fontSize: 12,
       height: 1.3,
-      fontWeight: FontWeight.w500,
-      letterSpacing: 0.2,
-    );
+      fontWeight: FontWeight.w400,
+      letterSpacing: 0.2);
     final footer = leading.isNotEmpty || actions.isNotEmpty;
     final trimmed = name.trim();
     return GlassCard(
@@ -1108,11 +1106,9 @@ class _ModuleCard extends StatelessWidget {
                             const SizedBox(height: 4),
                             DefaultTextStyle.merge(
                               style: theme.textTheme.bodySmall?.copyWith(
-                                fontSize: 12,
                                 height: 1.3,
-                                fontWeight: FontWeight.w500,
-                                color: colors.onSurfaceVariant,
-                              ),
+                                fontWeight: FontWeight.w400,
+                                color: colors.onSurfaceVariant),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 spacing: 1,
@@ -1175,8 +1171,8 @@ class _Monogram extends StatelessWidget {
       child: Text(
         text,
         style: TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w800,
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
           letterSpacing: 0.4,
           color: ink.withValues(alpha: 0.86),
         ),
@@ -1204,9 +1200,9 @@ class _Tag extends StatelessWidget {
       child: Text(
         text,
         style: TextStyle(
-          fontSize: 9.5,
+          fontSize: 11,
           height: 1.35,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
           letterSpacing: 0.3,
           color: ink.withValues(alpha: 0.62),
         ),
@@ -1302,8 +1298,8 @@ class _InstalledCard extends StatelessWidget {
                 Text(
                   '可更新到 ${update.version}',
                   style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
                     color: colors.onSurface.withValues(alpha: 0.9),
                   ),
                 ),
@@ -1324,7 +1320,7 @@ class _InstalledCard extends StatelessWidget {
                   latency == null ? '连接失败' : '${latency}ms',
                   style: TextStyle(
                     fontSize: 12,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     color: latency == null
                         ? colors.error
                         : colors.onSurfaceVariant,
@@ -1462,11 +1458,9 @@ class _ModuleTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.titleMedium?.copyWith(
-      fontSize: 16.5,
-      fontWeight: FontWeight.w700,
+      fontWeight: FontWeight.w600,
       letterSpacing: -0.2,
-      height: 1.25,
-    );
+      height: 1.25);
     if (!adult) {
       return Text(
         text,
@@ -1616,8 +1610,7 @@ class _Note extends StatelessWidget {
       text,
       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
         color: Theme.of(context).colorScheme.onSurfaceVariant,
-        height: 1.6,
-      ),
+        height: 1.6),
     ),
   );
 }

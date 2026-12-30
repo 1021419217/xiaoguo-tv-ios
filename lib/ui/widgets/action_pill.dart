@@ -136,7 +136,7 @@ class ActionPill extends StatelessWidget {
               softWrap: false,
               style: TextStyle(
                 fontSize: fontSize,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 letterSpacing: 0.1,
                 color: inkColor,
               ),

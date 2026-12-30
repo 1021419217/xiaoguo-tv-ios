@@ -98,8 +98,8 @@ class GlassTitle extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
                           letterSpacing: -0.4,
                           color: ink,
                         ),
@@ -110,7 +110,7 @@ class GlassTitle extends StatelessWidget {
                       Text(
                         '· $value',
                         style: TextStyle(
-                          fontSize: 13,
+                          fontSize: 14,
                           fontWeight: FontWeight.w600,
                           color: ink.withValues(alpha: 0.55),
                         ),
@@ -188,8 +188,8 @@ class GlassChip extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: selected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
+                            ? FontWeight.w600
+                            : FontWeight.w400,
                         color: selected ? primary : ink,
                       ),
                     ),

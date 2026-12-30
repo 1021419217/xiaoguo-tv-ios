@@ -341,8 +341,7 @@ class _SearchPageState extends State<SearchPage> {
           messageChild: RetryCountdown(
             text: message,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
+              color: Theme.of(context).colorScheme.onSurfaceVariant),
             onExpired: () => results.reload(force: true),
           ),
           icon: Icons.cloud_off_rounded,
@@ -476,8 +475,7 @@ class _SearchPageState extends State<SearchPage> {
                   '最近搜索',
                   style: theme.textTheme.labelMedium?.copyWith(
                     letterSpacing: 0.8,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+                    color: theme.colorScheme.onSurfaceVariant),
                 ),
               ),
             ),
@@ -534,7 +532,7 @@ class _SearchPageState extends State<SearchPage> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 13,
+                              fontSize: 14,
                               fontWeight: FontWeight.w600,
                               color: theme.colorScheme.onSurfaceVariant,
                             ),

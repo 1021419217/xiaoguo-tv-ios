@@ -205,7 +205,7 @@ class _FollowPageState extends State<FollowPage> {
       label: selecting ? '完成' : '管理',
       tone: TextPillTone.quiet,
       height: 36,
-      fontSize: 13,
+      fontSize: 14,
       onPressed: all.isEmpty && !selecting
           ? null
           : () {
@@ -260,7 +260,7 @@ class _FollowPageState extends State<FollowPage> {
                 label: everything ? '取消全选' : '全选',
                 tone: TextPillTone.plain,
                 height: 30,
-                fontSize: 12.5,
+                fontSize: 12,
                 onPressed: () =>
                     setState(() => _selection = everything ? {} : all),
               ),
@@ -270,14 +270,14 @@ class _FollowPageState extends State<FollowPage> {
                     : '取消追剧 (${selection.length})',
                 tone: TextPillTone.accent,
                 height: 30,
-                fontSize: 12.5,
+                fontSize: 12,
                 onPressed: selection.isEmpty ? null : () => _unfollow(selection),
               ),
               TextActionPill(
                 label: '清空',
                 tone: TextPillTone.plain,
                 height: 30,
-                fontSize: 12.5,
+                fontSize: 12,
                 onPressed: all.isEmpty ? null : () => _clearFavorites(all),
               ),
             ],
@@ -293,7 +293,7 @@ class _FollowPageState extends State<FollowPage> {
       text,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: TextStyle(fontSize: size, fontWeight: FontWeight.w800),
+      style: TextStyle(fontSize: size, fontWeight: FontWeight.w600),
     ),
   );
 
@@ -414,9 +414,7 @@ class _FollowPageState extends State<FollowPage> {
                         child: Text(
                           '追剧',
                           style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w600,
-                          ),
+                            fontWeight: FontWeight.w600),
                         ),
                       ),
                   leading: widget.standalone
@@ -678,7 +676,7 @@ class _FollowPageState extends State<FollowPage> {
                               text: '  ${dramas.length}',
                               style: TextStyle(
                                 fontSize: 14,
-                                fontWeight: FontWeight.w500,
+                                fontWeight: FontWeight.w400,
                                 color: Theme.of(
                                   context,
                                 ).colorScheme.onSurfaceVariant,
@@ -688,7 +686,7 @@ class _FollowPageState extends State<FollowPage> {
                         ),
                         style: const TextStyle(
                           fontSize: 18,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),

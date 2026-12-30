@@ -61,8 +61,8 @@ class PageHeader extends StatelessWidget {
                                       .textTheme
                                       .headlineSmall
                                       ?.copyWith(
-                                        fontSize: 22,
-                                        fontWeight: FontWeight.w800,
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w600,
                                         letterSpacing: -0.4,
                                       ),
                                 ),
@@ -73,8 +73,8 @@ class PageHeader extends StatelessWidget {
                                   '· $value',
                                   style: Theme.of(context).textTheme.titleMedium
                                       ?.copyWith(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w500,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w400,
                                         color: colors.onSurfaceVariant,
                                       ),
                                 ),

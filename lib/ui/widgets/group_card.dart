@@ -73,7 +73,7 @@ class SettingsTile extends StatelessWidget {
   /// 图标本身颜色；不传时用白色。图标底色偏浅时要传深色，否则白底白图标糊成一片。
   final Color? iconForeground;
 
-  /// 紧凑档：设置主页的分组入口用原小号（标题 15.5 / 副标题 12.5），
+  /// 紧凑档：设置主页的分组入口用原小号（标题 16 / 副标题 12（统一 textTheme 档位）），
   /// 不跟随二级菜单那套放大主题。二级菜单里的条目保持默认 false（大号），
   /// 这样「二级菜单字号统一」和「主页字号不变」可以同时成立。
   final bool compact;
@@ -117,11 +117,9 @@ class SettingsTile extends StatelessWidget {
                   color: colors.onSurface,
                 )
               : Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontSize: 15.5,
                   fontWeight: FontWeight.w600,
                   letterSpacing: -0.2,
-                  color: colors.onSurface,
-                ),
+                  color: colors.onSurface),
         ),
         subtitle: subtitle == null
             ? null
@@ -129,19 +127,17 @@ class SettingsTile extends StatelessWidget {
                 subtitle!,
                 style: compact
                     ? TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 12,
                         height: 1.4,
                         fontWeight: FontWeight.w400,
                         letterSpacing: -0.1,
                         color: colors.onSurfaceVariant.withValues(alpha: 0.95),
                       )
                     : Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontSize: 12.5,
                         height: 1.35,
                         fontWeight: FontWeight.w400,
                         letterSpacing: -0.1,
-                        color: colors.onSurfaceVariant.withValues(alpha: 0.95),
-                      ),
+                        color: colors.onSurfaceVariant.withValues(alpha: 0.95)),
               ),
         trailing:
             trailing ??
@@ -208,8 +204,7 @@ class SectionHeader extends StatelessWidget {
                 title,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   fontSize: compact ? 14 : 18,
-                  fontWeight: compact ? FontWeight.w700 : FontWeight.w800,
-                ),
+                  fontWeight: compact ? FontWeight.w600 : FontWeight.w600),
               ),
             ),
           ),

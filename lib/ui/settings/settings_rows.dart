@@ -74,7 +74,7 @@ Future<T?> showOptionDialog<T>(
                         title: Text(
                           option.value,
                           style: TextStyle(
-                            fontSize: 15.5,
+                            fontSize: 16,
                             fontWeight: FontWeight.w600,
                             color: colors.onSurface,
                           ),
@@ -135,21 +135,17 @@ class SwitchTile extends StatelessWidget {
       title: Text(
         title,
         style: Theme.of(context).textTheme.titleMedium?.copyWith(
-          fontSize: 15.5,
           fontWeight: FontWeight.w600,
-          letterSpacing: -0.2,
-        ),
+          letterSpacing: -0.2),
       ),
       subtitle: subtitle == null
           ? null
           : Text(
               subtitle!,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontSize: 12.5,
                 height: 1.35,
                 fontWeight: FontWeight.w400,
-                letterSpacing: -0.1,
-              ),
+                letterSpacing: -0.1),
             ),
       value: value,
       onChanged: onChanged,
@@ -219,8 +215,7 @@ class ValueTile<T> extends StatelessWidget {
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: enabled
                           ? colors.onSurface
-                          : colors.onSurface.withValues(alpha: 0.38),
-                    ),
+                          : colors.onSurface.withValues(alpha: 0.38)),
                   ),
                   Icon(
                     Icons.expand_more_rounded,

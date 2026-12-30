@@ -91,7 +91,7 @@ class SourceBar extends StatelessWidget {
             const Spacer(),
             Text(
               source,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
             ),
             switcher,
             tvSearch,
@@ -190,8 +190,8 @@ class _SourceSwitcher extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
                           letterSpacing: -0.3,
                           color: ink,
                         ),
@@ -276,7 +276,7 @@ class _SearchPill extends StatelessWidget {
                         '搜索',
                         style: TextStyle(
                           fontSize: 14,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           letterSpacing: -0.2,
                           color: ink.withValues(alpha: 0.92),
                         ),

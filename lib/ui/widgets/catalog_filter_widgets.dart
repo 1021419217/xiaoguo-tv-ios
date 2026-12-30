@@ -114,9 +114,7 @@ class CatalogFilterChipsBar extends StatelessWidget {
           Text(
             '已加载 $rawCount 条 · 符合 $shownCount 条 · 下滑继续筛选',
             style: theme.textTheme.bodySmall?.copyWith(
-              fontSize: 11,
-              color: colors.onSurfaceVariant,
-            ),
+              color: colors.onSurfaceVariant),
           ),
         ],
       ),

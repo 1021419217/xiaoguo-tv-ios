@@ -507,7 +507,7 @@ class _Tab extends StatelessWidget {
                       label,
                       style: TextStyle(
                         fontSize: fontSize,
-                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                        fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                         color: color,
                       ),
                     ),
@@ -585,8 +585,8 @@ class _AllCategoriesChip extends StatelessWidget {
                               Text(
                                 '全部分类',
                                 style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
                                   letterSpacing: -0.2,
                                   color: ink.withValues(alpha: 0.92),
                                 ),
