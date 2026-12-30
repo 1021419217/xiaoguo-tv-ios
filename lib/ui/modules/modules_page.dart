@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show ImageFilter;
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -660,87 +662,91 @@ class _ModulesPageState extends State<ModulesPage>
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
     final ink = dark ? Colors.white : colors.onSurface;
-    // 照搬 dsh-Go card 材质：白 5% + 白 7% 发丝 + 顶高光白 6%，零模糊。
+    // 薄荷绿和 ActionPill 的 info 色调一致。
+    const mint = Color(0xFF34D399);
     final enabled = _canInstall;
-    final fill = dark
-        ? Colors.white.withValues(alpha: 0.05)
-        : colors.onSurface.withValues(alpha: 0.04);
-    final hairline = dark
-        ? Colors.white.withValues(alpha: 0.07)
-        : colors.onSurface.withValues(alpha: 0.08);
-    final rim = dark
-        ? Colors.white.withValues(alpha: 0.06)
-        : Colors.white.withValues(alpha: 0.5);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: Material(
         color: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: enabled ? _updateAll : null,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [rim, fill],
-                stops: const [0, 0.45],
-              ),
-              border: Border.all(color: hairline, width: 0.5),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: dark
-                        ? Colors.white.withValues(alpha: 0.07)
-                        : colors.onSurface.withValues(alpha: 0.05),
-                  ),
-                  child: Icon(
-                    Icons.autorenew_rounded,
-                    size: 22,
-                    color: ink.withValues(alpha: enabled ? 0.92 : 0.42),
-                  ),
-                ),
-                const SizedBox(width: 13),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 3,
-                    children: [
-                      Text(
-                        '$count 个站源可更新',
-                        style: TextStyle(
-                          color: ink.withValues(alpha: enabled ? 0.95 : 0.42),
-                          fontWeight: FontWeight.w600,
-                          fontSize: 15,
-                        ),
-                      ),
-                      Text(
-                        '点按批量更新到最新版',
-                        style: TextStyle(
-                          color: ink.withValues(alpha: enabled ? 0.55 : 0.30),
-                          fontWeight: FontWeight.w400,
-                          fontSize: 12,
-                        ),
-                      ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      ink.withValues(alpha: dark ? 0.10 : 0.05),
+                      ink.withValues(alpha: dark ? 0.04 : 0.02),
                     ],
                   ),
+                  border: Border.all(
+                    color: mint.withValues(alpha: enabled ? 0.34 : 0.14),
+                  ),
                 ),
-                const SizedBox(width: 10),
-                ActionPill(
-                  icon: Icons.autorenew_rounded,
-                  label: '更新',
-                  tone: ActionTone.neutral,
-                  onPressed: enabled ? _updateAll : null,
+                child: Row(
+                  children: [
+                    // 饱满的循环箭头，和顶栏刷新图标同一视觉家族。
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: mint.withValues(alpha: enabled ? 0.16 : 0.08),
+                        border: Border.all(
+                          color: mint.withValues(alpha: enabled ? 0.42 : 0.18),
+                        ),
+                      ),
+                      child: Icon(
+                        Icons.autorenew_rounded,
+                        size: 21,
+                        color: mint.withValues(alpha: enabled ? 1 : 0.45),
+                      ),
+                    ),
+                    const SizedBox(width: 13),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 3,
+                        children: [
+                          Text(
+                            '$count 个站源可更新',
+                            style: TextStyle(
+                              color: ink.withValues(alpha: enabled ? 0.95 : 0.42),
+                              fontWeight: FontWeight.w700,
+                              fontSize: 15,
+                            ),
+                          ),
+                          Text(
+                            '点按批量更新到最新版',
+                            style: TextStyle(
+                              color: ink.withValues(alpha: enabled ? 0.55 : 0.30),
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    // 和列表「更新」按钮同款的薄荷绿胶囊，点它是整卡点击的一部分。
+                    ActionPill(
+                      icon: Icons.autorenew_rounded,
+                      label: '更新',
+                      tone: ActionTone.info,
+                      onPressed: enabled ? _updateAll : null,
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -1170,7 +1176,7 @@ class _Monogram extends StatelessWidget {
         text,
         style: TextStyle(
           fontSize: 15,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w800,
           letterSpacing: 0.4,
           color: ink.withValues(alpha: 0.86),
         ),
@@ -1200,7 +1206,7 @@ class _Tag extends StatelessWidget {
         style: TextStyle(
           fontSize: 9.5,
           height: 1.35,
-          fontWeight: FontWeight.w400,
+          fontWeight: FontWeight.w700,
           letterSpacing: 0.3,
           color: ink.withValues(alpha: 0.62),
         ),
@@ -1297,7 +1303,7 @@ class _InstalledCard extends StatelessWidget {
                   '可更新到 ${update.version}',
                   style: TextStyle(
                     fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                     color: colors.onSurface.withValues(alpha: 0.9),
                   ),
                 ),
@@ -1318,7 +1324,7 @@ class _InstalledCard extends StatelessWidget {
                   latency == null ? '连接失败' : '${latency}ms',
                   style: TextStyle(
                     fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                     color: latency == null
                         ? colors.error
                         : colors.onSurfaceVariant,
@@ -1457,7 +1463,7 @@ class _ModuleTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.titleMedium?.copyWith(
       fontSize: 16.5,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w700,
       letterSpacing: -0.2,
       height: 1.25,
     );

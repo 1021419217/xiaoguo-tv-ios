@@ -201,9 +201,11 @@ class _FollowPageState extends State<FollowPage> {
   Widget _moreButton(_View view) {
     final all = _ids(view);
     final selecting = view.selection != null;
-    return GlassPillButton(
+    return TextActionPill(
       label: selecting ? '完成' : '管理',
-      emphasis: selecting,
+      tone: TextPillTone.quiet,
+      height: 36,
+      fontSize: 13,
       onPressed: all.isEmpty && !selecting
           ? null
           : () {
@@ -406,7 +408,17 @@ class _FollowPageState extends State<FollowPage> {
                 // 右上角恒为「更多」按钮，标题固定「追剧」不跳变。
                 PageHeader(
                   title: '追剧',
-                  titleChild: widget.headerChild,
+                  titleChild: widget.headerChild ??
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          '追剧',
+                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
                   leading: widget.standalone
                       ? IconButton(
                           tooltip: '返回',

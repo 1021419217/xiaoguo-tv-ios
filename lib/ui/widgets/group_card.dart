@@ -5,13 +5,14 @@ import 'glass_card.dart';
 import 'settings_hub_icon.dart';
 import 'settings_sub_icon.dart';
 
-/// dsh-Go 列表卡：白 5% 底 + 白 7% 发丝，靠间距分组，不画分割线。
+/// 深灰分组圆角卡：项目之间用极细分隔线，卡片带半透明磨砂底色与细描边。
 class GroupCard extends StatelessWidget {
   const GroupCard({super.key, required this.children});
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     // 用 Material 承载底色而不是 Container：ListTile / InkWell 的水波纹只会画在
     // 最近的 Material 上，套一层带底色的 Container 会把水波纹盖在下面——
     // 设置页所有条目点下去都没有任何反馈，就是这个原因。
@@ -24,8 +25,17 @@ class GroupCard extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: children,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Divider(height: 1, color: colors.outlineVariant),
+              ),
+            children[i],
+          ],
+        ],
         ),
       ),
     );
@@ -198,7 +208,7 @@ class SectionHeader extends StatelessWidget {
                 title,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   fontSize: compact ? 14 : 18,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: compact ? FontWeight.w700 : FontWeight.w800,
                 ),
               ),
             ),

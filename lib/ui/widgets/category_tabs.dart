@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
@@ -505,7 +507,7 @@ class _Tab extends StatelessWidget {
                       label,
                       style: TextStyle(
                         fontSize: fontSize,
-                        fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                         color: color,
                       ),
                     ),
@@ -520,8 +522,9 @@ class _Tab extends StatelessWidget {
   }
 }
 
-/// 分类栏右端的「全部分类」入口：与 dsh-Go 胶囊同一套白 7% 底、44 高、
-/// 无描边、零模糊、无分割线；靠间距与 600 字重分组。
+/// 分类栏右端的「全部分类」入口：与顶栏站源 / 搜索胶囊同一套低对比磨砂
+/// 玻璃（均匀半透明 + 轻模糊 + 极细描边），不再用实心底，避免配色跳脱。
+/// 左侧一道极细分隔线，固定居右、垂直居中。
 class _AllCategoriesChip extends StatelessWidget {
   const _AllCategoriesChip({required this.onShowAll});
   final void Function(BuildContext anchor) onShowAll;
@@ -531,53 +534,73 @@ class _AllCategoriesChip extends StatelessWidget {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     final ink = dark ? Colors.white : theme.colorScheme.onSurface;
-    final fill = dark
-        ? Colors.white.withValues(alpha: 0.07)
-        : theme.colorScheme.onSurface.withValues(alpha: 0.05);
     return Builder(
       builder: (anchor) => Padding(
         padding: const EdgeInsets.only(left: 8, right: 12),
-        child: Semantics(
-          button: true,
-          label: '全部分类',
-          child: Material(
-            color: Colors.transparent,
-            shape: const StadiumBorder(),
-            child: InkWell(
-              onTap: () => onShowAll(anchor),
-              customBorder: const StadiumBorder(),
-              splashColor: Colors.transparent,
-              highlightColor: Colors.transparent,
-              hoverColor: Colors.transparent,
-              child: Container(
-                height: 44,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                decoration: ShapeDecoration(
-                  color: fill,
-                  shape: const StadiumBorder(),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 7,
-                  children: [
-                    Icon(
-                      Icons.grid_view_rounded,
-                      size: 20,
-                      color: ink.withValues(alpha: 0.92),
-                    ),
-                    Text(
-                      '全部分类',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: ink.withValues(alpha: 0.92),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 1,
+              height: 22,
+              color: ink.withValues(alpha: dark ? 0.14 : 0.10),
+            ),
+            const SizedBox(width: 10),
+            Tooltip(
+              message: '全部分类',
+              child: Semantics(
+                button: true,
+                label: '全部分类',
+                child: Material(
+                  color: Colors.transparent,
+                  borderRadius: BorderRadius.circular(19),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => onShowAll(anchor),
+                    borderRadius: BorderRadius.circular(19),
+                    splashColor: ink.withValues(alpha: 0.10),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(19),
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                        child: Container(
+                          height: 38,
+                          padding: const EdgeInsets.symmetric(horizontal: 13),
+                          decoration: BoxDecoration(
+                            color: ink.withValues(alpha: dark ? 0.09 : 0.06),
+                            borderRadius: BorderRadius.circular(19),
+                            border: Border.all(
+                              color: ink.withValues(alpha: dark ? 0.12 : 0.10),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.grid_view_rounded,
+                                size: 16,
+                                color: ink.withValues(alpha: 0.92),
+                              ),
+                              const SizedBox(width: 7),
+                              Text(
+                                '全部分类',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.2,
+                                  color: ink.withValues(alpha: 0.92),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ),
       ),
     );

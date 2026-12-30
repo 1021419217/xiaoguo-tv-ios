@@ -4,7 +4,6 @@ import '../../local_store.dart';
 import '../../models.dart';
 import '../theme/motion.dart';
 import 'focus_ring.dart';
-import 'glass_pill_button.dart';
 import 'motion/motion_widgets.dart';
 import 'app_snack_bar.dart';
 
@@ -106,11 +105,9 @@ class FollowPill extends StatelessWidget {
     builder: (context, _) {
       final followed = store.isFavorite(drama.id);
       final corner = radius ?? height / 2;
-      final dark = Theme.of(context).brightness == Brightness.dark;
-      // 主操作照搬 dsh-Go ActionPill 主态：深色下白底黑字、无描边、600 字重。
       return FocusRing(
         radius: corner,
-        child: FilledButton.icon(
+        child: FilledButton.tonalIcon(
           key: const ValueKey('follow-toggle'),
           focusNode: focusNode,
           onPressed: () {
@@ -118,14 +115,6 @@ class FollowPill extends StatelessWidget {
             onToggled?.call();
           },
           style: FilledButton.styleFrom(
-            backgroundColor: dark
-                ? const Color(0xFFF2F3F5)
-                : const Color(0xFF26272A),
-            foregroundColor: dark
-                ? const Color(0xFF1C1C1E)
-                : const Color(0xFFFFFFFF),
-            side: BorderSide.none,
-            elevation: 0,
             minimumSize: Size(0, height),
             padding: EdgeInsets.fromLTRB(height / 4, 0, height * 0.35, 0),
             shape: RoundedRectangleBorder(
@@ -191,23 +180,16 @@ class FollowIcon extends StatelessWidget {
         label: followed ? '已追剧，轻点取消' : '追剧',
         button: true,
         excludeSemantics: true,
-        child: SizedBox(
-          width: extent,
-          height: extent,
-          child: Center(
-            child: DshChromeSurface(
-              key: const ValueKey('follow-toggle'),
-              circle: true,
-              onTap: () => _toggle(context, store, drama),
-              semanticLabel: followed ? '已追剧，轻点取消' : '追剧',
-              child: ToggleIconSwitcher(
-                child: Icon(
-                  followed ? Icons.bookmark_rounded : Icons.bookmark_add_outlined,
-                  key: ValueKey(followed),
-                  size: size,
-                  color: followed ? activeColor : color,
-                ),
-              ),
+        child: IconButton(
+          key: const ValueKey('follow-toggle'),
+          onPressed: () => _toggle(context, store, drama),
+          style: IconButton.styleFrom(fixedSize: Size.square(extent)),
+          icon: ToggleIconSwitcher(
+            child: Icon(
+              followed ? Icons.bookmark_rounded : Icons.bookmark_add_outlined,
+              key: ValueKey(followed),
+              size: size,
+              color: followed ? activeColor : color,
             ),
           ),
         ),

@@ -9,9 +9,8 @@ import '../theme/motion.dart';
 import '../modules/modules_page.dart';
 import '../users/users_view.dart';
 import '../widgets/bar_button.dart';
-import '../widgets/dsh_backdrop.dart';
-import '../widgets/glass_app_bar.dart';
 import '../widgets/focus_ring.dart';
+import '../widgets/frosted_header.dart';
 import '../widgets/group_card.dart';
 import 'appearance_settings.dart';
 import 'settings_rows.dart';
@@ -83,40 +82,31 @@ class _ProxySettingsPageState extends State<_ProxySettingsPage> {
     super.dispose();
   }
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Scaffold(
-      // 无整条磨砂底板：44 圆形 chrome 返回钮浮动 + 内容顶部大字小字。
-      extendBodyBehindAppBar: true,
-      appBar: glassAppBar(),
-      body: SafeArea(
-        top: true,
-        bottom: false,
+  Widget build(BuildContext context) => Scaffold(
+    // 与设置主页同款：磨砂顶栏 + 玻璃胶囊标题。
+    extendBodyBehindAppBar: true,
+    appBar: AppBar(
+      surfaceTintColor: Colors.transparent,
+      flexibleSpace: const FrostedHeader(fill: true),
+      leading: Padding(
+        padding: const EdgeInsets.only(left: 12),
+        child: BarButton(
+          icon: Icons.arrow_back_rounded,
+          tooltip: '返回',
+          onPressed: () => Navigator.pop(context),
+        ),
+      ),
+      title: GlassTitle(title: SettingsGroup.proxy.label),
+    ),
+    body: SafeArea(
+      top: true,
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.only(top: kToolbarHeight),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 64),
+          // 底栏中线以下是遮罩（56pt），所以底部留白要大于它。
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 64),
           children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(8, 6, 8, 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      SettingsGroup.proxy.label,
-                      style: theme.textTheme.headlineLarge,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '网络与下载代理',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
             SettingsSection(
               group: SettingsGroup.proxy,
               store: widget.store,
@@ -126,36 +116,16 @@ class _ProxySettingsPageState extends State<_ProxySettingsPage> {
           ],
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 void _openFullPage(BuildContext context, String title, WidgetBuilder body) =>
     openPage<void>(
       context,
-      (context) {
-        final theme = Theme.of(context);
-        return Scaffold(
-          extendBodyBehindAppBar: true,
-          appBar: glassAppBar(titleSpacing: 0),
-          body: SafeArea(
-            top: true,
-            bottom: false,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: EdgeInsets.fromLTRB(24, 6, 24, 20),
-                  child: Semantics(
-                    header: true,
-                    child: Text(title, style: theme.textTheme.headlineLarge),
-                  ),
-                ),
-                Expanded(child: body(context)),
-              ],
-            ),
-          ),
-        );
-      },
+      (context) => Scaffold(
+        appBar: AppBar(title: Text(title)),
+        body: body(context),
+      ),
     );
 class SettingsPage extends StatefulWidget {
   const SettingsPage({
@@ -311,17 +281,41 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final text = theme.textTheme;
-    // 照搬 dsh-Go 字阶：只留 400 / 600 两档、只用主题档位，
-    // 层级靠字号 + 灰度（onSurfaceVariant），不靠满屏 700/800 堆重心。
+    // 设置页统一字体风格（全剧TV 同款）：整体加粗、放大一档，分组标题、
+    // 条目、说明文字形成一致层级，子页面与各分组详情自动继承这套字重。
     final scoped = theme.copyWith(
       textTheme: text.copyWith(
-        bodyLarge: text.bodyLarge,
-        bodyMedium: text.bodyMedium,
-        bodySmall: text.bodySmall,
-        titleMedium: text.titleMedium,
-        titleSmall: text.titleSmall,
-        labelLarge: text.labelLarge,
-        labelMedium: text.labelMedium,
+        bodyLarge: text.bodyLarge?.copyWith(
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.2,
+        ),
+        bodyMedium: text.bodyMedium?.copyWith(
+          fontSize: 14.5,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.1,
+        ),
+        bodySmall: text.bodySmall?.copyWith(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w500,
+        ),
+        titleMedium: text.titleMedium?.copyWith(
+          fontSize: 17,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.3,
+        ),
+        titleSmall: text.titleSmall?.copyWith(
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+        ),
+        labelLarge: text.labelLarge?.copyWith(
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+        ),
+        labelMedium: text.labelMedium?.copyWith(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
     return Theme(
@@ -330,9 +324,13 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
   Widget _phone(BuildContext context) => Scaffold(
-    // 无整条磨砂底板、无玻璃标题胶囊：内容顶部 26/600 大字 + 14 灰副标题。
+    // 与首页同款：内容从磨砂顶栏背后透出，标题文字换成玻璃胶囊。
     extendBodyBehindAppBar: true,
-    appBar: glassAppBar(automaticallyImplyLeading: false),
+    appBar: AppBar(
+      surfaceTintColor: Colors.transparent,
+      flexibleSpace: const FrostedHeader(fill: true),
+      title: const GlassTitle(title: '设置'),
+    ),
     body: SafeArea(
       top: true,
       bottom: false,
@@ -349,33 +347,11 @@ class _SettingsPageState extends State<SettingsPage> {
           // 每 3 个分组一段，段名按内容归组，恢复分类小标题增强层次个性。
           const sectionSize = 3;
           const sections = ['界面与播放', '设备与数据', '账号与关于'];
-          final theme = Theme.of(context);
           return ListView(
             // 底部留出悬浮胶囊导航的空间，避免最后一项被遮住。
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
+            // 顶部不再额外加留白：SafeArea 已经把状态栏与磨砂顶栏让出来了。
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
             children: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(8, 6, 8, 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        '设置',
-                        style: theme.textTheme.headlineLarge,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '外观、播放、站源与下载',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
               if (widget.historyPage != null || widget.downloadsPage != null) ...[
                 const SectionHeader(
                   title: '内容',
@@ -485,10 +461,11 @@ class _SettingsPageState extends State<SettingsPage> {
     context,
     (pageContext) => Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: glassAppBar(
-        titleSpacing: 0,
+      appBar: AppBar(
+        surfaceTintColor: Colors.transparent,
+        flexibleSpace: const FrostedHeader(fill: true),
         leading: Padding(
-          padding: const EdgeInsets.only(left: DshChrome.edgeInset),
+          padding: const EdgeInsets.only(left: 12),
           child: BarButton(
             icon: Icons.arrow_back_rounded,
             tooltip: '返回',
@@ -499,33 +476,25 @@ class _SettingsPageState extends State<SettingsPage> {
             onPressed: () => Navigator.pop(pageContext),
           ),
         ),
+        title: GlassTitle(title: group.label),
       ),
       body: SafeArea(
         top: true,
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(8, 6, 8, 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      group.label,
-                      style: Theme.of(pageContext).textTheme.headlineLarge,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '设置  ›  ${group.label}',
-                    style: Theme.of(pageContext).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(pageContext).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+              padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+              child: Text(
+                '设置  ›  ${group.label}',
+                style: Theme.of(pageContext).textTheme.bodySmall?.copyWith(
+                  fontSize: 11.5,
+                  color: Theme.of(pageContext)
+                      .colorScheme
+                      .onSurfaceVariant
+                      .withValues(alpha: 0.72),
+                ),
               ),
             ),
             _section(group),
@@ -540,36 +509,23 @@ class _SettingsPageState extends State<SettingsPage> {
     context,
     (pageContext) => Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: glassAppBar(
-        titleSpacing: 0,
+      appBar: AppBar(
+        surfaceTintColor: Colors.transparent,
+        flexibleSpace: const FrostedHeader(fill: true),
         leading: Padding(
-          padding: const EdgeInsets.only(left: DshChrome.edgeInset),
+          padding: const EdgeInsets.only(left: 12),
           child: BarButton(
             icon: Icons.arrow_back_rounded,
             tooltip: '返回',
             onPressed: () => Navigator.pop(pageContext),
           ),
         ),
+        title: const GlassTitle(title: '站源账号'),
       ),
       body: SafeArea(
         top: true,
         bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(24, 6, 24, 20),
-              child: Semantics(
-                header: true,
-                child: Text(
-                  '站源账号',
-                  style: Theme.of(pageContext).textTheme.headlineLarge,
-                ),
-              ),
-            ),
-            Expanded(child: SourceAccountsView(store: widget.store)),
-          ],
-        ),
+        child: SourceAccountsView(store: widget.store),
       ),
     ),
   );
@@ -642,7 +598,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     '设置',
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                       fontSize: 22,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
@@ -757,7 +713,7 @@ class _SettingsPageState extends State<SettingsPage> {
               : null,
         ),
       ),
-      for (final group in groups)
+      for (final (index, group) in groups.indexed)
         Padding(
           padding: const EdgeInsets.only(top: 4),
           child: _GroupItem(
@@ -915,7 +871,7 @@ class _DetailHeader extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                   fontSize: 22,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w800,
                   letterSpacing: -0.4,
                 ),
               ),
@@ -958,7 +914,7 @@ class _GroupItem extends StatelessWidget {
       selected: selected,
       textStyle: theme.textTheme.titleSmall?.copyWith(
         fontSize: 16,
-        fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+        fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
         letterSpacing: -0.2,
         color: theme.colorScheme.onSurface,
       ),

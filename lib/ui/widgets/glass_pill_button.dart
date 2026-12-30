@@ -1,49 +1,9 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 
-import 'dsh_glass.dart';
-
-/// dsh-Go chrome 玻璃按钮容器：直接包装原样移植的 [GlassSurface]
-/// （chrome 层：纯色 smoke 72% + σ18 + 饱和度 1.2 + 内沿发丝与顶光 + 外部 even-odd 投影）。
-class DshChromeSurface extends StatelessWidget {
-  const DshChromeSurface({
-    super.key,
-    required this.child,
-    required this.onTap,
-    this.circle = false,
-    this.emphasis = false,
-    this.radius = 22,
-    this.semanticLabel,
-  });
-
-  final Widget child;
-  final VoidCallback? onTap;
-  final bool circle;
-  final bool emphasis;
-  final double radius;
-  final String? semanticLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      enabled: onTap != null,
-      label: semanticLabel,
-      child: SizedBox(
-        height: 44,
-        width: circle ? 44 : null,
-        child: GlassSurface(
-          tier: GlassTier.chrome,
-          circle: circle,
-          stadium: !circle,
-          onTap: onTap,
-          child: child,
-        ),
-      ),
-    );
-  }
-}
-
-/// 44 高 chrome 操作胶囊，用在一二级页顶栏的「管理 / 完成」等入口。
+/// 和首页「搜索」胶囊同一套视觉：毛玻璃模糊 + 对角渐变 + 极细描边，
+/// 高 42、圆角 21、14px 粗体字。用在一二级页顶栏的「管理 / 完成」等操作入口。
 class GlassPillButton extends StatelessWidget {
   const GlassPillButton({
     super.key,
@@ -56,35 +16,86 @@ class GlassPillButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
+
+  /// 强调态（如管理态「完成」）：底色更实一点，文字更亮。
   final bool emphasis;
 
   @override
   Widget build(BuildContext context) {
-    final ink = Theme.of(context).colorScheme.onSurface;
-    final alpha = onPressed == null ? 0.4 : 0.92;
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final ink = dark ? Colors.white : theme.colorScheme.onSurface;
+    final glass = dark ? Colors.white : theme.colorScheme.onSurface;
+    final active = onPressed != null;
+    final topAlpha = emphasis ? (dark ? 0.20 : 0.12) : (dark ? 0.12 : 0.07);
+    final bottomAlpha = emphasis ? (dark ? 0.10 : 0.06) : (dark ? 0.05 : 0.03);
     return Tooltip(
       message: label,
-      child: DshChromeSurface(
-        onTap: onPressed,
-        emphasis: emphasis,
-        semanticLabel: label,
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: icon == null ? 18 : 15),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 7,
-            children: [
-              if (icon case final icon?)
-                Icon(icon, size: 20, color: ink.withValues(alpha: alpha)),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: ink.withValues(alpha: alpha),
+      child: Semantics(
+        button: true,
+        label: label,
+        child: Opacity(
+          opacity: active ? 1 : 0.4,
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(21),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onPressed,
+              borderRadius: BorderRadius.circular(21),
+              splashColor: glass.withValues(alpha: 0.10),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(21),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                  child: Container(
+                    height: 42,
+                    padding: EdgeInsets.fromLTRB(
+                      icon == null ? 16 : 13,
+                      0,
+                      icon == null ? 16 : 14,
+                      0,
+                    ),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          glass.withValues(alpha: topAlpha),
+                          glass.withValues(alpha: bottomAlpha),
+                        ],
+                      ),
+                      borderRadius: BorderRadius.circular(21),
+                      border: Border.all(
+                        color: glass.withValues(alpha: dark ? 0.16 : 0.12),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (icon case final icon?) ...[
+                          Icon(
+                            icon,
+                            size: 18,
+                            color: ink.withValues(alpha: 0.92),
+                          ),
+                          const SizedBox(width: 7),
+                        ],
+                        Text(
+                          label,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.2,
+                            color: ink.withValues(alpha: 0.92),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -92,7 +103,8 @@ class GlassPillButton extends StatelessWidget {
   }
 }
 
-/// 44 圆形 chrome 图标钮：与 [GlassPillButton] 共用原版 GlassSurface。
+/// 圆形玻璃图标钮：和 [GlassPillButton] 同一套材质（模糊 + 对角渐变 + 细描边），
+/// 42×42，用于顶栏的「全部暂停 / 全部继续」这类纯图标操作。
 class GlassIconButton extends StatelessWidget {
   const GlassIconButton({
     super.key,
@@ -107,17 +119,56 @@ class GlassIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = Theme.of(context).colorScheme.onSurface;
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final ink = dark ? Colors.white : theme.colorScheme.onSurface;
+    final glass = dark ? Colors.white : theme.colorScheme.onSurface;
+    final active = onPressed != null;
     return Tooltip(
       message: tooltip,
-      child: DshChromeSurface(
-        circle: true,
-        onTap: onPressed,
-        semanticLabel: tooltip,
-        child: Icon(
-          icon,
-          size: 22,
-          color: ink.withValues(alpha: onPressed == null ? 0.4 : 0.92),
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        child: Opacity(
+          opacity: active ? 1 : 0.4,
+          child: Material(
+            color: Colors.transparent,
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onPressed,
+              customBorder: const CircleBorder(),
+              splashColor: glass.withValues(alpha: 0.10),
+              child: ClipOval(
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                  child: Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          glass.withValues(alpha: dark ? 0.12 : 0.07),
+                          glass.withValues(alpha: dark ? 0.05 : 0.03),
+                        ],
+                      ),
+                      border: Border.all(
+                        color: glass.withValues(alpha: dark ? 0.16 : 0.12),
+                      ),
+                    ),
+                    child: Icon(
+                      icon,
+                      size: 20,
+                      color: ink.withValues(alpha: 0.92),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

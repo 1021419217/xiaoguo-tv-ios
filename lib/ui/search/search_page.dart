@@ -164,8 +164,7 @@ class _SearchPageState extends State<SearchPage> {
     final query = text.trim();
     final generation = ++_suggestion;
     if (query.isEmpty) {
-      // 清空搜索词：撤销上一次结果，立刻回到「最近搜索」，
-      // 让其他历史词自动出现可直接点选（不必退出再进搜索页）。
+      // 清空搜索词：撤销上一次结果，立刻回到「最近搜索」，让其他历史词可直接点选。
       _results?.dispose();
       _results = null;
       _submitted = '';
@@ -254,56 +253,29 @@ class _SearchPageState extends State<SearchPage> {
       );
     }
     final canFilter = _results != null && _submitted.isNotEmpty;
-    final theme = Theme.of(context);
     return Scaffold(
       extendBodyBehindAppBar: true,
-      // 浮动的 44 圆形 chrome 返回钮，无整条磨砂底板。
-      appBar: glassAppBar(titleSpacing: 0),
+      appBar: glassAppBar(
+        titleSpacing: 0,
+        titleWidget: Padding(
+          padding: EdgeInsets.only(right: canFilter ? 4 : 16),
+          child: field,
+        ),
+        actions: [
+          if (canFilter)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: Center(
+                child: CatalogFilterButton(onPressed: _openFilter),
+              ),
+            ),
+        ],
+      ),
+      // SafeArea 已经让出顶栏高度，再叠 kToolbarHeight 会多出空白。
       body: SafeArea(
         top: true,
         bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SizedBox(height: kToolbarHeight),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 6, 24, 20),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Semantics(
-                          header: true,
-                          child: Text('搜索', style: theme.textTheme.headlineLarge),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '在 ${widget.source.name} 中搜索',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (canFilter) ...[
-                    const SizedBox(width: 12),
-                    CatalogFilterButton(onPressed: _openFilter),
-                  ],
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: field,
-            ),
-            Expanded(child: FadeSwitcher(child: _body(context))),
-          ],
-        ),
+        child: FadeSwitcher(child: _body(context)),
       ),
     );
   }

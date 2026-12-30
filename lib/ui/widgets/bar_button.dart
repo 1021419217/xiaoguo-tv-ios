@@ -1,12 +1,16 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
-import 'dsh_glass.dart';
 import 'focus_ring.dart';
 
-/// 顶栏 44 圆形 chrome 按钮：内部直接调用从 dsh-Go 原样移植的 [GlassSurface]
-/// （tier: chrome, circle: true），不再自绘底色/渐变/阴影/模糊。
-/// 尺寸固定 44×44、图标 22；图标库保持小果现有 Material 图标。
+/// 顶栏操作按钮：单层低对比磨砂圆钮（40×40）。
+///
+/// 只用「一层圆形玻璃 + 一圈极细描边 + 图标」，不再叠加渐变、顶部内高光、
+/// 外发光等多重圆形装饰：那些层在浅色详情页（背景取自封面）上会叠出好几个
+/// 同心圆边界，尤其深色内高光会在圆里糊出一块深色半圆，看起来像图标重影。
+/// [accent] 仅把玻璃调亮一点点区分主次，不额外加发光。
 class BarButton extends StatelessWidget {
   const BarButton({
     super.key,
@@ -15,20 +19,17 @@ class BarButton extends StatelessWidget {
     required this.onPressed,
     this.accent = false,
   });
-
   final IconData icon;
   final String tooltip;
   final VoidCallback? onPressed;
 
-  /// 保留参数兼容；原版 GlassSurface 主操作强调由调用方传入 style 时体现，
-  /// 顶栏返回/刷新为普通 chrome，不再自造灰度差异。
+  /// 主操作强调：略微提亮玻璃，不产生额外图层或发光。
   final bool accent;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final inactive = onPressed == null;
     if (AppScope.of(context).television) {
       // 电视端保持实心底，遥控器焦点更清晰，也省掉模糊开销。
       return FocusRing(
@@ -36,10 +37,10 @@ class BarButton extends StatelessWidget {
         child: IconButton(
           tooltip: tooltip,
           onPressed: onPressed,
-          icon: Icon(icon, size: 22),
+          icon: Icon(icon, size: 20),
           style: IconButton.styleFrom(
-            fixedSize: const Size.square(44),
-            minimumSize: const Size.square(44),
+            fixedSize: const Size.square(42),
+            minimumSize: const Size.square(42),
             padding: EdgeInsets.zero,
             backgroundColor: colors.surfaceContainerHigh,
             foregroundColor: Colors.white,
@@ -49,6 +50,27 @@ class BarButton extends StatelessWidget {
       );
     }
 
+    final dark = theme.brightness == Brightness.dark;
+    final tint = dark ? Colors.white : colors.onSurface;
+    final ink = dark ? Colors.white : colors.onSurface;
+    final inactive = onPressed == null;
+
+    // 单层均匀玻璃：一个圆、一层底色、一圈极细描边，没有第二层圆形边界。
+    final fill = tint.withValues(
+      alpha: inactive
+          ? 0.04
+          : accent
+          ? 0.16
+          : 0.10,
+    );
+    final hairline = tint.withValues(
+      alpha: inactive
+          ? 0.08
+          : accent
+          ? 0.24
+          : 0.16,
+    );
+
     return FocusRing(
       radius: 999,
       child: Tooltip(
@@ -56,22 +78,30 @@ class BarButton extends StatelessWidget {
         child: Semantics(
           button: true,
           label: tooltip,
-          child: SizedBox(
-            width: 44,
-            height: 44,
-            child: GlassSurface(
-              tier: GlassTier.chrome,
-              circle: true,
+          child: Material(
+            color: Colors.transparent,
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
               onTap: onPressed,
-              child: SizedBox(
-                width: 44,
-                height: 44,
-                child: Center(
-                  child: Icon(
-                    icon,
-                    size: 22,
-                    color: colors.onSurface.withValues(
-                      alpha: inactive ? 0.38 : 0.92,
+              customBorder: const CircleBorder(),
+              splashColor: ink.withValues(alpha: 0.10),
+              child: ClipOval(
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                  child: Container(
+                    width: 42,
+                    height: 42,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: fill,
+                      border: Border.all(color: hairline, width: 0.8),
+                    ),
+                    child: Icon(
+                      icon,
+                      size: 20,
+                      color: ink.withValues(alpha: inactive ? 0.38 : 0.92),
                     ),
                   ),
                 ),

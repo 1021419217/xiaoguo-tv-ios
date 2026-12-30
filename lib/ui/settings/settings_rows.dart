@@ -62,7 +62,8 @@ Future<T?> showOptionDialog<T>(
             children: [
               GroupCard(
                 children: [
-                  for (final option in options.entries) ...[
+                  for (final (i, option) in options.entries.indexed) ...[
+                    if (i > 0) const Divider(indent: 16, endIndent: 16),
                     TileFocus(
                       builder: (focusNode) => ListTile(
                         focusNode: focusNode,
@@ -73,8 +74,8 @@ Future<T?> showOptionDialog<T>(
                         title: Text(
                           option.value,
                           style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w600,
                             color: colors.onSurface,
                           ),
                         ),
@@ -104,7 +105,12 @@ class SettingsCard extends StatelessWidget {
   final List<Widget> children;
   @override
   Widget build(BuildContext context) => GroupCard(
-    children: children,
+    children: [
+      for (final (index, child) in children.indexed) ...[
+        if (index > 0) const Divider(indent: 16, endIndent: 16),
+        child,
+      ],
+    ],
   );
 }
 class SwitchTile extends StatelessWidget {

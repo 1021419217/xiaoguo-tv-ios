@@ -117,7 +117,7 @@ class GlassAction extends StatelessWidget {
             : (dark ? const Color(0xFF111114) : colors.onPrimary),
         padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
         elevation: 0,
-        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
       ),
       child: Text(label),
     );
