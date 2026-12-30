@@ -104,13 +104,23 @@ Future<bool> primePendingAfterFailure(
 /// 一次没补到内容就冷却 60 秒，别让 cookie 真失效时每次打开详情都白跑一遍。
 DateTime? _silentFailAt;
 
+String _repairHostKey(String raw) {
+  final h = Uri.tryParse(raw)?.host.toLowerCase() ?? '';
+  return h.startsWith('www.') ? h.substring(4) : h;
+}
+
 Future<bool> silentRepair(AppRepository repository, String host) async {
   final now = DateTime.now();
   final failedAt = _silentFailAt;
   if (failedAt != null && now.difference(failedAt).inSeconds < 60) {
     return false;
   }
-  final pending = await repository.peekPendingWebPages();
+  // 只补抓同 host 的待抓页：全局 pending 队列里混着其它站点的 URL，
+  // 旧版 take(3) 会把 xnxx 等无关站点一起重抓，白等几十秒还污染缓存。
+  final key = _repairHostKey(host);
+  final pending = (await repository.peekPendingWebPages())
+      .where((u) => _repairHostKey(u) == key)
+      .toList();
   if (pending.isEmpty) return false;
   final primed = await primeVerifyPages(repository, pending.take(3), host);
   if (primed == 0) {
