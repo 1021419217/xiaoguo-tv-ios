@@ -432,6 +432,7 @@ class _LivePageState extends State<LivePage> {
     // 与首页同一套顶栏逻辑：内容延伸到屏顶，从磨砂玻璃背后透出。
     extendBodyBehindAppBar: true,
     appBar: glassAppBar(
+      automaticallyImplyLeading: false,
       titleSpacing: 16,
       title: '直播',
       actions: [

@@ -993,7 +993,7 @@ class _ModulesPageState extends State<ModulesPage>
       appBar: glassAppBar(
         centerTitle: true,
         titleSpacing: 12,
-        titleWidget: const GlassTitle(title: '模块', expand: false),
+        title: '模块',
         leading: Padding(
           padding: const EdgeInsets.only(left: 16),
           child: BarButton(
@@ -1003,18 +1003,20 @@ class _ModulesPageState extends State<ModulesPage>
           ),
         ),
         actions: [
-          if (_tabs.index == 1 || _tabs.index == 2)
-            BarButton(
-              icon: Icons.refresh_rounded,
-              tooltip: '刷新',
-              onPressed: _tabs.index == 1
-                  ? (_personalIndex == null && _personalIndexError == null
-                      ? null
-                      : () => _loadPersonalIndex(notify: true))
-                  : (_index == null && _indexError == null
-                      ? null
-                      : () => _loadIndex(notify: true)),
-            ),
+          // 顶栏刷新常驻显示，四个分类页都可随时刷新。
+          BarButton(
+            icon: Icons.refresh_rounded,
+            tooltip: '刷新',
+            onPressed: () {
+              if (_tabs.index == 1) {
+                _loadPersonalIndex(notify: true);
+              } else if (_tabs.index == 0) {
+                _refresh();
+              } else {
+                _loadIndex(notify: true);
+              }
+            },
+          ),
           const SizedBox(width: 16),
         ],
         bottom: PreferredSize(
