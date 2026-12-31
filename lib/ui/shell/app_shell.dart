@@ -934,8 +934,11 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
                     // 像脏玻璃。iOS 玻璃的做法相反：先压暗，让原画面的色彩透出来。
                     Positioned.fill(
                       child: ColoredBox(
+                        // 压暗层从当前 surface 派生，让底栏随海报色轻微跟随，
+                        // 不再固定死灰（海报色跟随只染全局底色，底栏便会脱节）。
                         color: dark
-                            ? const Color(0xFF2C2D32).withValues(alpha: 0.50)
+                            ? Color.lerp(colors.surface, Colors.black, 0.18)!
+                                .withValues(alpha: 0.55)
                             : const Color(0xFFFBF9F5).withValues(alpha: 0.90),
                       ),
                     ),

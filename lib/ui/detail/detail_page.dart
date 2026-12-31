@@ -618,7 +618,9 @@ class _DetailPageState extends State<DetailPage> {
 
   Widget _withBackdrop(Drama drama, double height, Widget child) {
     final theme = Theme.of(context);
-    final surface = theme.colorScheme.surface;
+    // 渐变终点必须等于页面底色（scaffoldBackgroundColor），否则背景在
+    // `height` 处从 surface 跳到底色，形成「追剧」下方那条明显割裂线。
+    final pageBg = theme.scaffoldBackgroundColor;
     return Stack(
       children: [
         Positioned(
@@ -634,7 +636,7 @@ class _DetailPageState extends State<DetailPage> {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               stops: const [0, 0.92],
-              colors: [surface.withValues(alpha: 0), surface],
+              colors: [pageBg.withValues(alpha: 0), pageBg],
             ),
           ),
         ),
@@ -1225,13 +1227,18 @@ class _DetailPageState extends State<DetailPage> {
     );
     return ListenableBuilder(
       listenable: _playFocus,
-      builder: (context, child) => PopScope(
-        canPop: !_ready || _playFocus.hasFocus,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _playFocus.requestFocus();
-        },
-        child: child!,
-      ),
+      builder: (context, child) {
+        // 播放焦点「先退回按钮」是电视遥控器逻辑；手机端只要焦点落到
+        // 追剧/简介等任意控件，canPop 就会变 false，把 iOS 滑动返回一起禁掉。
+        final television = AppScope.of(context).television;
+        return PopScope(
+          canPop: !television || !_ready || _playFocus.hasFocus,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _playFocus.requestFocus();
+          },
+          child: child!,
+        );
+      },
       child: page,
     );
   }

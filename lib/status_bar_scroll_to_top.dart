@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 /// iOS「单击顶部状态栏回到顶部」。
 ///
@@ -35,25 +36,49 @@ class StatusBarScrollToTop extends StatefulWidget {
   }
 
   static void scrollToTop() {
+    const duration = Duration(milliseconds: 280);
+    const curve = Curves.easeOutCubic;
     final position = _lastPosition;
     final context = _lastContext;
-    if (position == null || context == null || !context.mounted) {
-      _lastPosition = null;
-      _lastContext = null;
-      return;
+    if (position != null && (context == null || context.mounted)) {
+      try {
+        if (position.hasPixels &&
+            position.pixels > position.minScrollExtent) {
+          position.animateTo(
+            position.minScrollExtent,
+            duration: duration,
+            curve: curve,
+          );
+          return;
+        }
+      } catch (_) {
+        _lastPosition = null;
+        _lastContext = null;
+      }
     }
-    if (!position.hasPixels || position.pixels <= position.minScrollExtent) {
-      return;
-    }
-    try {
-      position.animateTo(
-        position.minScrollExtent,
-        duration: const Duration(milliseconds: 280),
-        curve: Curves.easeOutCubic,
-      );
-    } catch (_) {
-      _lastPosition = null;
-      _lastContext = null;
+    // 记录的 Scrollable 已被销毁（切分类、切 tab、pop 详情页都会让旧
+    // ScrollContext 卸载），不能再直接 return：从当前屏幕命中测试找出
+    // 最上层正在显示的垂直滚动视口，回顶它才是用户正在看的列表。
+    final view = WidgetsBinding.instance.platformDispatcher.implicitView;
+    if (view == null) return;
+    final size = view.physicalSize / view.devicePixelRatio;
+    for (final probe in [Offset(size.width / 2, 12), size.center(Offset.zero)]) {
+      final result = HitTestResult();
+      WidgetsBinding.instance.hitTestInView(result, probe, view.viewId);
+      for (final entry in result.path) {
+        if (entry.target
+            case RenderViewportBase(offset: final ScrollPosition p)
+            when p.axis == Axis.vertical &&
+                p.hasContentDimensions &&
+                p.pixels > p.minScrollExtent) {
+          p.animateTo(
+            p.minScrollExtent,
+            duration: duration,
+            curve: curve,
+          );
+          return;
+        }
+      }
     }
   }
 }

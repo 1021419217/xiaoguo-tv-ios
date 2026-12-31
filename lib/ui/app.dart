@@ -18,6 +18,7 @@ import 'device_registration.dart';
 import 'shell/app_shell.dart';
 import 'terms_page.dart';
 import 'theme/app_theme.dart';
+import 'theme/hero_ambience.dart';
 import 'theme/motion.dart';
 import 'theme/system_color.dart';
 import 'users/unlock_page.dart';
@@ -51,7 +52,7 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
   int? _profileEpoch;
   var _television = false;
   var _phone = false;
-  (Color, Color?, bool, bool)? _themeKey;
+  (Color, Color?, bool, bool, Color?)? _themeKey;
   CoverBlur? _coverBlur;
   late (ThemeData, ThemeData) _themes;
 
@@ -211,7 +212,7 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final store = widget.store;
     return ListenableBuilder(
-      listenable: Listenable.merge([?store]),
+      listenable: Listenable.merge([?store, HeroAmbience.tint]),
       builder: (_, _) => _application(store),
     );
   }
@@ -262,8 +263,9 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
       _themeKey = null;
       return true;
     }());
-    if ((seed, accent, television, pureBlack) != _themeKey) {
-      _themeKey = (seed, accent, television, pureBlack);
+    final ambientTint = HeroAmbience.tint.value;
+    if ((seed, accent, television, pureBlack, ambientTint) != _themeKey) {
+      _themeKey = (seed, accent, television, pureBlack, ambientTint);
       _themes = (
         AppTheme.build(
           seed,
@@ -277,6 +279,7 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
           television: television,
           pureBlack: pureBlack,
           accent: accent,
+          ambientTint: ambientTint,
         ),
       );
     }

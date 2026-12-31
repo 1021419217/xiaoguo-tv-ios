@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
@@ -84,12 +85,23 @@ class ZoomIntoRoute<T> extends PageRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    if (Motion.reduced(context)) return child;
-    return _ZoomIntoTransition(
-      animation: animation,
-      fromRect: fromRect,
-      // 飞行由整页缩放接管视觉，关掉封面 Hero 的单独飞行，避免两张封面打架。
-      child: HeroMode(enabled: false, child: child),
+    final zoom = Motion.reduced(context)
+        ? child
+        : _ZoomIntoTransition(
+            animation: animation,
+            fromRect: fromRect,
+            // 飞行由整页缩放接管视觉，关掉封面 Hero 的单独飞行，避免两张封面打架。
+            child: HeroMode(enabled: false, child: child),
+          );
+    // 自定义 PageRoute 默认没有 iOS 边缘滑动返回；借系统 Cupertino 过渡挂上
+    // 官方 _CupertinoBackGestureDetector。传 kAlwaysCompleteAnimation 关掉它
+    // 自己的水平位移，跟手返回由上面的景深动画反向缩回接管。
+    return CupertinoPageTransitionsBuilder().buildTransitions<T>(
+      this,
+      context,
+      kAlwaysCompleteAnimation,
+      secondaryAnimation,
+      zoom,
     );
   }
 }

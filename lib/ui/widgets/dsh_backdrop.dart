@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
 import '../../local_store.dart';
 import '../../models.dart';
+import '../app_scope.dart';
 import '../theme/hero_ambience.dart';
 import '../theme/motion.dart';
 import 'cover_image.dart';
@@ -29,6 +31,21 @@ class DshBackdrop extends StatelessWidget {
         builder: (context, _) {
           final drama = HeroAmbience.current.value;
           final enable = store?.ambientBackdrop ?? true;
+          // 海报色跟随不只作用于首页：把柔和色调同步给全局主题，
+          // 二级页 Scaffold（不透明底色）、顶栏、底栏都会轻微跟随。
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!context.mounted) return;
+            if (!enable || light || darkBase || drama == null) {
+              HeroAmbience.clearTint();
+            } else if (!HeroAmbience.hasTintFor(drama.id)) {
+              unawaited(
+                HeroAmbience.updateTint(
+                  AppScope.of(context).repository,
+                  drama,
+                ),
+              );
+            }
+          });
           if (!enable ||
               light ||
               darkBase ||
@@ -41,7 +58,7 @@ class DshBackdrop extends StatelessWidget {
           return AnimatedSwitcher(
             duration: Motion.reduced(context)
                 ? Duration.zero
-                : const Duration(milliseconds: 900),
+                : const Duration(milliseconds: 420),
             switchInCurve: Curves.easeOut,
             switchOutCurve: Curves.easeOut,
             child: KeyedSubtree(

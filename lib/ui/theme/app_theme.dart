@@ -55,16 +55,22 @@ abstract final class AppTheme {
     required bool television,
     bool pureBlack = false,
     Color? accent,
+    Color? ambientTint,
   }) {
     final base = ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
     final dark = brightness == Brightness.dark;
+    // 海报氛围色只做轻微色温跟随：二级页底色、顶栏、底栏同源变化，
+    // 不把卡片和文字染成海报色。纯黑 / 浅色主题不参与。
+    final tint = dark && !pureBlack ? ambientTint : null;
 
     // 照抄 dsh-Go `DshSurfaces.dark(AppAccent.graphite)`：
     // 石墨中性色由 OKLCH 保持明度、转色相 262°、彩度 ×0.25 推导，
     // 页面渐变与光晕由 DshBackdrop 绘制，卡片走 GlassCard 白 5% + 发丝 7%（零模糊）。
     final glassScheme = dark
         ? base.copyWith(
-            surface: const Color(0xFF1E1F21),
+            surface: tint == null
+                ? const Color(0xFF1E1F21)
+                : Color.lerp(const Color(0xFF1E1F21), tint, 0.22)!,
             onSurface: const Color(0xFFE8E9EB),
             onSurfaceVariant: const Color(0xFFB9BBBD),
             outline: const Color(0xFF737578),
@@ -137,7 +143,11 @@ abstract final class AppTheme {
 
     const radius = 18.0;
     final background = dark
-        ? (pureBlack ? Colors.black : const Color(0xFF1D1B1F))
+        ? (pureBlack
+            ? Colors.black
+            : tint == null
+                ? const Color(0xFF1D1B1F)
+                : Color.lerp(const Color(0xFF1D1B1F), tint, 0.45)!)
         : scheme.surfaceContainerLowest;
     // 卡片用半透明磨砂：低不透明度 + 细描边，让下层内容与模糊透出来。
     final glass = CardThemeData(

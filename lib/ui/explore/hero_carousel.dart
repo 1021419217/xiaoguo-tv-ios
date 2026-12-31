@@ -67,7 +67,7 @@ class _HeroCarouselState extends State<HeroCarousel> {
         : widget.items[_index.clamp(0, widget.items.length - 1)].id;
     if (id != null && HeroAmbience.current.value?.id == id) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        HeroAmbience.current.value = null;
+        HeroAmbience.clear();
       });
     }
     super.dispose();

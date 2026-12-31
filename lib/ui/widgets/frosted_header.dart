@@ -25,13 +25,12 @@ class FrostedHeader extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
+              // 底部收到全透明，与下方内容区同一底色，消除顶栏与分类下方
+              // 之间的色差与细分割线；不再画固定亮线收边。
               colors: [
-                colors.surface.withValues(alpha: 0.66),
-                colors.surface.withValues(alpha: 0.34),
+                colors.surface.withValues(alpha: 0.72),
+                colors.surface.withValues(alpha: 0.0),
               ],
-            ),
-            border: Border(
-              bottom: BorderSide(color: Colors.white.withValues(alpha: 0.07)),
             ),
           ),
           child: fill ? const SizedBox.expand() : child,
