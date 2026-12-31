@@ -255,10 +255,8 @@ class _PlaybackPageState extends State<PlaybackPage> {
               child: TweenAnimationBuilder<double>(
                 key: ValueKey(_pageKind(context)),
                 tween: Tween(begin: 0, end: 1),
-                duration: Motion.reduced(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 260),
-                curve: Motion.standard,
+                duration: Motion.of(context, Motion.medium),
+                curve: Motion.enter,
                 builder: (context, t, child) => Transform.scale(
                   scale: .975 + .025 * t,
                   child: Opacity(

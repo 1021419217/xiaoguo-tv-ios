@@ -1,6 +1,5 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/physics.dart';
 
 import 'motion.dart';
 
@@ -33,11 +32,11 @@ class ZoomOrigin {
   }
 }
 
-/// DawnUI · 07 Dimensions · Zoom Into（景深转场）的 Flutter 移植：
-/// 点海报进详情时，整个详情页从被点海报的位置「等比放大」到整屏
-/// （弹簧 stiffness 190 / damping 21，约 2.5% 过冲后落定），
-/// 底下的网格同时被一层黑幕压暗（DawnUI：brightness 1 - deep*.55）；
-/// 卡片圆角从海报圆角收到 0，飞行途中带浮起的投影（DawnUI 的 elev 随 k 抬高）。
+/// 点海报进详情时，整个详情页从被点海报的位置等比放大到整屏，
+/// 底下的网格同时被一层黑幕压暗，卡片圆角从海报圆角收到 0。
+///
+/// 动效与全站统一：Motion.long（300ms）+ Motion.enter 平滑减速、零过冲，
+/// 反向 Motion.medium（250ms）+ Motion.exit；不再用拖沓的放大收缩弹簧。
 ///
 /// 用 `opaque: false` 让底下的页面在转场（以及停留）期间可见；
 /// 详情页本身不透明，落脚后正好盖住下层。
@@ -66,10 +65,10 @@ class ZoomIntoRoute<T> extends PageRoute<T> {
   bool get maintainState => true;
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 480);
+  Duration get transitionDuration => Motion.long;
 
   @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 360);
+  Duration get reverseTransitionDuration => Motion.medium;
 
   @override
   Widget buildPage(
@@ -106,25 +105,6 @@ class ZoomIntoRoute<T> extends PageRoute<T> {
   }
 }
 
-/// 弹簧进度：DawnUI `spring(0, [190, 21])`，stiffness 190 / damping 21 / mass 1。
-class _ZoomSpring extends Curve {
-  const _ZoomSpring();
-  static const double _seconds = .48;
-  static final SpringSimulation _sim = SpringSimulation(
-    const SpringDescription(mass: 1, stiffness: 190, damping: 21),
-    0,
-    1,
-    0,
-  );
-
-  @override
-  double transformInternal(double t) {
-    if (t <= 0) return 0;
-    if (t >= 1) return 1;
-    return _sim.x(t * _seconds);
-  }
-}
-
 class _ZoomIntoTransition extends StatefulWidget {
   const _ZoomIntoTransition({
     required this.animation,
@@ -148,7 +128,8 @@ class _ZoomIntoTransitionState extends State<_ZoomIntoTransition> {
     super.initState();
     _t = CurvedAnimation(
       parent: widget.animation,
-      curve: const _ZoomSpring(),
+      curve: Motion.enter,
+      reverseCurve: Motion.exit,
     );
   }
 

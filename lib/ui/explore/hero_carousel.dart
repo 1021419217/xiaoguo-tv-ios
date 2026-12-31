@@ -100,8 +100,8 @@ class _HeroCarouselState extends State<HeroCarousel> {
       unawaited(
         _pages.animateToPage(
           next,
-          duration: const Duration(milliseconds: 520),
-          curve: Curves.easeInOutCubic,
+          duration: Motion.long,
+          curve: Motion.standard,
         ),
       );
     });
@@ -124,9 +124,7 @@ class _HeroCarouselState extends State<HeroCarousel> {
             fit: StackFit.expand,
             children: [
               AnimatedSwitcher(
-                duration: Motion.reduced(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 420),
+                duration: Motion.of(context, Motion.medium),
                 child: KeyedSubtree(
                   key: ValueKey(item.id),
                   child: _backdrop(item),

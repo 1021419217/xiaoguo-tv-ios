@@ -56,11 +56,11 @@ class ScrubPreview extends StatefulWidget {
 
 class _ScrubPreviewState extends State<ScrubPreview>
     with TickerProviderStateMixin {
-  // DawnUI 弹簧参数：x 跟随 [140, 16]、出现 [280, 24]。
+  // x 跟手保留轻微弹性；出现/消失用临界阻尼，不回弹，跟全站动效一致。
   static const SpringDescription _follow =
       SpringDescription(mass: 1, stiffness: 140, damping: 16);
   static const SpringDescription _appear =
-      SpringDescription(mass: 1, stiffness: 280, damping: 24);
+      SpringDescription(mass: 1, stiffness: 280, damping: 34);
 
   static const TextStyle _textStyle = TextStyle(
     color: Colors.white,

@@ -27,9 +27,9 @@ class FullscreenGlyph extends StatelessWidget {
     );
     if (Motion.reduced(context)) return icon;
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 220),
-      switchInCurve: Curves.easeOut,
-      switchOutCurve: Curves.easeIn,
+      duration: Motion.of(context, Motion.short),
+      switchInCurve: Motion.enter,
+      switchOutCurve: Motion.exit,
       transitionBuilder: (child, animation) => FadeTransition(
         opacity: animation,
         child: ScaleTransition(
