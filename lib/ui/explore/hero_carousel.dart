@@ -61,6 +61,15 @@ class _HeroCarouselState extends State<HeroCarousel> {
   void dispose() {
     _auto?.cancel();
     _pages.dispose();
+    // 关闭「首页大海报」或离开首页时清掉氛围来源，避免背景停在旧海报。
+    final id = widget.items.isEmpty
+        ? null
+        : widget.items[_index.clamp(0, widget.items.length - 1)].id;
+    if (id != null && HeroAmbience.current.value?.id == id) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        HeroAmbience.current.value = null;
+      });
+    }
     super.dispose();
   }
 

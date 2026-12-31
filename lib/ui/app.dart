@@ -299,13 +299,7 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
       themeMode: AppTheme.mode(store?.themeMode ?? 'system'),
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: AppTheme.systemBars(Theme.of(context).brightness),
-        // 氛围背景放在 Navigator 之外：MaterialPageRoute 默认 opaque，
-        // push 二级页会把 home 路由设为 offstage，背景若放在 AppShell 内
-        // 就会整层消失。放到 builder 最底层才能让所有页面共享同一张底色。
-        child: Stack(
-          children: [
-            const Positioned.fill(child: IgnorePointer(child: DshBackdrop())),
-            Focus(
+        child: Focus(
           canRequestFocus: false,
           skipTraversal: true,
           onKeyEvent: (_, event) => _escape(event),
@@ -323,40 +317,51 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
               formFactor: formFactor,
               systemColorAvailable: _systemColor != null,
               version: widget.version,
-              child: CoverBlurScope(
-                mode: coverBlur,
-                enabled: !television && (store?.blurCoversButton ?? false),
-                everywhere: store?.blurAllCovers ?? false,
-                onToggle: () => setState(
-                  () => _coverBlur = coverBlur == CoverBlur.off
-                      ? CoverBlur.all
-                      : CoverBlur.off,
-                ),
-                child: Builder(
-                  builder: (context) {
-                    final phone =
-                        AppScope.formFactorOf(context) == FormFactor.phone;
-                    if (phone != _phone) {
-                      _phone = phone;
-                      unawaited(AppDevice.setPhoneMode(phone));
-                    }
-                    return FocusOutlineMotion(
-                      child: FocusOutlineLayer(
-                        child: FocusTraversalGroup(
-                          policy: ReadingOrderTraversalPolicy(
-                            requestFocusCallback: revealFocus,
-                          ),
-                          child: child!,
-                        ),
+              // 氛围背景放在 Navigator 之外、AppScope 之内：
+              // MaterialPageRoute 默认 opaque，push 二级页会把 home 路由设为
+              // offstage，背景若放在 AppShell 内会整层消失；DramaCover 又依赖
+              // AppScope，因此必须位于 AppScope 下、Navigator 下的 Stack 底层。
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: IgnorePointer(child: DshBackdrop(store: store)),
+                  ),
+                  Positioned.fill(
+                    child: CoverBlurScope(
+                      mode: coverBlur,
+                      enabled: !television && (store?.blurCoversButton ?? false),
+                      everywhere: store?.blurAllCovers ?? false,
+                      onToggle: () => setState(
+                        () => _coverBlur = coverBlur == CoverBlur.off
+                            ? CoverBlur.all
+                            : CoverBlur.off,
                       ),
-                    );
-                  },
-                ),
+                      child: Builder(
+                        builder: (context) {
+                          final phone =
+                              AppScope.formFactorOf(context) == FormFactor.phone;
+                          if (phone != _phone) {
+                            _phone = phone;
+                            unawaited(AppDevice.setPhoneMode(phone));
+                          }
+                          return FocusOutlineMotion(
+                            child: FocusOutlineLayer(
+                              child: FocusTraversalGroup(
+                                policy: ReadingOrderTraversalPolicy(
+                                  requestFocusCallback: revealFocus,
+                                ),
+                                child: child!,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-            ),
-          ],
         ),
       ),
       themeAnimationDuration: Motion.long,

@@ -2,40 +2,46 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+import '../../local_store.dart';
 import '../../models.dart';
 import '../theme/hero_ambience.dart';
 import '../theme/motion.dart';
 import 'cover_image.dart';
 
-/// 页面背景：跟随首页 Hero 当前海报的全屏氛围渲染（plezy `HeroCarouselBackdrop` 思路）。
+/// 全局背景：默认暮紫灰渐变；开启 [LocalStore.ambientBackdrop] 时，
+/// 柔和跟随首页 Hero 当前海报做全屏朦胧氛围（plezy `HeroCarouselBackdrop` 思路）。
 ///
-/// 直接用当前海报大幅模糊铺满整屏，随轮播交叉淡入，顶部保留海报色调、
-/// 向下渐隐到石墨深色；无海报或浅色/纯黑主题时退回石墨渐变。
-/// 作为全局底层常驻，所有页面共享同一张氛围背景。
+/// 放在 MaterialApp.builder 最底层，所有页面共享同一张底色；
+/// 海报色以低透明度「染」在默认底色上，保留朦胧感而不抢内容。
 class DshBackdrop extends StatelessWidget {
-  const DshBackdrop({super.key});
+  const DshBackdrop({super.key, this.store});
+
+  final LocalStore? store;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final pure = scheme.brightness != Brightness.dark ||
-        scheme.surface == Colors.black;
+    final light = scheme.brightness == Brightness.light;
+    final darkBase = scheme.surface == Colors.black;
     return RepaintBoundary(
-      child: ValueListenableBuilder<Drama?>(
-        valueListenable: HeroAmbience.current,
-        builder: (context, drama, _) {
-          if (pure || drama == null || drama.cover.isEmpty) {
+      child: ListenableBuilder(
+        listenable: Listenable.merge([HeroAmbience.current, ?store]),
+        builder: (context, _) {
+          final drama = HeroAmbience.current.value;
+          final enable = store?.ambientBackdrop ?? true;
+          if (!enable ||
+              light ||
+              darkBase ||
+              drama == null ||
+              drama.cover.isEmpty) {
             return CustomPaint(
-              painter: _DshBackdropPainter(
-                light: scheme.brightness == Brightness.light,
-                pureBlack: scheme.surface == Colors.black,
-              ),
+              painter: _DshBackdropPainter(light: light, pureBlack: darkBase),
             );
           }
           return AnimatedSwitcher(
             duration: Motion.reduced(context)
                 ? Duration.zero
-                : const Duration(milliseconds: 800),
+                : const Duration(milliseconds: 900),
             switchInCurve: Curves.easeOut,
             switchOutCurve: Curves.easeOut,
             child: KeyedSubtree(
@@ -59,40 +65,38 @@ class _AmbientLayer extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
+        // 先铺默认底色，让海报色「染」在底色上而不是硬盖，保留朦胧层次。
+        const Positioned.fill(
+          child: CustomPaint(
+            painter: _DshBackdropPainter(light: false, pureBlack: false),
+          ),
+        ),
         Opacity(
-          opacity: 0.68,
+          opacity: 0.62,
           child: ImageFiltered(
-            imageFilter: ImageFilter.blur(sigmaX: 72, sigmaY: 72),
-            child: ColorFiltered(
-              colorFilter: const ColorFilter.matrix([
-                1.20, -0.10, -0.10, 0, 0,
-                -0.10, 1.20, -0.10, 0, 0,
-                -0.10, -0.10, 1.20, 0, 0,
-                0, 0, 0, 1, 0,
-              ]),
-              child: Transform.scale(
-                scale: 1.30,
-                child: DramaCover(
-                  drama: drama,
-                  radius: 0,
-                  details: false,
-                  crop: true,
-                  decodeWidth: 160,
-                ),
+            imageFilter: ImageFilter.blur(sigmaX: 110, sigmaY: 110),
+            child: Transform.scale(
+              scale: 1.40,
+              child: DramaCover(
+                drama: drama,
+                radius: 0,
+                details: false,
+                crop: true,
+                decodeWidth: 160,
               ),
             ),
           ),
         ),
-        // 顶部轻压暗保证状态栏/顶栏文字可读，向下沉到石墨底保证网格区对比。
+        // 顶部轻压暗保证顶栏文字可读，向下沉到暮紫灰底保证网格区对比。
         const DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Color(0x1A000000),
-                Color(0x661C1C1E),
-                Color(0xC41C1C1E),
+                Color(0x14000000),
+                Color(0x5517141B),
+                Color(0x9917141B),
               ],
               stops: [0.0, 0.45, 0.92],
             ),
@@ -122,24 +126,30 @@ class _DshBackdropPainter extends CustomPainter {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: light
-              ? const [Color(0xFFF5F5F7), Color(0xFFECECEF)]
+              ? const [Color(0xFFF6F4F8), Color(0xFFEDEAF1)]
               : pureBlack
                   ? const [Colors.black, Colors.black]
-                  : const [Color(0xFF212224), Color(0xFF1C1C1E)],
+                  : const [
+                      Color(0xFF1D1B1F),
+                      Color(0xFF141318),
+                      Color(0xFF1A171C),
+                    ],
+          stops: light || pureBlack ? null : const [0.0, 0.55, 1.0],
         ).createShader(rect),
     );
     if (pureBlack) return;
     final longest = size.longestSide;
     if (light) {
       _glow(canvas, Offset(size.width * 0.92, 0), longest * 0.62,
-          const Color(0x181F2022));
+          const Color(0x182A2433));
       _glow(canvas, Offset(0, size.height), longest * 0.55,
-          const Color(0x122A2B2E));
+          const Color(0x122A2433));
     } else {
+      // 右上角柔和暖棕光晕 + 左下极淡紫灰，对齐实机截图里的底色观感。
       _glow(canvas, Offset(size.width * 0.92, 0), longest * 0.62,
-          const Color(0x47616368));
+          const Color(0x4A3B3230));
       _glow(canvas, Offset(0, size.height), longest * 0.55,
-          const Color(0x3D4A4D52));
+          const Color(0x2630293D));
     }
   }
 

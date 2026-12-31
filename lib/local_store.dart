@@ -611,6 +611,8 @@ class LocalStore extends ChangeNotifier {
   bool get hapticsEnabled => _flag('hapticsEnabled', true);
   /// 首页顶部轮播大海报，默认开启。
   bool get showHero => _flag('showHero', true);
+  /// 全屏海报氛围背景：开启时柔和跟随首页 Hero 海报，关闭时用默认背景色。
+  bool get ambientBackdrop => _flag('ambientBackdrop', false);
   bool get blurCoversButton => _flag('blurCoversButton', false);
   String get blurCoversLaunch => switch (_settings['blurCoversLaunch']) {
     final String mode when coverBlurLaunchModes.containsKey(mode) => mode,
@@ -826,6 +828,8 @@ class LocalStore extends ChangeNotifier {
     return _setting('hapticsEnabled', value);
   }
   Future<void> setShowHero(bool value) => _setting('showHero', value);
+  Future<void> setAmbientBackdrop(bool value) =>
+      _setting('ambientBackdrop', value);
   Future<void> setLongPressFollow(bool value) =>
       _setting('longPressFollow', value);
   Future<void> setBlurCoversButton(bool value) =>

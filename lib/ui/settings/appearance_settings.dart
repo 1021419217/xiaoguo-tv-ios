@@ -57,6 +57,14 @@ class AppearanceSettings extends StatelessWidget {
               subtitle: accentColorLabel(store),
               onTap: () => showAccentColorSheet(context, store),
             ),
+            const Divider(indent: 16, endIndent: 16),
+            SwitchTile(
+              title: '海报氛围背景',
+              subtitle: '柔和跟随首页海报，关闭后使用默认背景色',
+              value: store.ambientBackdrop,
+              onChanged: (value) =>
+                  saveSetting(context, () => store.setAmbientBackdrop(value)),
+            ),
           ],
         ),
         const SizedBox(height: 12),
