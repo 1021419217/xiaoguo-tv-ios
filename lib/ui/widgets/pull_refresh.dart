@@ -7,7 +7,7 @@ import '../theme/motion.dart';
 
 /// 自定义下拉刷新（对齐 guoapp 上游 2.0.4+116）：
 /// 往回推时先把指示器收起再滚动内容，松手未过触发点则取消刷新。
-/// 下拉过程中顶部弹出一个圆形进度按钮，过阈值松手触发 [onRefresh]。
+/// 下拉过程中顶部弹出一个 270° 开口细弧，过阈值松手触发 [onRefresh]。
 class PullRefresh extends StatefulWidget {
   const PullRefresh({
     super.key,
@@ -25,22 +25,22 @@ class PullRefresh extends StatefulWidget {
 
 class PullRefreshState extends State<PullRefresh>
     with TickerProviderStateMixin {
-  static const _size = 40.0;
+  static const _size = 28.0;
   static const _displacement = 40.0;
   static const _reach = .25;
 
   late final _pull = AnimationController(vsync: this, upperBound: 1.5);
 
-  /// DawnUI 下拉刷新：圆环闭合（到达阈值）时轻轻一弹。
+  /// 到达阈值时轻轻一弹。
   late final _bounce = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 380),
   );
 
-  /// 刷新中：圆环持续转动。
+  /// 刷新中：开口细弧缓慢旋转。
   late final _spin = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 900),
+    duration: const Duration(milliseconds: 1400),
   );
 
   bool _hit = false;
@@ -183,7 +183,7 @@ class PullRefreshState extends State<PullRefresh>
     final pulled = _pull.value;
     if (pulled == 0 && !_refreshing) return const SizedBox.shrink();
     final reduced = Motion.reduced(context);
-    // DawnUI：圆环闭合（到达阈值）瞬间轻轻一弹；减弱动效时不弹。
+    // 到达阈值瞬间轻轻一弹；减弱动效时不弹。
     if (!reduced && !_refreshing && pulled >= 1) {
       if (!_hit) {
         _hit = true;
@@ -192,38 +192,41 @@ class PullRefreshState extends State<PullRefresh>
     } else if (pulled < .96) {
       _hit = false;
     }
-    // 刷新中：圆环持续转动，结束时停；减弱动效时静止显示进度弧。
+    // 刷新中：开口细弧缓慢旋转，结束时停；减弱动效时静止。
     if (_refreshing && !reduced && !_spin.isAnimating) {
       _spin.repeat();
     } else if ((!_refreshing || reduced) && _spin.isAnimating) {
       _spin.stop();
     }
     final colors = Theme.of(context).colorScheme;
-    final ring = CustomPaint(
-      size: const Size.square(_size),
-      painter: _RingPainter(
-        progress: _refreshing ? .75 : pulled.clamp(0.0, 1.0),
-        color: colors.primary,
-        track: colors.onSurface.withValues(alpha: .14),
-      ),
-    );
+    final highContrast = MediaQuery.highContrastOf(context);
     return Align(
       alignment: Alignment.topCenter,
       child: Transform.translate(
-        offset: Offset(0, pulled * (_displacement + _size) - _size),
+        offset: Offset(
+          0,
+          pulled * (_displacement + _size) - _size,
+        ),
         child: Opacity(
           opacity: _refreshing ? 1 : (pulled * 1.5).clamp(0, 1),
           child: AnimatedBuilder(
             animation: Listenable.merge([_bounce, _spin]),
-            builder: (context, child) => Transform.rotate(
+            builder: (context, _) => Transform.rotate(
               angle: !reduced && _refreshing ? _spin.value * 2 * math.pi : 0,
               child: Transform.scale(
-                // 轻弹：sin 0→1.18→1。
-                scale: 1 + .18 * math.sin(_bounce.value * math.pi),
-                child: child,
+                scale: 1 + .10 * math.sin(_bounce.value * math.pi),
+                child: CustomPaint(
+                  size: const Size.square(_size),
+                  painter: _ArcPainter(
+                    progress: _refreshing ? 1 : pulled.clamp(0.0, 1.0),
+                    // 固定走默认前景白（浅色主题自动转深），不跟随重点色。
+                    color: colors.onSurface,
+                    track: colors.onSurface
+                        .withValues(alpha: highContrast ? .35 : .14),
+                  ),
+                ),
               ),
             ),
-            child: ring,
           ),
         ),
       ),
@@ -231,9 +234,9 @@ class PullRefreshState extends State<PullRefresh>
   }
 }
 
-/// DawnUI 下拉刷新圆环：低对比轨道 + 随手指画出的进度弧（圆头）。
-class _RingPainter extends CustomPainter {
-  _RingPainter({
+/// 270° 开口细弧 + 中心点：下拉时弧随手势画出，刷新中整弧轻转。
+class _ArcPainter extends CustomPainter {
+  _ArcPainter({
     required this.progress,
     required this.color,
     required this.track,
@@ -245,33 +248,41 @@ class _RingPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const stroke = 2.6;
+    const stroke = 2.4;
+    const start = -math.pi / 2;
+    const sweep = 3 * math.pi / 2;
+    final p = progress.clamp(0.0, 1.0);
     final center = size.center(Offset.zero);
-    final radius = (size.shortestSide - stroke) / 2;
+    final radius = (size.shortestSide - stroke) / 2 - 1;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+    final base = Paint()
+      ..color = track
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(rect, start, sweep, false, base);
+    if (p > 0) {
+      canvas.drawArc(
+        rect,
+        start,
+        sweep * p,
+        false,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = stroke
+          ..strokeCap = StrokeCap.round,
+      );
+    }
     canvas.drawCircle(
       center,
-      radius,
-      Paint()
-        ..color = track
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = stroke,
-    );
-    if (progress <= 0) return;
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      -math.pi / 2,
-      2 * math.pi * progress.clamp(0.0, 1.0),
-      false,
-      Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = stroke
-        ..strokeCap = StrokeCap.round,
+      2.3 * (.55 + .45 * p),
+      Paint()..color = color,
     );
   }
 
   @override
-  bool shouldRepaint(_RingPainter old) =>
+  bool shouldRepaint(_ArcPainter old) =>
       old.progress != progress || old.color != color || old.track != track;
 }
 

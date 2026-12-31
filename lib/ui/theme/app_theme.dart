@@ -137,7 +137,7 @@ abstract final class AppTheme {
 
     const radius = 18.0;
     final background = dark
-        ? (pureBlack ? Colors.black : const Color(0xFF1F2022))
+        ? (pureBlack ? Colors.black : const Color(0xFF1D1B1F))
         : scheme.surfaceContainerLowest;
     // 卡片用半透明磨砂：低不透明度 + 细描边，让下层内容与模糊透出来。
     final glass = CardThemeData(
@@ -157,9 +157,9 @@ abstract final class AppTheme {
     final theme = ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      // 全屏氛围背景由 DshBackdrop 统一绘制（跟随首页海报取色），
-      // Scaffold 底色保持透明，避免不透明底色盖住底层氛围。
-      scaffoldBackgroundColor: Colors.transparent,
+      // 二级页必须有不透明底色，否则 push 时会透出下面的页面形成叠影；
+      // 首页 tab 层在 AppShell 中单独设为透明，让 DshBackdrop 氛围露出。
+      scaffoldBackgroundColor: background,
       canvasColor: background,
       // 角标（底栏下载数）之前走 M3 默认的 error 色，深色主题下是紫色，
       // 和纯黑玻璃拟态割裂。统一用中性高光：深色=白底深字，浅色=深底白字。
