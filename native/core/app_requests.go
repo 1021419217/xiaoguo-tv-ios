@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -11,6 +12,7 @@ type nativeReadRequest struct {
 	sequence int64
 	cancel   context.CancelFunc
 	updated  time.Time
+	release  func()
 }
 
 func validNativeRead(input nativeInput) bool {
@@ -33,18 +35,23 @@ func (engine *nativeEngine) beginRead(ctx context.Context, input nativeInput) (c
 	}
 	if previous.cancel != nil {
 		previous.cancel()
+		if previous.release != nil {
+			previous.release()
+		}
 	}
-	if engine.readCount >= 16 || len(engine.reads) >= 128 && previous.sequence == 0 {
+	if engine.readCount >= 48 || len(engine.reads) >= 128 && previous.sequence == 0 {
 		return nil, nil, errors.New("正在处理的请求较多，请稍后重试")
 	}
 	work, cancel := context.WithCancel(ctx)
-	engine.reads[input.Session] = nativeReadRequest{sequence: input.Sequence, cancel: cancel, updated: time.Now()}
+	var once sync.Once
+	release := func() { once.Do(func() { engine.readCount-- }) }
+	engine.reads[input.Session] = nativeReadRequest{sequence: input.Sequence, cancel: cancel, updated: time.Now(), release: release}
 	engine.readCount++
 	finish := func() {
 		cancel()
 		engine.readMu.Lock()
 		defer engine.readMu.Unlock()
-		engine.readCount--
+		release()
 		if request := engine.reads[input.Session]; request.sequence == input.Sequence {
 			request.cancel, request.updated = nil, time.Now()
 			engine.reads[input.Session] = request
@@ -77,6 +84,9 @@ func (engine *nativeEngine) cancelRead(input nativeInput) {
 	}
 	if previous.cancel != nil {
 		previous.cancel()
+		if previous.release != nil {
+			previous.release()
+		}
 	}
 	if len(engine.reads) < 128 || previous.sequence > 0 {
 		engine.reads[input.Session] = nativeReadRequest{sequence: input.Sequence, updated: time.Now()}
