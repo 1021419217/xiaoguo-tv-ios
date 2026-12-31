@@ -25,7 +25,12 @@ class DshBackdrop extends StatelessWidget {
         valueListenable: HeroAmbience.current,
         builder: (context, drama, _) {
           if (pure || drama == null || drama.cover.isEmpty) {
-            return CustomPaint(painter: const _DshBackdropPainter());
+            return CustomPaint(
+              painter: _DshBackdropPainter(
+                light: scheme.brightness == Brightness.light,
+                pureBlack: scheme.surface == Colors.black,
+              ),
+            );
           }
           return AnimatedSwitcher(
             duration: Motion.reduced(context)
@@ -54,23 +59,26 @@ class _AmbientLayer extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        ImageFiltered(
-          imageFilter: ImageFilter.blur(sigmaX: 72, sigmaY: 72),
-          child: ColorFiltered(
-            colorFilter: const ColorFilter.matrix([
-              1.20, -0.10, -0.10, 0, 0,
-              -0.10, 1.20, -0.10, 0, 0,
-              -0.10, -0.10, 1.20, 0, 0,
-              0, 0, 0, 1, 0,
-            ]),
-            child: Transform.scale(
-              scale: 1.30,
-              child: DramaCover(
-                drama: drama,
-                radius: 0,
-                details: false,
-                crop: true,
-                decodeWidth: 160,
+        Opacity(
+          opacity: 0.68,
+          child: ImageFiltered(
+            imageFilter: ImageFilter.blur(sigmaX: 72, sigmaY: 72),
+            child: ColorFiltered(
+              colorFilter: const ColorFilter.matrix([
+                1.20, -0.10, -0.10, 0, 0,
+                -0.10, 1.20, -0.10, 0, 0,
+                -0.10, -0.10, 1.20, 0, 0,
+                0, 0, 0, 1, 0,
+              ]),
+              child: Transform.scale(
+                scale: 1.30,
+                child: DramaCover(
+                  drama: drama,
+                  radius: 0,
+                  details: false,
+                  crop: true,
+                  decodeWidth: 160,
+                ),
               ),
             ),
           ),
@@ -82,9 +90,9 @@ class _AmbientLayer extends StatelessWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Color(0x0D000000),
-                Color(0x551C1C1E),
-                Color(0xA61C1C1E),
+                Color(0x1A000000),
+                Color(0x661C1C1E),
+                Color(0xC41C1C1E),
               ],
               stops: [0.0, 0.45, 0.92],
             ),
@@ -96,7 +104,13 @@ class _AmbientLayer extends StatelessWidget {
 }
 
 class _DshBackdropPainter extends CustomPainter {
-  const _DshBackdropPainter();
+  const _DshBackdropPainter({
+    required this.light,
+    required this.pureBlack,
+  });
+
+  final bool light;
+  final bool pureBlack;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -104,15 +118,29 @@ class _DshBackdropPainter extends CustomPainter {
     canvas.drawRect(
       rect,
       Paint()
-        ..shader = const LinearGradient(
+        ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF212224), Color(0xFF1C1C1E)],
+          colors: light
+              ? const [Color(0xFFF5F5F7), Color(0xFFECECEF)]
+              : pureBlack
+                  ? const [Colors.black, Colors.black]
+                  : const [Color(0xFF212224), Color(0xFF1C1C1E)],
         ).createShader(rect),
     );
+    if (pureBlack) return;
     final longest = size.longestSide;
-    _glow(canvas, Offset(size.width * 0.92, 0), longest * 0.62, const Color(0x47616368));
-    _glow(canvas, Offset(0, size.height), longest * 0.55, const Color(0x3D4A4D52));
+    if (light) {
+      _glow(canvas, Offset(size.width * 0.92, 0), longest * 0.62,
+          const Color(0x181F2022));
+      _glow(canvas, Offset(0, size.height), longest * 0.55,
+          const Color(0x122A2B2E));
+    } else {
+      _glow(canvas, Offset(size.width * 0.92, 0), longest * 0.62,
+          const Color(0x47616368));
+      _glow(canvas, Offset(0, size.height), longest * 0.55,
+          const Color(0x3D4A4D52));
+    }
   }
 
   void _glow(Canvas canvas, Offset center, double radius, Color color) {
@@ -128,5 +156,6 @@ class _DshBackdropPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _DshBackdropPainter old) => false;
+  bool shouldRepaint(covariant _DshBackdropPainter old) =>
+      old.light != light || old.pureBlack != pureBlack;
 }

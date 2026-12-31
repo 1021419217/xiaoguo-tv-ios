@@ -3,7 +3,6 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
-import '../widgets/dsh_backdrop.dart';
 import 'package:flutter/services.dart';
 import '../../download_converter.dart';
 import '../../download_overview.dart';
@@ -394,12 +393,7 @@ class _AppShellState extends State<AppShell>
       child: switch (AppScope.formFactorOf(context)) {
         FormFactor.phone => Scaffold(
           backgroundColor: Colors.transparent,
-          body: Stack(
-            children: [
-              const Positioned.fill(child: IgnorePointer(child: DshBackdrop())),
-              pages,
-            ],
-          ),
+          body: pages,
           extendBody: true,
           bottomNavigationBar: covered ? null : _GlassBottomBar(
             tabs: tabs,
@@ -495,10 +489,7 @@ class _AppShellState extends State<AppShell>
     final expanded = roomy && widget.store.sideBarExpanded;
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: Stack(
-        children: [
-          const Positioned.fill(child: IgnorePointer(child: DshBackdrop())),
-          Row(
+      body: Row(
         children: [
           _SideBar(
             tabs: _tabs,
@@ -521,8 +512,6 @@ class _AppShellState extends State<AppShell>
               ),
             ),
           ),
-        ],
-      ),
         ],
       ),
     );
