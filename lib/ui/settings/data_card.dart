@@ -43,11 +43,10 @@ class _DataCardState extends State<DataCard> {
 
   Future<void> _clearCache() async {
     setState(() => _clearing = true);
-    final messenger = ScaffoldMessenger.of(context);
     await saveSetting(context, () async {
       await AppScope.of(context).repository.clearCache();
       CoverLoader.invalidate();
-      messenger.showSnackBar(appSnackBar(context, content: Text('缓存已清理')));
+      appToast(context, content: Text('缓存已清理'));
     });
     if (!mounted) return;
     setState(() => _clearing = false);
@@ -101,9 +100,7 @@ class _DataCardState extends State<DataCard> {
     } catch (failure) {
       navigator.pop();
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(appSnackBar(context, content: Text('$failure')));
+        appToast(context, content: Text('$failure'));
       }
       return;
     }

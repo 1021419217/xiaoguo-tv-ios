@@ -22,11 +22,13 @@ import '../update_prompt.dart';
 import '../modules/module_install.dart';
 import '../widgets/bar_button.dart';
 import '../theme/motion.dart';
+import '../theme/zoom_into_route.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/motion/motion_widgets.dart';
 import '../widgets/source_bar.dart';
 import '../../haptics.dart';
 import '../widgets/app_snack_bar.dart';
+import '../widgets/toast_stack.dart';
 
 enum AppTab {
   explore('发现', Icons.explore_outlined, Icons.explore),
@@ -48,6 +50,26 @@ Future<T?> openPage<T>(BuildContext context, WidgetBuilder builder) =>
         FormFactor.pad || FormFactor.window => false,
       },
     ).push(MaterialPageRoute<T>(builder: builder));
+
+/// 打开详情页：刚点过海报（[ZoomOrigin] 里有 700ms 内的封面矩形）时走
+/// DawnUI 景深转场（[ZoomIntoRoute]：页面从海报处等比放大到整屏）；
+/// 电视端、减弱动效、或没有来源矩形时退回普通 [MaterialPageRoute] 转场。
+Future<T?> openDetail<T>(BuildContext context, WidgetBuilder builder) {
+  final navigator = Navigator.of(
+    context,
+    rootNavigator: switch (AppScope.formFactorOf(context)) {
+      FormFactor.phone || FormFactor.television => true,
+      FormFactor.pad || FormFactor.window => false,
+    },
+  );
+  final origin = AppScope.of(context).television || Motion.reduced(context)
+      ? null
+      : ZoomOrigin.consume();
+  if (origin == null) {
+    return navigator.push(MaterialPageRoute<T>(builder: builder));
+  }
+  return navigator.push(ZoomIntoRoute<T>(builder: builder, fromRect: origin));
+}
 
 class ShellForeground extends InheritedWidget {
   const ShellForeground({
@@ -279,11 +301,7 @@ class _AppShellState extends State<AppShell>
         if (mounted) setState(() => _exitWindow = null);
       });
     });
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        appSnackBar(context, content: Text('再按一次返回退出应用'), duration: window),
-      );
+    appToast(context, content: Text('再按一次返回退出应用'), duration: window);
   }
 
   Widget _root(AppTab tab) => switch (tab) {
@@ -355,6 +373,15 @@ class _AppShellState extends State<AppShell>
     final tabs = _tabs;
     if (!tabs.contains(_tab)) _tab = AppTab.explore;
     final covered = _navigator?.canPop() ?? false;
+    // Toast 栈的底部避让：手机形态有底部玻璃胶囊（高 64 + 底边距 24 = 88），
+    // 上覆页面盖住底栏、或宽屏走侧栏时归 0。放到布局后写，避免 build 中触发重建。
+    final avoidBottom =
+        AppScope.formFactorOf(context) == FormFactor.phone && !covered
+            ? 88.0
+            : 0.0;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ToastStack.instance.bottomInset.value = avoidBottom;
+    });
     return PopScope(
       canPop:
           _exitWindow != null &&
@@ -366,6 +393,7 @@ class _AppShellState extends State<AppShell>
       },
       child: switch (AppScope.formFactorOf(context)) {
         FormFactor.phone => Scaffold(
+          backgroundColor: Colors.transparent,
           body: Stack(
             children: [
               const Positioned.fill(child: IgnorePointer(child: DshBackdrop())),
@@ -466,6 +494,7 @@ class _AppShellState extends State<AppShell>
     final roomy = MediaQuery.sizeOf(context).width >= 840;
     final expanded = roomy && widget.store.sideBarExpanded;
     return Scaffold(
+      backgroundColor: Colors.transparent,
       body: Stack(
         children: [
           const Positioned.fill(child: IgnorePointer(child: DshBackdrop())),

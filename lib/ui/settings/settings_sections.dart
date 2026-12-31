@@ -625,12 +625,10 @@ class SettingsSection extends StatelessWidget {
     if (opened) return;
     await Clipboard.setData(ClipboardData(text: url));
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        appSnackBar(context,
+      appToast(context,
           duration: Duration(milliseconds: 1400),
           content: Text('无法打开浏览器，链接已复制'),
-        ),
-      );
+        );
     }
   }
 
@@ -698,12 +696,10 @@ class _BackupCardState extends State<_BackupCard> {
       if (mounted) setState(() => _busy = false);
     }
     if (message != null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        appSnackBar(context,
+      appToast(context,
           duration: Duration(milliseconds: 1400),
           content: Text(message),
-        ),
-      );
+        );
     }
   }
 
@@ -758,12 +754,10 @@ class _RenderingTileState extends State<_RenderingTile> {
     );
     if (accepted != true || !mounted) return;
     if (!await AppDevice.setCompatibleRendering(enabled) && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        appSnackBar(context,
+      appToast(context,
           duration: Duration(milliseconds: 1400),
           content: Text('兼容渲染模式未能保存，请重试'),
-        ),
-      );
+        );
     }
   }
 

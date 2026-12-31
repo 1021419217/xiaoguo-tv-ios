@@ -10,12 +10,10 @@ import 'app_snack_bar.dart';
 Future<void> _toggle(BuildContext context, LocalStore store, Drama drama) =>
     store.toggleFavorite(drama).catchError((Object failure) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          appSnackBar(context,
+        appToast(context,
             duration: Duration(milliseconds: 1400),
             content: Text('$failure'),
-          ),
-        );
+          );
       }
     });
 
@@ -27,17 +25,14 @@ Future<void> quickFollow(
   // 外观设置里的「长按封面追剧」开关：关闭后封面长按/右键不再快速追剧，
   // 详情页的追剧按钮（FollowPill）不受影响。
   if (!store.longPressFollow) return;
-  final messenger = ScaffoldMessenger.of(context);
   final followed = store.isFavorite(drama.id);
   try {
     await store.toggleFavorite(drama);
   } catch (failure) {
-    messenger.showSnackBar(
-      appSnackBar(context,
+    appToast(context,
         duration: Duration(milliseconds: 1400),
         content: Text('$failure'),
-      ),
-    );
+      );
     return;
   }
   // 紧凑浮动提示：图标 + 短文案 + 方括号撤销，宽度只包内容不铺满屏幕。
@@ -45,10 +40,7 @@ Future<void> quickFollow(
   // 这里不再拼接标题，measureText 只量短文案，extraWidth 补图标宽度。
   final label = followed ? '已取消追剧' : '已加入追剧';
   final colors = Theme.of(context).colorScheme;
-  messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      appSnackBar(context,
+  appToast(context,
         duration: Duration(milliseconds: 1800),
         persist: false,
         measureText: label,
@@ -70,16 +62,13 @@ Future<void> quickFollow(
           onPressed: () => store
               .toggleFavorite(drama)
               .catchError(
-                (Object failure) => messenger.showSnackBar(
-                  appSnackBar(context,
+                (Object failure) => appToast(context,
                     duration: Duration(milliseconds: 1400),
                     content: Text('$failure'),
                   ),
-                ),
               ),
         ),
-      ),
-    );
+      );
 }
 
 class FollowPill extends StatelessWidget {

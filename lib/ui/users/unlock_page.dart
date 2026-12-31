@@ -32,12 +32,10 @@ class _UnlockPageState extends State<UnlockPage> {
       if (mounted) setState(() => _busy = false);
     }
     if (message != null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        appSnackBar(context,
+      appToast(context,
           duration: Duration(milliseconds: 1400),
           content: Text(message),
-        ),
-      );
+        );
     }
   }
 

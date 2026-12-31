@@ -238,11 +238,7 @@ class _ModulesPageState extends State<ModulesPage>
 
   /// 刷新完给个明确反馈：以前点完界面毫无变化，用户以为按钮坏了。
   void _toastRefresh(int total, String? failure, {int? updatable}) {
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    if (messenger == null) return;
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      appSnackBar(context,
+    appToast(context,
         duration: const Duration(seconds: 3),
         content: Text(
           failure == null
@@ -251,8 +247,7 @@ class _ModulesPageState extends State<ModulesPage>
                   : '已刷新：$total 个模块，$updatable 个可更新')
               : '刷新失败：$failure',
         ),
-      ),
-    );
+      );
   }
 
   Future<void> _loadPersonalIndex({bool notify = false}) async {
@@ -321,15 +316,11 @@ class _ModulesPageState extends State<ModulesPage>
   /// 底部提示条：统一走 appSnackBar（按文案宽度收窄，禁止拉满整行）。
   void _show(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        appSnackBar(
+    appToast(
           context,
           content: Text(message, textAlign: TextAlign.center),
           duration: const Duration(milliseconds: 800),
-        ),
-      );
+        );
   }
 
   Future<void> _run(Future<void> Function() work) async {

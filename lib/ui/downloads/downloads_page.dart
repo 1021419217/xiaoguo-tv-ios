@@ -16,6 +16,7 @@ import '../player/playback_handle.dart';
 import '../player/playback_page.dart';
 import '../shell/app_shell.dart';
 import '../theme/motion.dart';
+import '../widgets/swipe_actions.dart';
 import '../widgets/action_pill.dart';
 import '../widgets/bar_button.dart';
 import '../widgets/category_tabs.dart';
@@ -279,6 +280,43 @@ class _DownloadsPageState extends State<DownloadsPage>
       await widget.downloads.refresh();
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// DawnUI Swipe Actions：左滑任务行→「暂停/继续」钮先长出、接着「删除」钮；
+  /// 继续拉删除钮伸展铺满空隙，松手即删。
+  Widget _swipeRow(
+    BuildContext context,
+    _View view,
+    DownloadJob job,
+    Widget child,
+  ) {
+    final colors = Theme.of(context).colorScheme;
+    final failed = job.state == 'failed';
+    final active = job.active;
+    return SwipeActions(
+      enabled: view.selection == null && job.state != 'converting',
+      actions: [
+        SwipeActionItem(
+          label: failed ? '重试' : active ? '暂停' : '继续',
+          icon: failed
+              ? Icons.refresh_rounded
+              : active
+              ? Icons.pause_rounded
+              : Icons.play_arrow_rounded,
+          color: colors.surfaceContainerHighest,
+          foreground: colors.onSurface,
+          onTap: () => _control(job),
+        ),
+        SwipeActionItem(
+          label: '删除',
+          icon: Icons.delete_outline_rounded,
+          color: colors.errorContainer,
+          foreground: colors.onErrorContainer,
+          onTap: () => _cancel({job.id}),
+        ),
+      ],
+      child: child,
+    );
   }
 
   void _control(DownloadJob job) => _run(
@@ -783,18 +821,26 @@ class _DownloadsPageState extends State<DownloadsPage>
               id: view.pending[index - 1].id,
               played: _enteredJobs,
               index: index - 1,
-              child: _JobRow(
-                key: ValueKey(view.pending[index - 1].id),
-                job: view.pending[index - 1],
-                conversion: widget.converter?.progressOf(
-                  view.pending[index - 1].id,
+              child: _swipeRow(
+                context,
+                view,
+                view.pending[index - 1],
+                _JobRow(
+                  key: ValueKey(view.pending[index - 1].id),
+                  job: view.pending[index - 1],
+                  conversion: widget.converter?.progressOf(
+                    view.pending[index - 1].id,
+                  ),
+                  selected: view.selection?.contains(
+                    view.pending[index - 1].id,
+                  ),
+                  busy: _busy,
+                  onToggle: () => _toggle(view.pending[index - 1].id),
+                  onSelect: () => setState(
+                    () => _selection = {view.pending[index - 1].id},
+                  ),
+                  onControl: () => _control(view.pending[index - 1]),
                 ),
-                selected: view.selection?.contains(view.pending[index - 1].id),
-                busy: _busy,
-                onToggle: () => _toggle(view.pending[index - 1].id),
-                onSelect: () =>
-                    setState(() => _selection = {view.pending[index - 1].id}),
-                onControl: () => _control(view.pending[index - 1]),
               ),
             ),
     );

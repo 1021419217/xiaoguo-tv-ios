@@ -245,19 +245,27 @@ fs.readdirSync('xiaoguo-tv-ios/modules').forEach(id=>{
 
 ### 规矩
 
-1. **禁止再直接写 `SnackBar(...)`**（`const SnackBar(` 也不行）。底部提示一律走 `lib/ui/widgets/app_snack_bar.dart` 的 `appSnackBar(context, content: ...)`：
+1. **禁止再直接写 `SnackBar(...)` / `showSnackBar(...)`**（`const SnackBar(` 也不行）。全 App 提示一律走 `lib/ui/widgets/app_snack_bar.dart` 的 `appToast(context, content: ...)`：
    ```dart
-   ScaffoldMessenger.of(context).showSnackBar(
-     appSnackBar(context, content: Text('已复制'), duration: ...),
-   );
+   appToast(context, content: Text('已复制'), duration: ...);
    ```
 2. 助手按主题同样的字体实测单行文字宽，胶囊宽 = 文字宽 + 48（左右内边距 16×2 + 余量 8×2）；超长文案回退整屏宽（−32）自然换行；文字居中。
 3. 自定义 `content`（带图标/按钮的 Row）必须传 `measureText:`（纯文案）和 `extraWidth:`（图标/按钮额外宽），否则会被当未知内容按 160 宽估算。
-4. 带 `action:`（如「撤销」）时助手已自动加动作宽度并保持同行，不折行。
-5. 不要再给 SnackBar 单独设 `margin` / `behavior: floating`（与 `width` 互斥或重复主题）；背景/圆角/描边统一由 `appTheme` 的 `snackBarTheme` 决定。
-6. 新代码若需要新的提示样式，先改 `appSnackBar`，全 App 一起生效，不要单点特例。
+4. 带 `action:`（如「撤销」）时助手已自动加动作宽度并保持同行，不折行；点动作后收起（`persist: true` 除外），点卡片本身也收起。
+5. 不要再给提示条单独设 `margin` / `behavior: floating`；背景/圆角/描边统一由 `appTheme` 的 `snackBarTheme` 决定。
+6. 新代码若需要新的提示样式，先改 `appToast`，全 App 一起生效，不要单点特例。
+7. 要收起当前所有提示用 `dismissAppToasts()`（原 `messenger.hideCurrentSnackBar()` 的对应物），不要再去拿 `ScaffoldMessenger`。
+
+### 通知堆叠（2026-12-30 起，DawnUI · Toast Stack；2027-01-01 锚点改到底部）
+
+- **位置：底部中央、浮在底部玻璃胶囊导航栏之上**（刘总 2027-01-01 纠正：顶部中央会直接压住站源/搜索/分类条等常驻控件，禁止）。`AppShell` 在有底部胶囊时把 `ToastStack.bottomInset` 设为 88（胶囊 64 + 底边距 24），toast 底边 = 12 + max(bottomInset, 系统底部安全区)。
+- 提示条由 `lib/ui/widgets/toast_stack.dart` 的 `ToastStack` 托管在根 Overlay，全 App 所有 `appToast` 调用自动进入同一栈。
+- 新通知从下方升起：`translateY(+36) scale(1.04) opacity 0` → `0 / 1 / 1`，变换走 `cubic-bezier(.34,1.56,.64,1)` 0.55s，透明度 0.4s。
+- 旧通知往后层退（往上）：`translateY(-i*9) scale(1-i*.08)`、`opacity = 1-i*.3`，i>2 隐藏；最多保留 4 条，第 5 条进来时丢最旧的。
+- 变换原点在底部中央（同 CSS `transform-origin: 50% 100%`）；每条自带寿命计时器，到期淡出并下滑收起（0.28s）。
+- 材质：深色玻璃（`BackdropFilter` 模糊 18 + 半透深底 + 1px 发丝描边 + 双层投影），与底部玻璃胶囊同一套语言。
 
 ### 自动兜底
 
-- `audit_feature_loss.mjs` 全局扫描远程 `lib/**/*.dart`：除 `lib/ui/widgets/app_snack_bar.dart` 外出现裸 `SnackBar(` 构造即 FAIL。
-- 已把 `3.8.8+208` 前全部 24 个文件的 SnackBar 调用统一换成 `appSnackBar`。
+- `audit_feature_loss.mjs` 全局扫描远程 `lib/**/*.dart`：除 `lib/ui/widgets/app_snack_bar.dart`、`toast_stack.dart` 外出现裸 `SnackBar(` 构造或 `showSnackBar(` 调用即 FAIL。
+- `3.8.8+208` 前全部 24 个文件的 SnackBar 调用统一换成 `appSnackBar`；2026-12-30（H3）全仓 43 处再统一换成 `appToast`（通知堆叠）。

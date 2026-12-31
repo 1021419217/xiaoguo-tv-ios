@@ -230,12 +230,10 @@ class _TelevisionPlayerPageState extends State<TelevisionPlayerPage>
       await change();
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        appSnackBar(context,
+      appToast(context,
           duration: Duration(milliseconds: 1400),
           content: Text('播放偏好未能保存，请重试'),
-        ),
-      );
+        );
     }
   }
 

@@ -16,6 +16,7 @@ import '../theme/app_theme.dart';
 import '../theme/motion.dart';
 import '../widgets/seek_bar.dart';
 import '../widgets/motion/motion_widgets.dart';
+import '../widgets/fullscreen_glyph.dart';
 import 'cast_page.dart';
 import '../widgets/follow_button.dart';
 import '../widgets/loading_halo.dart';
@@ -385,9 +386,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
 
   void _saveFailed() {
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(appSnackBar(context, content: Text('播放偏好未能保存，请重试')));
+    appToast(context, content: Text('播放偏好未能保存，请重试'));
   }
 
   Future<void> _change(Future<void> Function() change) async {
@@ -669,10 +668,10 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                     _clock(13),
                     const Spacer(),
                     if (session.danmakuSupported) _danmakuButton(context),
-                    _icon(
-                      Icons.fullscreen_rounded,
-                      '全屏',
-                      widget.onFullscreen ?? () => _rotate(false),
+                    _fsIcon(
+                      expanded: false,
+                      label: '全屏',
+                      onPressed: widget.onFullscreen ?? () => _rotate(false),
                       size: 40,
                     ),
                   ],
@@ -872,7 +871,11 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                     ? AppTheme.playerInk(Theme.of(context).brightness)
                     : null,
               ),
-              _icon(Icons.fullscreen_exit_rounded, '退出全屏', () => _rotate(true)),
+              _fsIcon(
+                expanded: true,
+                label: '退出全屏',
+                onPressed: () => _rotate(true),
+              ),
             ],
           ),
         ),
@@ -1022,6 +1025,29 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
     iconSize: iconSize,
     tooltip: label,
     color: color ?? Colors.white,
+    disabledColor: Colors.white.withValues(alpha: .36),
+    style: IconButton.styleFrom(
+      fixedSize: Size.square(size),
+      padding: EdgeInsets.zero,
+    ),
+  );
+
+  /// DawnUI Fullscreen 全屏按钮：进入时四角依次外推、退出时收回。
+  Widget _fsIcon({
+    required bool expanded,
+    required String label,
+    required VoidCallback? onPressed,
+    double size = 44,
+    double iconSize = 24,
+  }) => IconButton(
+    onPressed: onPressed,
+    icon: FullscreenGlyph(
+      expanded: expanded,
+      color: Colors.white,
+      size: iconSize,
+    ),
+    tooltip: label,
+    color: Colors.white,
     disabledColor: Colors.white.withValues(alpha: .36),
     style: IconButton.styleFrom(
       fixedSize: Size.square(size),

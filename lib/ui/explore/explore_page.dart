@@ -17,6 +17,7 @@ import '../cover_blur.dart';
 import '../shell/app_shell.dart';
 import '../theme/motion.dart';
 import '../detail/detail_page.dart';
+import 'explore_skeleton.dart';
 import '../widgets/bar_button.dart';
 import '../widgets/category_tabs.dart';
 import '../widgets/catalog_filter_sheet.dart';
@@ -33,7 +34,6 @@ import '../widgets/source_bar.dart';
 import '../widgets/swipe_category_layer.dart';
 import '../widgets/status_view.dart';
 import 'source_actions.dart';
-import '../widgets/cover_backdrop.dart';
 import '../../haptics.dart';
 import '../widgets/app_snack_bar.dart';
 
@@ -214,7 +214,7 @@ class ExplorePageState extends State<ExplorePage> {
     );
   }
 
-  void _open(Drama drama, {bool autoplay = false}) => openPage<void>(
+  void _open(Drama drama, {bool autoplay = false}) => openDetail<void>(
     context,
     (_) => DetailPage(store: widget.store, drama: drama, autoplay: autoplay),
   );
@@ -292,6 +292,7 @@ class ExplorePageState extends State<ExplorePage> {
       _resetScroll(explore, deferred: _swipes(form));
       if (source == null) {
         return Scaffold(
+          backgroundColor: Colors.transparent,
           body: SafeArea(
             bottom: false,
             child: Column(
@@ -435,6 +436,7 @@ class ExplorePageState extends State<ExplorePage> {
             ? 0.0
             : topInset + 12 + 196;
         return Scaffold(
+          backgroundColor: Colors.transparent,
           body: Stack(
             children: [
               Positioned.fill(
@@ -476,6 +478,7 @@ class ExplorePageState extends State<ExplorePage> {
         );
       }
       return Scaffold(
+        backgroundColor: Colors.transparent,
         body: SafeArea(
           bottom: false,
           child: Column(
@@ -713,19 +716,17 @@ class ExplorePageState extends State<ExplorePage> {
   }
 
   void _tell(String text) {
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      appSnackBar(context,
+    appToast(context,
         duration: const Duration(milliseconds: 1800),
         content: Text(text),
-      ),
-    );
+      );
   }
 
   Widget _status(DramaFeed feed, SourceSite? site) {
     // 只有「一条内容都没有」时才整页显示加载中；已有内容继续展示，
     // 不被加载态盖住。
     if (feed.loading && feed.items.isEmpty) {
-      return const StatusView.loading(key: ValueKey('loading'));
+      return const ExploreSkeleton(key: ValueKey('loading'));
     }
     if (feed.error.isNotEmpty) {
       // Cloudflare 这类「站点要求浏览器验证」的错误，纯 HTTP 客户端过不去，
@@ -762,27 +763,6 @@ class ExplorePageState extends State<ExplorePage> {
       icon: Icons.inbox_outlined,
       action: '刷新',
       onAction: () => feed.reload(force: true),
-    );
-  }
-
-  Widget _pageBackdrop(Drama drama) {
-    final surface = Theme.of(context).colorScheme.surface;
-    return IgnorePointer(
-      child: CoverBackdrop(
-        drama: drama,
-        sigma: 48,
-        opacity: 0.22,
-        overlay: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          stops: const [0, 0.45, 1],
-          colors: [
-            surface.withValues(alpha: 0.72),
-            surface.withValues(alpha: 0.92),
-            surface,
-          ],
-        ),
-      ),
     );
   }
 
@@ -903,8 +883,6 @@ class ExplorePageState extends State<ExplorePage> {
         );
         return Stack(
           children: [
-            if (!television && items.isNotEmpty)
-              Positioned.fill(child: _pageBackdrop(items.first)),
             AutoLoadMore(
               feed: feed,
               child: television

@@ -4,6 +4,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 仓库注意事项
 
+- 任何界面 / 交互 / 动效改动（iOS、Flutter、桌面窗口都算），动手前先按 `~/.workbuddy/skills/apple-design` 的 Apple Design Skill 走一遍，不许凭手感直接改：
+  1. 先读 `SKILL.md` 的 always-load 集合：`references/hig/accessibility.md`、`layout.md`、`typography.md`、`color.md`、`designing-for-ios.md`，加上 `references/cross-platform.md`（Flutter 术语换算）；
+  2. 再按改动碰到的区域补读对应 HIG 页：提示/反馈 → `feedback.md`；玻璃/模糊 → `materials.md`、`liquid-glass.md`；动效 → `motion.md`；底栏/导航 → `tab-bars.md`、`toolbars.md`；按钮 → `buttons.md`；弹层 → `sheets.md`、`alerts.md` 等（SKILL.md 里有「Load by what is on screen」对照表）；
+  3. 按五个透镜审（Accessibility → Platform conventions → Visual design & craft → Interaction → Content），Accessibility 失败算 Critical；
+  4. 结论要带数字（对比度、字号、控件尺寸）并引用 `file.md › Heading`，没读过的页面不许引；不确定的写「这是判断」；
+  5. 位置和层级先想清楚会压到什么：控件要么不压内容（浮层要有避让），要么落在系统惯例的位置；
+  6. 交付前核对质量底线：减弱动效（`Motion.reduced`）、大字号、深/浅色、键盘焦点、最小触摸尺寸。
 - 汇报结论必须区分「已验证」与「推断」：没有实际运行、日志或测试证据的一律写明「推断，未验证」，不得用确定语气陈述。
 - 改完代码先做对抗性自查：检查新逻辑会不会破坏既有流程（抢占队列、死循环、并发、清理时机、异常路径），确认后再汇报。
 - 不使用「这次一定行」「根本修复」这类断言；改为说明「改了什么、依据是什么、怎么验证」。

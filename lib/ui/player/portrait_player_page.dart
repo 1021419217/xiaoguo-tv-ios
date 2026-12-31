@@ -15,6 +15,7 @@ import '../downloads/download_actions.dart';
 import '../theme/app_theme.dart';
 import '../theme/motion.dart';
 import '../widgets/follow_button.dart';
+import '../widgets/fullscreen_glyph.dart';
 import '../widgets/loading_halo.dart';
 import '../widgets/seek_bar.dart';
 import 'episode_grid.dart';
@@ -434,9 +435,7 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
 
   void _saveFailed() {
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(appSnackBar(context, content: Text('播放偏好未能保存，请重试')));
+    appToast(context, content: Text('播放偏好未能保存，请重试'));
   }
 
   @override
@@ -702,19 +701,6 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
           child: _chrome(_header()),
         ),
         Positioned(
-          left: 0,
-          right: 0,
-          bottom: bottom + 140,
-          child: FadePresence(
-            scaleFrom: .9,
-            child: _dragging
-                ? IgnorePointer(
-                    child: Center(child: _seekBubble(_seekValue ?? 0)),
-                  )
-                : null,
-          ),
-        ),
-        Positioned(
           key: const ValueKey('progress'),
           left: 16,
           right: 16,
@@ -745,7 +731,7 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
                   setState(_wake);
                   onFullscreen();
                 },
-                icon: const Icon(Icons.fullscreen_rounded),
+                icon: const FullscreenGlyph(expanded: false),
                 color: Colors.white,
                 tooltip: '全屏',
                 style: IconButton.styleFrom(
@@ -888,31 +874,6 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
       ],
     );
   }
-
-  Widget _seekBubble(double value) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-    decoration: BoxDecoration(
-      color: Colors.black.withValues(alpha: .5),
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: Text.rich(
-      TextSpan(
-        text: formatClock(Duration(milliseconds: value.round())),
-        children: [
-          TextSpan(
-            text: ' / ${formatClock(_session.player.state.duration)}',
-            style: TextStyle(color: Colors.white.withValues(alpha: .6)),
-          ),
-        ],
-      ),
-      style: const TextStyle(
-        color: Colors.white,
-        fontSize: 22,
-        fontWeight: FontWeight.w700,
-        fontFeatures: [FontFeature.tabularFigures()],
-      ),
-    ),
-  );
 
   Widget _progress(BuildContext context) => PlaybackProgressBuilder(
     player: _session.player,

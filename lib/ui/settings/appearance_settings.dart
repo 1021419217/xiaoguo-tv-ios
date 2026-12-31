@@ -33,6 +33,9 @@ class AppearanceSettings extends StatelessWidget {
             SettingsTile(
               title: '主题模式',
               subtitle: themeModes[store.themeMode] ?? themeModes['system']!,
+              // 主题切换统一走整行 → 三态弹窗（浅色/深色/跟随系统）；
+              // 原先右侧的日/夜拨动开关抢不到点击（整行 InkWell 优先）且与
+              // 弹窗入口重复，按刘总要求去掉，与「重点色」行一样用侧三角。
               onTap: () async {
                 final selection = await showOptionDialog(
                   context,

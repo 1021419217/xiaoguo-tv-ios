@@ -1,32 +1,102 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 
-/// 页面背景：照抄 dsh-Go `AppBackdrop._gradient`（石墨深色）。
+import '../../models.dart';
+import '../theme/hero_ambience.dart';
+import '../theme/motion.dart';
+import 'cover_image.dart';
+
+/// 页面背景：跟随首页 Hero 当前海报的全屏氛围渲染（plezy `HeroCarouselBackdrop` 思路）。
 ///
-/// - 底层：竖向 LinearGradient(topCenter -> bottomCenter) `#212224 -> #1C1C1E`
-/// - 右上：主光晕 `#616368 @28%`，圆心 (0.92w, 0)，半径 0.62 * 最长边
-/// - 左下：辅光晕 `#4A4D52 @24%`，圆心 (0, h)，半径 0.55 * 最长边
-///
-/// 同一主题内所有页共用同一张背景，切 tab 背景不动；页面底色依旧不透明，
-/// 所以 push 二级页不会出现透底重影。
+/// 直接用当前海报大幅模糊铺满整屏，随轮播交叉淡入，顶部保留海报色调、
+/// 向下渐隐到石墨深色；无海报或浅色/纯黑主题时退回石墨渐变。
+/// 作为全局底层常驻，所有页面共享同一张氛围背景。
 class DshBackdrop extends StatelessWidget {
   const DshBackdrop({super.key});
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    if (scheme.brightness != Brightness.dark || scheme.surface == Colors.black) {
-      return ColoredBox(color: scheme.surface);
-    }
+    final pure = scheme.brightness != Brightness.dark ||
+        scheme.surface == Colors.black;
     return RepaintBoundary(
-      child: CustomPaint(painter: _DshBackdropPainter(scheme.surface)),
+      child: ValueListenableBuilder<Drama?>(
+        valueListenable: HeroAmbience.current,
+        builder: (context, drama, _) {
+          if (pure || drama == null || drama.cover.isEmpty) {
+            return CustomPaint(painter: const _DshBackdropPainter());
+          }
+          return AnimatedSwitcher(
+            duration: Motion.reduced(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 800),
+            switchInCurve: Curves.easeOut,
+            switchOutCurve: Curves.easeOut,
+            child: KeyedSubtree(
+              key: ValueKey('ambient-${drama.id}-${drama.cover}'),
+              child: _AmbientLayer(drama: drama),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _AmbientLayer extends StatelessWidget {
+  const _AmbientLayer({required this.drama});
+
+  final Drama drama;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ImageFiltered(
+          imageFilter: ImageFilter.blur(sigmaX: 72, sigmaY: 72),
+          child: ColorFiltered(
+            colorFilter: const ColorFilter.matrix([
+              1.20, -0.10, -0.10, 0, 0,
+              -0.10, 1.20, -0.10, 0, 0,
+              -0.10, -0.10, 1.20, 0, 0,
+              0, 0, 0, 1, 0,
+            ]),
+            child: Transform.scale(
+              scale: 1.30,
+              child: DramaCover(
+                drama: drama,
+                radius: 0,
+                details: false,
+                crop: true,
+                decodeWidth: 160,
+              ),
+            ),
+          ),
+        ),
+        // 顶部轻压暗保证状态栏/顶栏文字可读，向下沉到石墨底保证网格区对比。
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Color(0x0D000000),
+                Color(0x551C1C1E),
+                Color(0xA61C1C1E),
+              ],
+              stops: [0.0, 0.45, 0.92],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
 
 class _DshBackdropPainter extends CustomPainter {
-  const _DshBackdropPainter(this.fallback);
-
-  final Color fallback;
+  const _DshBackdropPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -58,5 +128,5 @@ class _DshBackdropPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _DshBackdropPainter old) => old.fallback != fallback;
+  bool shouldRepaint(covariant _DshBackdropPainter old) => false;
 }

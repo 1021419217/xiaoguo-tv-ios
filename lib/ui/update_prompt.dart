@@ -52,7 +52,6 @@ Future<void> runStartupChecks(BuildContext context, LocalStore store) async {
 
 Future<void> checkUpdateManually(BuildContext context) async {
   final repository = AppScope.of(context).repository;
-  final messenger = ScaffoldMessenger.of(context);
   final String current;
   final AppUpdate? update;
   try {
@@ -66,23 +65,19 @@ Future<void> checkUpdateManually(BuildContext context) async {
       _lastManualUpdate = update;
     }
   } catch (failure) {
-    messenger.showSnackBar(
-      appSnackBar(context,
+    appToast(context,
         duration: Duration(milliseconds: 1400),
         content: Text(
           failure is AppFailure ? '检查更新失败：$failure' : '检查更新失败，请稍后再试',
         ),
-      ),
-    );
+      );
     return;
   }
   if (update == null) {
-    messenger.showSnackBar(
-      appSnackBar(context,
+    appToast(context,
         duration: Duration(milliseconds: 1400),
         content: Text('已是最新版本'),
-      ),
-    );
+      );
     return;
   }
   if (!context.mounted) return;
@@ -133,11 +128,9 @@ Future<void> _openRelease(BuildContext context, String url) async {
   if (opened) return;
   await Clipboard.setData(ClipboardData(text: url));
   if (context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      appSnackBar(context,
+    appToast(context,
         duration: Duration(milliseconds: 1400),
         content: Text('无法打开浏览器，链接已复制'),
-      ),
-    );
+      );
   }
 }

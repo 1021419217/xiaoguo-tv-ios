@@ -178,12 +178,10 @@ class _LivePlayerPageState extends State<LivePlayerPage> {
   void _toggleFavourite(LiveChannel channel) {
     final wasFavourite = widget.store.isFavourite(channel.key);
     unawaited(widget.store.toggleFavourite(channel));
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      appSnackBar(context,
+    appToast(context,
         duration: const Duration(milliseconds: 1200),
         content: Text(wasFavourite ? '已取消收藏' : '已收藏'),
-      ),
-    );
+      );
     _scheduleHide();
   }
 

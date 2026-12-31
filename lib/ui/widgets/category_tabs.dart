@@ -8,6 +8,7 @@ import 'bar_button.dart';
 import 'category_and_filter_chip.dart';
 import 'choice_panel.dart';
 import 'focus_ring.dart';
+import 'stretch_pill.dart';
 
 class CategoryTabs<T> extends StatefulWidget {
   const CategoryTabs({
@@ -57,7 +58,6 @@ class CategoryTabsState<T> extends State<CategoryTabs<T>> {
   final _row = GlobalKey();
   bool _overflows = false;
   Rect? _indicator;
-  bool _sliding = false;
 
   /// progress 模式下首帧量不到位置时只补一次重建，避免空转。
   bool _primed = false;
@@ -187,8 +187,6 @@ class CategoryTabsState<T> extends State<CategoryTabs<T>> {
     if (rect == null) return;
     if (rect == _indicator) return;
     setState(() {
-      // 首次定位不做滑动动画，之后切换才让线从旧位置滑到新位置。
-      _sliding = _indicator != null;
       _indicator = rect;
     });
   }
@@ -231,7 +229,6 @@ class CategoryTabsState<T> extends State<CategoryTabs<T>> {
       });
     }
     final indicator = interpolated ?? _indicator;
-    final sliding = interpolated != null ? false : _sliding;
     // 手机 / 平板端「全部分类」常驻右端并与标签栏垂直居中对齐，
     // 不再依赖标签是否溢出——随时可点，位置固定，用起来才顺手。
     // 电视端仍按遥控器习惯，仅在标签溢出时于左端显示。
@@ -325,28 +322,31 @@ class CategoryTabsState<T> extends State<CategoryTabs<T>> {
                               ),
                             ),
                           )
-                        // 非 pager 模式：一条线测量选中项后滑过去。
-                        else if (indicator != null)
-                          AnimatedPositioned(
-                            duration: sliding
-                                ? Motion.of(context, Motion.medium)
-                                : Duration.zero,
-                            curve: Motion.standard,
-                            left: indicator.left,
-                            width: indicator.width,
+                        // 非 pager 模式：DawnUI Underline Tabs——下划线在标签
+                        // 间拉伸滑动（前沿先奔、后沿弹簧跟上），并贴合文字宽度。
+                        else if (indicator != null) ...[
+                          // DawnUI 底线：一条贯穿整行的 1px 细线，下划线压在它上面。
+                          Positioned(
+                            left: 0,
+                            right: 0,
                             bottom: 0,
-                            height: 3,
+                            height: 1,
                             child: IgnorePointer(
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: lineColor,
-                                  borderRadius: const BorderRadius.vertical(
-                                    top: Radius.circular(3),
-                                  ),
+                              child: ColoredBox(
+                                color: colors.outlineVariant.withValues(
+                                  alpha: .55,
                                 ),
                               ),
                             ),
                           ),
+                          StretchPill(
+                            targetLeft: indicator.left,
+                            targetWidth: indicator.width,
+                            height: 3,
+                            radius: 2,
+                            color: lineColor,
+                          ),
+                        ],
                       ],
                     ),
                   ),

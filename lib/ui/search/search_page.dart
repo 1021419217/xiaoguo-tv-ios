@@ -151,12 +151,10 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   void _tell(String text) {
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      appSnackBar(context,
+    appToast(context,
         duration: const Duration(milliseconds: 1800),
         content: Text(text),
-      ),
-    );
+      );
   }
 
   void _changed(String text) {
@@ -193,7 +191,7 @@ class _SearchPageState extends State<SearchPage> {
     _focus.requestFocus();
   }
 
-  void _open(Drama drama) => openPage<void>(
+  void _open(Drama drama) => openDetail<void>(
     context,
     (_) => DetailPage(store: widget.store, drama: drama),
   );

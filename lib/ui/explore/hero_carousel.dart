@@ -1,11 +1,14 @@
 import 'dart:async';
-import 'dart:ui';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
 import '../../cover_shape.dart';
 import '../../models.dart';
+import '../theme/hero_ambience.dart';
+import '../theme/motion.dart';
 import '../widgets/cover_image.dart';
+import '../widgets/stretch_pill.dart';
 
 /// 首页顶部的「大海报」：把当前分类最靠前的几部剧做成可横滑的轮播。
 ///
@@ -13,6 +16,7 @@ import '../widgets/cover_image.dart';
 /// 前景是竖版封面 + 标题 + 标签 + 查看详情，右下角页码点，6 秒自动翻页。
 /// 卡片内的横滑由 PageView 自己吃下（翻封面），外层的分类横滑用
 /// `reservedTop` 把这一块让出来，两者互不抢手势。
+/// 同时把当前海报写进 [HeroAmbience]，由 DshBackdrop 全屏模糊渲染。
 class HeroCarousel extends StatefulWidget {
   const HeroCarousel({
     super.key,
@@ -37,6 +41,7 @@ class _HeroCarouselState extends State<HeroCarousel> {
   @override
   void initState() {
     super.initState();
+    _syncAmbience();
     _restartAuto();
   }
 
@@ -48,6 +53,7 @@ class _HeroCarouselState extends State<HeroCarousel> {
     if (before == after) return;
     _index = 0;
     if (_pages.hasClients) _pages.jumpToPage(0);
+    _syncAmbience();
     _restartAuto();
   }
 
@@ -57,6 +63,23 @@ class _HeroCarouselState extends State<HeroCarousel> {
     _pages.dispose();
     super.dispose();
   }
+
+  /// 帧后同步当前海报，避免在 build/initState 里 notifyListeners 触发
+  ///「setState() or markNeedsBuild() called during build」。
+  void _syncAmbience() {
+    if (widget.items.isEmpty) return;
+    final item = widget.items[_index.clamp(0, widget.items.length - 1)];
+    if (HeroAmbience.current.value?.id != item.id) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || widget.items.isEmpty) return;
+        final current = widget.items[_index.clamp(0, widget.items.length - 1)];
+        if (HeroAmbience.current.value?.id != current.id) {
+          HeroAmbience.current.value = current;
+        }
+      });
+    }
+  }
+
 
   /// 每次翻页都把计时重置，手动滑过之后仍有完整 6 秒。
   void _restartAuto() {
@@ -79,47 +102,65 @@ class _HeroCarouselState extends State<HeroCarousel> {
   Widget build(BuildContext context) {
     final items = widget.items;
     if (items.isEmpty) return const SizedBox.shrink();
+    // 热重载可能重建 HeroAmbience 单例，build 时顺手同步，避免背景停在旧色。
+    _syncAmbience();
     final item = items[_index.clamp(0, items.length - 1)];
     return ValueListenableBuilder<int>(
       valueListenable: CoverShapes.revision,
       builder: (context, _, _) => SizedBox(
         height: widget.height,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(22),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 420),
-              child: KeyedSubtree(
-                key: ValueKey(item.id),
-                child: _backdrop(item),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(22),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              AnimatedSwitcher(
+                duration: Motion.reduced(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 420),
+                child: KeyedSubtree(
+                  key: ValueKey(item.id),
+                  child: _backdrop(item),
+                ),
               ),
-            ),
-            // 点开详情用 GestureDetector 包住 PageView：横向拖交给 PageView
-            // 翻封面，轻点才是打开。以前上面盖一层 InkWell，把横滑全吃掉了。
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => widget.onOpen(item),
-              child: PageView.builder(
-                controller: _pages,
-                itemCount: items.length,
-                onPageChanged: (index) {
-                  setState(() => _index = index);
-                  _restartAuto();
-                },
-                itemBuilder: (context, index) => _slide(items[index]),
+              // 点开详情用 GestureDetector 包住 PageView：横向拖交给 PageView
+              // 翻封面，轻点才是打开。以前上面盖一层 InkWell，把横滑全吃掉了。
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => widget.onOpen(item),
+                child: PageView.builder(
+                  controller: _pages,
+                  itemCount: items.length,
+                  onPageChanged: (index) {
+                    setState(() => _index = index);
+                    _syncAmbience();
+                    _restartAuto();
+                  },
+                  itemBuilder: (context, index) => _slide(items[index]),
+                ),
               ),
-            ),
-            if (items.length > 1)
-              Positioned(
-                right: 14,
-                bottom: 12,
-                child: IgnorePointer(child: _dots(items.length)),
-              ),
-          ],
+              if (items.length > 1)
+                Positioned(
+                  right: 14,
+                  bottom: 4,
+                  child: IgnorePointer(
+                    // 深色薄纱胶囊兜底：白点落在浅色封面上时也保持可见。
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: .30),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: _dots(items.length),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -142,7 +183,7 @@ class _HeroCarouselState extends State<HeroCarousel> {
         const ColoredBox(color: Color(0xFF1A1A1C))
       else
         ImageFiltered(
-          imageFilter: ImageFilter.blur(sigmaX: 34, sigmaY: 34),
+          imageFilter: ui.ImageFilter.blur(sigmaX: 34, sigmaY: 34),
           child: Transform.scale(
             scale: 1.3,
             child: Opacity(
@@ -278,23 +319,38 @@ class _HeroCarouselState extends State<HeroCarousel> {
     return chips.take(3).toList();
   }
 
-  Widget _dots(int count) => Row(
-    mainAxisSize: MainAxisSize.min,
-    spacing: 4,
-    children: [
-      for (var index = 0; index < count; index++)
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOut,
-          width: index == _index ? 14 : 6,
-          height: 6,
-          decoration: BoxDecoration(
-            color: index == _index
-                ? Colors.white
-                : Colors.white.withValues(alpha: .42),
-            borderRadius: BorderRadius.circular(999),
+  /// DawnUI Worm Dots（蠕虫指示点）：静态圆点铺底，当前页的白色指示条
+  /// 像蠕虫一样在点之间爬行——前沿先奔、后沿弹簧跟上，途中被拉长再收拢。
+  Widget _dots(int count) {
+    const dot = 6.0, gap = 4.0, active = 14.0;
+    final total = count * dot + (count - 1) * gap;
+    return SizedBox(
+      width: total,
+      height: dot,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          for (var index = 0; index < count; index++)
+            Positioned(
+              left: index * (dot + gap),
+              top: 0,
+              width: dot,
+              height: dot,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: .42),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+          StretchPill(
+            targetLeft: _index * (dot + gap),
+            targetWidth: active,
+            height: dot,
+            color: Colors.white,
           ),
-        ),
-    ],
-  );
+        ],
+      ),
+    );
+  }
 }

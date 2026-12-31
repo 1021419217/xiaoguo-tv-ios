@@ -2,21 +2,25 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// 提示条铁律（2026-12-19 用户明确要求）：
-/// 全 App 的底部提示一律走本文件的 [appSnackBar]，按文案实际宽度收窄成悬浮胶囊；
-/// **禁止再直接写 `SnackBar(...)`**——全局 floating 主题不设 width 时会撑满整行
-/// （屏宽 − 32），短文案两侧留下大片黑底留白，非常难看。
-/// 已写入 docs/VERIFY.md，并由 audit_feature_loss.mjs 全仓扫描兜底。
+import 'toast_stack.dart';
+
+/// 提示条铁律（2026-12-19 用户明确要求 / 2026-12-30 升级为通知堆叠）：
+/// 全 App 的提示一律走本文件的 [appToast]，按文案实际宽度收窄成悬浮胶囊，
+/// 由 [ToastStack] 在**底部中央**、浮在底部玻璃胶囊之上栈式弹出（DawnUI · Toast Stack 的
+/// 底部镜像：新通知从下方升起，旧通知往上退 translateY(-i*9) scale(1-i*.08) opacity 1-i*.3）。
+/// 顶部会压到站源/搜索/分类条等常驻控件，2027-01-01 刘总明确否掉顶部落点。
+/// **禁止再直接写 `ScaffoldMessenger...showSnackBar(...)` / `SnackBar(...)`**——
+/// 一是旧的 SnackBar 同时只显示一条、新的会把旧的顶掉；二是 floating 主题不设 width
+/// 时会撑满整行（屏宽 − 32），短文案两侧留下大片黑底留白，非常难看。
+/// 已写入 docs/VERIFY.md。
 ///
 /// 用法：
 /// ```dart
-/// ScaffoldMessenger.of(context).showSnackBar(
-///   appSnackBar(context, content: Text('已复制'), duration: ...),
-/// );
+/// appToast(context, content: Text('已复制'), duration: ...);
 /// ```
 /// 自定义 content（如带图标/按钮的 Row）时，用 [measureText] 传用于测宽的纯文案、
 /// [extraWidth] 补图标/按钮宽度。
-SnackBar appSnackBar(
+void appToast(
   BuildContext context, {
   required Widget content,
   Duration? duration,
@@ -56,10 +60,10 @@ SnackBar appSnackBar(
   }
   final textWidth = measure(text, style);
 
-  // floating SnackBar 内容左右内边距各 16，再各留 8 的余量，文字正好不换行。
+  // 提示条内容左右内边距各 16，再各留 8 的余量，文字正好不换行。
   var fitted = (textWidth > 0 ? textWidth : 160) + 48 + extraWidth;
   if (action != null) {
-    // 动作按钮（如「撤销」）：文字宽 + TextButton 内边距 + 与正文间距 + 两侧动作边距。
+    // 动作按钮（如「撤销」）：文字宽 + 按钮内边距 + 与正文间距 + 两侧动作边距。
     fitted += measure(action.label, theme.textTheme.labelLarge ?? style) + 64;
   }
 
@@ -71,14 +75,17 @@ SnackBar appSnackBar(
   width = width.ceilToDouble();
   if (width > maxWidth) width = maxWidth;
 
-  return SnackBar(
-    width: width,
-    // SnackBar.duration 是非空参数（默认 4 秒），可空的入参在这里回退到默认值。
-    duration: duration ?? const Duration(milliseconds: 4000),
-    content: content,
-    action: action,
-    persist: persist,
-    // 带动作按钮时宽度贴合文案，保持按钮与文字同一行（不折到第二行）。
-    actionOverflowThreshold: action == null ? null : 1.0,
+  ToastStack.instance.show(
+    context,
+    ToastData(
+      width: width,
+      content: content,
+      action: action,
+      duration: duration ?? const Duration(milliseconds: 4000),
+      persist: persist ?? false,
+    ),
   );
 }
+
+/// 收起当前所有提示（原 `messenger.hideCurrentSnackBar()` 的对应物）。
+void dismissAppToasts() => ToastStack.instance.dismissAll();

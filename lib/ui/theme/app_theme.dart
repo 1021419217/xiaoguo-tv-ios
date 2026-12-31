@@ -157,7 +157,9 @@ abstract final class AppTheme {
     final theme = ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      scaffoldBackgroundColor: background,
+      // 全屏氛围背景由 DshBackdrop 统一绘制（跟随首页海报取色），
+      // Scaffold 底色保持透明，避免不透明底色盖住底层氛围。
+      scaffoldBackgroundColor: Colors.transparent,
       canvasColor: background,
       // 角标（底栏下载数）之前走 M3 默认的 error 色，深色主题下是紫色，
       // 和纯黑玻璃拟态割裂。统一用中性高光：深色=白底深字，浅色=深底白字。

@@ -1,4 +1,7 @@
 import 'dart:async';
+import '../widgets/copy_done_row.dart';
+import '../widgets/download_ring_button.dart';
+import '../widgets/spark_star.dart';
 import '../widgets/bar_button.dart';
 import 'dart:math' as math;
 
@@ -311,12 +314,10 @@ class _DetailPageState extends State<DetailPage> {
     final details = _details!;
     await details.load();
     if (!mounted || details.error == null || details.episodes.isEmpty) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      appSnackBar(context,
+    appToast(context,
         duration: Duration(milliseconds: 1400),
         content: Text(details.error!),
-      ),
-    );
+      );
   }
 
   double _startAt(int index, {required bool resume}) {
@@ -825,13 +826,13 @@ class _DetailPageState extends State<DetailPage> {
                 if (_canDownload)
                   FocusRing(
                     radius: m.button / 2,
-                    child: IconButton.filledTonal(
-                      tooltip: '下载选集',
+                    child: DownloadRingButton(
+                      compact: true,
+                      label: '下载选集',
+                      height: m.button,
+                      fontSize: m.buttonText - 1,
+                      iconSize: m.buttonIcon,
                       onPressed: _ready ? _download : null,
-                      style: IconButton.styleFrom(
-                        minimumSize: Size.square(m.button),
-                      ),
-                      icon: const Icon(Icons.download_rounded),
                     ),
                   ),
                 Expanded(child: _playButton(details, m)),
@@ -1401,7 +1402,17 @@ class _DetailPageState extends State<DetailPage> {
                       style: sub.copyWith(fontSize: m.meta),
                     ),
                     if (drama.score.isNotEmpty)
-                      Text('评分 ${drama.score}', style: sub),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SparkStar(
+                            size: 14,
+                            color: colors.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 2),
+                          Text('评分 ${drama.score}', style: sub),
+                        ],
+                      ),
                     if (drama.category.isNotEmpty)
                       Text(
                         drama.category,
@@ -1683,7 +1694,17 @@ class _DetailPageState extends State<DetailPage> {
             ],
           ),
         if (drama.score.isNotEmpty)
-          Text('评分 ${drama.score}', style: sub(m.meta)),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SparkStar(
+                size: 14,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 2),
+              Text('评分 ${drama.score}', style: sub(m.meta)),
+            ],
+          ),
         if (drama.category.isNotEmpty) Text(drama.category, style: sub(m.meta)),
         if (drama.source == 'huangdou')
           Text(
@@ -1908,9 +1929,13 @@ class _DetailPageState extends State<DetailPage> {
   }) {
     final text = Text(value, style: TextStyle(fontSize: m.note, height: 1.55));
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2.5),
+      // 复制行自带 44 最小命中区（CopyDoneRow 内部撑高），这里不再叠加 padding。
+      padding: EdgeInsets.symmetric(vertical: copyable ? 0 : 2.5),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        // 复制行被 44 命中区撑高，标签跟着居中；普通行维持顶对齐。
+        crossAxisAlignment: copyable
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.start,
         children: [
           SizedBox(
             width: 56,
@@ -1925,21 +1950,13 @@ class _DetailPageState extends State<DetailPage> {
           ),
           Expanded(
             child: copyable
-                ? GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => _copyValue(value),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 6,
-                      children: [
-                        Flexible(child: text),
-                        Icon(
-                          Icons.copy_rounded,
-                          size: m.tag,
-                          color: colors.onSurfaceVariant.withValues(alpha: .7),
-                        ),
-                      ],
-                    ),
+                ? CopyDoneRow(
+                    text: value,
+                    textStyle: TextStyle(fontSize: m.note, height: 1.55),
+                    iconSize: m.tag,
+                    iconColor: colors.onSurfaceVariant.withValues(alpha: .7),
+                    doneColor: colors.primary,
+                    onCopy: () => _copyValue(value),
                   )
                 : text,
           ),
@@ -1951,12 +1968,10 @@ class _DetailPageState extends State<DetailPage> {
   Future<void> _copyValue(String value) async {
     await Clipboard.setData(ClipboardData(text: value));
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      appSnackBar(context,
+    appToast(context,
         duration: const Duration(milliseconds: 1400),
         content: Text('已复制 $value'),
-      ),
-    );
+      );
   }
 
   List<(String, String, bool)> _metaRows(Map<String, String> meta) {
@@ -2197,20 +2212,15 @@ class _DetailPageState extends State<DetailPage> {
     );
   }
 
+  // DawnUI Download Ring：按下「下载选集」→ 按钮收缩成圆环扫进度 → 对勾确认。
   Widget _downloadButton(_Metrics m) => FocusRing(
     radius: m.button / 2,
-    child: FilledButton.tonalIcon(
+    child: DownloadRingButton(
+      label: '下载选集',
+      height: m.button,
+      fontSize: m.buttonText - 1,
+      iconSize: m.buttonIcon - 2,
       onPressed: _ready ? _download : null,
-      style: FilledButton.styleFrom(
-        minimumSize: Size(0, m.button),
-        iconSize: m.buttonIcon - 2,
-        textStyle: TextStyle(
-          fontSize: m.buttonText - 1,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      icon: const Icon(Icons.download_rounded),
-      label: const Text('下载选集'),
     ),
   );
 
@@ -2275,12 +2285,10 @@ class _DetailPageState extends State<DetailPage> {
   }
 
   void _say(String text) {
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      appSnackBar(context,
+    appToast(context,
         duration: const Duration(milliseconds: 1600),
         content: Text(text),
-      ),
-    );
+      );
   }
 
   Widget _episodeError(DramaDetails details, bool autofocus) {

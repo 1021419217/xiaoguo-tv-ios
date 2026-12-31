@@ -106,7 +106,7 @@ class _FollowPageState extends State<FollowPage> {
     if (widget.store.following(drama.id)?.hasUpdates ?? false) {
       saveSetting(context, () => widget.store.markUpdatesRead(drama.id));
     }
-    openPage<void>(
+    openDetail<void>(
       context,
       (_) => DetailPage(store: widget.store, drama: drama),
     );

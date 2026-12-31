@@ -318,9 +318,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
       await change();
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(appSnackBar(context, content: Text('播放偏好未能保存，请重试')));
+      appToast(context, content: Text('播放偏好未能保存，请重试'));
     }
   }
 
@@ -915,9 +913,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
                 overlay: true,
                 onFailure: () {
                   if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    appSnackBar(context, content: const Text('播放偏好未能保存，请重试')),
-                  );
+                  appToast(context, content: const Text('播放偏好未能保存，请重试'));
                 },
               ),
             ),
@@ -1342,14 +1338,11 @@ class _PlaybackFailureState extends State<PlaybackFailure> {
     if (baseUrl.isEmpty || host.isEmpty || _verifying) return;
     setState(() => _verifying = true);
     final repository = AppScope.of(context).repository;
-    final messenger = ScaffoldMessenger.maybeOf(context);
     try {
       final solved = await AppDevice.solveChallenge(baseUrl, host);
       if (!mounted) return;
       if (solved == null) {
-        messenger?.showSnackBar(
-          appSnackBar(context, content: Text('没有拿到通行 cookie，可以再点一次「去验证」')),
-        );
+        appToast(context, content: Text('没有拿到通行 cookie，可以再点一次「去验证」'));
         return;
       }
       // 先取待抓队列，saveChallenge 会把它一起清空。
@@ -1374,9 +1367,7 @@ class _PlaybackFailureState extends State<PlaybackFailure> {
       }
       if (!mounted) return;
       if (primed > 0) {
-        messenger?.showSnackBar(
-          appSnackBar(context, content: Text('已载入 $primed 页，正在重试播放…')),
-        );
+        appToast(context, content: Text('已载入 $primed 页，正在重试播放…'));
       }
       await session.retry();
     } finally {

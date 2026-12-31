@@ -256,6 +256,11 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
     final accent = store?.accentColor;
     final seed = accent ?? Color(ThemeColor.orange.seed);
     final pureBlack = store?.pureBlack ?? false;
+    // debug 热重载时主题参数未变但色值可能已改，强制重算 ThemeData。
+    assert(() {
+      _themeKey = null;
+      return true;
+    }());
     if ((seed, accent, television, pureBlack) != _themeKey) {
       _themeKey = (seed, accent, television, pureBlack);
       _themes = (

@@ -793,7 +793,7 @@ class _HistoryPageState extends State<HistoryPage> {
       manageStyle: selection != null,
       onDelete: () => _removeOne(drama.id),
       onTap: selection == null
-          ? () => openPage<void>(
+          ? () => openDetail<void>(
               context,
               (_) => DetailPage(store: widget.store, drama: drama),
             )

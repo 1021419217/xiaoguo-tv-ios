@@ -91,8 +91,7 @@ String formatBytes(int bytes) => bytes >= 1 << 30
 /// 统一样式的操作提示：悬浮圆角条 + 图标，跟应用的深色金调保持一致。
 void showMessage(BuildContext context, String text) {
   final accent = Theme.of(context).colorScheme.primary;
-  ScaffoldMessenger.of(context).showSnackBar(
-    appSnackBar(context,
+  appToast(context,
       duration: const Duration(milliseconds: 1600),
       measureText: text,
       extraWidth: 28,
@@ -108,8 +107,7 @@ void showMessage(BuildContext context, String text) {
           ),
         ],
       ),
-    ),
-  );
+    );
 }
 
 Future<bool> downloadEpisodes(
@@ -119,10 +117,8 @@ Future<bool> downloadEpisodes(
   List<Episode> episodes,
 ) async {
   if (episodes.isEmpty) return false;
-  final messenger = ScaffoldMessenger.of(context);
   final accent = Theme.of(context).colorScheme.primary;
-  void notify(String text, {bool error = false}) => messenger.showSnackBar(
-    appSnackBar(context,
+  void notify(String text, {bool error = false}) => appToast(context,
       // 带「去下载」时多留一点时间，够手指移过去点。
       duration: Duration(milliseconds: error ? 1600 : 3200),
       measureText: text,
@@ -146,14 +142,13 @@ Future<bool> downloadEpisodes(
               label: '去下载',
               color: accent,
               onTap: () {
-                messenger.hideCurrentSnackBar();
+                dismissAppToasts();
                 openDownloadsPage(context, store);
               },
             ),
         ],
       ),
-    ),
-  );
+    );
   try {
     final added = await enqueueEpisodes(
       AppScope.of(context).repository,
@@ -193,22 +188,19 @@ Future<bool> removeDownloads(
   List<String> ids, {
   required String done,
 }) async {
-  final messenger = ScaffoldMessenger.of(context);
   final result = await controlDownloadJobs(
     AppScope.of(context).repository,
     'remove',
     ids,
   );
-  messenger.showSnackBar(
-    appSnackBar(context,
+  appToast(context,
       duration: Duration(milliseconds: 1400),
       content: Text(
         result.failures.isEmpty
             ? done
             : '${result.failures.length} 集未能删除：${result.failures.values.first}',
       ),
-    ),
-  );
+    );
   return result.failures.isEmpty;
 }
 

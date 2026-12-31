@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../app_scope.dart';
+import '../widgets/elastic_switch.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/group_card.dart';
 import '../widgets/app_snack_bar.dart';
@@ -20,12 +21,10 @@ Future<void> saveSetting(
   Future<void> Function() change,
 ) => change().catchError((Object failure) {
   if (context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      appSnackBar(context,
+    appToast(context,
         duration: Duration(milliseconds: 1400),
         content: Text('$failure'),
-      ),
-    );
+      );
   }
 });
 /// 三级选项页：iOS 推入式大圆角分组列表，取代原来的原生 SimpleDialog。
@@ -127,11 +126,10 @@ class SwitchTile extends StatelessWidget {
   final ValueChanged<bool>? onChanged;
   @override
   Widget build(BuildContext context) => TileFocus(
-    builder: (focusNode) => SwitchListTile(
+    builder: (focusNode) => ListTile(
       focusNode: focusNode,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-      // 显式走主题字号，和 SettingsTile 保持同一档大小（标题 17 / 副标题 14.5），
-      // 不依赖 SwitchListTile 在不同 Flutter 版本里的默认 textStyle。
+      // 显式走主题字号，和 SettingsTile 保持同一档大小（标题 17 / 副标题 14.5）。
       title: Text(
         title,
         style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -147,8 +145,9 @@ class SwitchTile extends StatelessWidget {
                 fontWeight: FontWeight.w400,
                 letterSpacing: -0.1),
             ),
-      value: value,
-      onChanged: onChanged,
+      // DawnUI Elastic Switch：两条边两根弹簧，先拉长越过轨道再收拢。
+      trailing: ElasticSwitch(value: value, onChanged: onChanged),
+      onTap: onChanged == null ? null : () => onChanged!(!value),
     ),
   );
 }

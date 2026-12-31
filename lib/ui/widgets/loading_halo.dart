@@ -38,6 +38,8 @@ class _LoadingHaloState extends State<LoadingHalo>
 
   @override
   void dispose() {
+    // repeat 型常转控制器：先停再释放，避免 active-ticker assert 断链。
+    _spin.stop();
     _spin.dispose();
     super.dispose();
   }

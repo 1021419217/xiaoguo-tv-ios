@@ -402,9 +402,7 @@ class _ChallengeAccountCardState extends State<_ChallengeAccountCard> {
 
   void _say(String text) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      appSnackBar(context, content: Text(text)),
-    );
+    appToast(context, content: Text(text));
   }
 
   @override

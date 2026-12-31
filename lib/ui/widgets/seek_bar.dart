@@ -1,7 +1,11 @@
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart' show PointerHoverEvent, PointerExitEvent;
 import 'package:flutter/material.dart';
 
 import '../player/player_surface.dart' show formatClock;
 import 'contained_slider.dart';
+import 'scrub_preview.dart';
 import '../theme/app_theme.dart';
 
 /// 播放器进度条：左侧「已播」、右侧「/ 总时长」，中间是胶囊形轨道。
@@ -78,6 +82,10 @@ class _SeekBarState extends State<SeekBar> {
   /// false 时抬手 = 轻点，跳到按下位置；true 时抬手 = 提交相对拖动结果。
   bool _moved = false;
 
+  /// 桌面鼠标悬停在轨道上：显示目标时刻预览（不改变播放位置）。
+  bool _hovering = false;
+  double _hoverValue = 0;
+
   /// 判定「点按」还是「拖动」的横向位移阈值（逻辑像素）。
   /// 手指原地轻点的手抖通常在 2~3dp 内，8dp 足够区分、又不会让拖动发涩。
   static const double _tapSlop = 8.0;
@@ -100,7 +108,29 @@ class _SeekBarState extends State<SeekBar> {
     _startX = box.globalToLocal(event.position).dx;
     _dragging = true;
     _moved = false;
+    _hovering = false;
     widget.onStart?.call(_dragBase!);
+  }
+
+  /// 悬停：按指针在轨道上的绝对位置算预览时刻。
+  void _handleHover(PointerHoverEvent event) {
+    if (!widget.enabled || _dragging) return;
+    final box = _trackBox;
+    if (box == null || box.size.width <= 0) return;
+    final inset = widget.thumbRadius + 1.0;
+    final width = math.max(1.0, box.size.width - inset * 2);
+    final x = (event.localPosition.dx - inset).clamp(0.0, width);
+    final value = (x / width * _max).clamp(0.0, _max).toDouble();
+    if (_hovering && (_hoverValue - value).abs() < 0.001) return;
+    setState(() {
+      _hovering = true;
+      _hoverValue = value;
+    });
+  }
+
+  void _handleHoverExit(PointerExitEvent event) {
+    if (!_hovering) return;
+    setState(() => _hovering = false);
   }
 
   void _handleMove(PointerMoveEvent event) {
@@ -155,6 +185,16 @@ class _SeekBarState extends State<SeekBar> {
     final colors = Theme.of(context).colorScheme;
     final max = _max;
     final position = widget.value.clamp(0.0, max);
+    // 拖动 / 悬停预览的几何：目标时刻 → 拇指中心在轨道内的 x。
+    final box = _trackBox;
+    final trackW = box?.size.width ?? 0.0;
+    final inset = widget.thumbRadius + 1.0;
+    final usable = math.max(1.0, trackW - inset * 2);
+    final previewValue =
+        (_dragging ? (_dragValue ?? _dragBase ?? position) : _hoverValue)
+            .clamp(0.0, max)
+            .toDouble();
+    final previewAnchor = inset + previewValue / max * usable;
     return SliderTheme(
       data: SliderTheme.of(context).copyWith(
         trackHeight: widget.height,
@@ -187,32 +227,65 @@ class _SeekBarState extends State<SeekBar> {
               const SizedBox(width: 8),
             ],
             Expanded(
-              // Slider 只绘制、不接收手势；拖动全部由这里接管。
-              child: Listener(
-                key: _trackKey,
-                behavior: HitTestBehavior.opaque,
-                onPointerDown: _handleDown,
-                onPointerMove: _handleMove,
-                onPointerUp: _finish,
-                onPointerCancel: _cancel,
-                child: AbsorbPointer(
-                  absorbing: true,
-                  child: ContainedSlider(
-                    slider: Slider(
-                      value: position,
-                      max: max,
-                      secondaryTrackValue: widget.buffered.clamp(0, max),
-                      semanticFormatterCallback: (v) => formatClock(
-                        Duration(milliseconds: v.round()),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned.fill(
+                    // Slider 只绘制、不接收手势；拖动全部由这里的 Listener 接管。
+                    // MouseRegion 只负责桌面悬停预览。
+                    child: MouseRegion(
+                      onHover: _handleHover,
+                      onExit: _handleHoverExit,
+                      child: Listener(
+                        key: _trackKey,
+                        behavior: HitTestBehavior.opaque,
+                        onPointerDown: _handleDown,
+                        onPointerMove: _handleMove,
+                        onPointerUp: _finish,
+                        onPointerCancel: _cancel,
+                        child: AbsorbPointer(
+                          absorbing: true,
+                          child: ContainedSlider(
+                            slider: Slider(
+                              value: position,
+                              max: max,
+                              secondaryTrackValue: widget.buffered.clamp(0, max),
+                              semanticFormatterCallback: (v) => formatClock(
+                                Duration(milliseconds: v.round()),
+                              ),
+                              // 保留无障碍语义回调：读屏的增/减仍按绝对值调节，
+                              // 与手指拖动的相对语义分开，互不干扰。
+                              onChangeStart: widget.enabled
+                                  ? widget.onStart
+                                  : null,
+                              onChanged: widget.enabled
+                                  ? widget.onChanged
+                                  : null,
+                              onChangeEnd: widget.onEnd,
+                            ),
+                          ),
+                        ),
                       ),
-                      // 保留无障碍语义回调：读屏的增/减仍按绝对值调节，
-                      // 与手指拖动的相对语义分开，互不干扰。
-                      onChangeStart: widget.enabled ? widget.onStart : null,
-                      onChanged: widget.enabled ? widget.onChanged : null,
-                      onChangeEnd: widget.onEnd,
                     ),
                   ),
-                ),
+                  // 拖动 / 悬停预览卡（DawnUI · Scrub Preview）：
+                  // 浮在轨道上方，带弹簧滞后地跟着目标位置走。
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: ScrubPreview(
+                        visible: widget.enabled && (_dragging || _hovering),
+                        anchorX: previewAnchor,
+                        trackWidth: trackW,
+                        inset: inset,
+                        barHeight: widget.height,
+                        label: formatClock(
+                          Duration(milliseconds: previewValue.round()),
+                        ),
+                        showGhost: widget.enabled && _hovering && !_dragging,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             if (widget.showTimes) ...[

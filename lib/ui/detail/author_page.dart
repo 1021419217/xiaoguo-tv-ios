@@ -116,7 +116,7 @@ class _AuthorPageState extends State<AuthorPage> {
     }
   }
 
-  void _open(Drama drama) => openPage<void>(
+  void _open(Drama drama) => openDetail<void>(
     context,
     (_) => DetailPage(store: widget.store, drama: drama),
   );

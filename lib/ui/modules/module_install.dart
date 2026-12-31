@@ -88,7 +88,6 @@ Future<void> offerRestoredModules(
   final wanted = store.takeRestoredModules();
   if (wanted.isEmpty || !store.profile.admin || store.locked) return;
   final repository = AppScope.of(context).repository;
-  final messenger = ScaffoldMessenger.of(context);
   final List<ModuleIndexEntry> entries;
   final List<String> unknown;
   try {
@@ -113,9 +112,7 @@ Future<void> offerRestoredModules(
         if (!latest.containsKey(id)) id,
     ];
   } catch (failure) {
-    messenger.showSnackBar(
-      appSnackBar(context, content: Text('无法读取模块仓库，备份里的模块未安装：$failure')),
-    );
+    appToast(context, content: Text('无法读取模块仓库，备份里的模块未安装：$failure'));
     return;
   }
   if (entries.isEmpty || !context.mounted) return;
@@ -129,14 +126,14 @@ Future<void> offerRestoredModules(
     ].join(''),
   );
   if (accepted != true) return;
-  messenger.showSnackBar(appSnackBar(context, content: Text('正在安装 ${entries.length} 个模块')));
+  appToast(context, content: Text('正在安装 ${entries.length} 个模块'));
   final summary = await installIndexedModules(
     repository,
     store,
     entries,
     enable: false,
   );
-  messenger.showSnackBar(appSnackBar(context, content: Text(summary)));
+  appToast(context, content: Text(summary));
 }
 
 /// 批量安装确认：磨砂玻璃 + 可滚动清单，长列表不会把弹窗顶爆。

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../models.dart';
 import '../app_scope.dart';
 import '../theme/motion.dart';
+import '../theme/zoom_into_route.dart';
 import 'cover_image.dart';
 import 'focus_ring.dart';
 import 'motion/motion_widgets.dart';
@@ -41,6 +42,16 @@ class _PosterButtonState extends State<_PosterButton> {
   bool _hovered = false;
   bool _pressed = false;
 
+  /// 封面的屏幕矩形：点下去时记给详情页的景深转场当起点。
+  final GlobalKey _coverKey = GlobalKey();
+
+  void _rememberOrigin() {
+    final box = _coverKey.currentContext?.findRenderObject();
+    if (box is RenderBox && box.hasSize) {
+      ZoomOrigin.record(box.localToGlobal(Offset.zero) & box.size);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final visible = focusVisible(_focused);
@@ -48,7 +59,10 @@ class _PosterButtonState extends State<_PosterButton> {
     final button = InkWell(
       focusNode: widget.focusNode,
       autofocus: widget.autofocus,
-      onTap: widget.onTap,
+      onTap: () {
+        _rememberOrigin();
+        widget.onTap();
+      },
       onLongPress: widget.onMore,
       onSecondaryTap: widget.onMore,
       onFocusChange: (focused) => setState(() => _focused = focused),
@@ -60,6 +74,7 @@ class _PosterButtonState extends State<_PosterButton> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           AspectRatio(
+            key: _coverKey,
             aspectRatio: widget.aspect,
             child: FocusOutline(
               visible: visible,

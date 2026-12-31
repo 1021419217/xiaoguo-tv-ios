@@ -24,12 +24,26 @@ class PullRefresh extends StatefulWidget {
 }
 
 class PullRefreshState extends State<PullRefresh>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   static const _size = 40.0;
   static const _displacement = 40.0;
   static const _reach = .25;
 
   late final _pull = AnimationController(vsync: this, upperBound: 1.5);
+
+  /// DawnUI 下拉刷新：圆环闭合（到达阈值）时轻轻一弹。
+  late final _bounce = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 380),
+  );
+
+  /// 刷新中：圆环持续转动。
+  late final _spin = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+
+  bool _hit = false;
   double? _dragged;
   double _threshold = 1;
   Future<void>? _refresh;
@@ -50,7 +64,14 @@ class PullRefreshState extends State<PullRefresh>
 
   @override
   void dispose() {
+    // 三个控制器都可能在动画中（下拉跟随、回弹、刷新转圈），先停再释放，
+    // 否则 debug 下 mixin 的 active-ticker assert 会炸掉 TickerMode 监听器。
+    _pull.stop();
+    _bounce.stop();
+    _spin.stop();
     _pull.dispose();
+    _bounce.dispose();
+    _spin.dispose();
     super.dispose();
   }
 
@@ -161,22 +182,97 @@ class PullRefreshState extends State<PullRefresh>
   Widget _indicator(BuildContext context) {
     final pulled = _pull.value;
     if (pulled == 0 && !_refreshing) return const SizedBox.shrink();
+    final reduced = Motion.reduced(context);
+    // DawnUI：圆环闭合（到达阈值）瞬间轻轻一弹；减弱动效时不弹。
+    if (!reduced && !_refreshing && pulled >= 1) {
+      if (!_hit) {
+        _hit = true;
+        _bounce.forward(from: 0);
+      }
+    } else if (pulled < .96) {
+      _hit = false;
+    }
+    // 刷新中：圆环持续转动，结束时停；减弱动效时静止显示进度弧。
+    if (_refreshing && !reduced && !_spin.isAnimating) {
+      _spin.repeat();
+    } else if ((!_refreshing || reduced) && _spin.isAnimating) {
+      _spin.stop();
+    }
+    final colors = Theme.of(context).colorScheme;
+    final ring = CustomPaint(
+      size: const Size.square(_size),
+      painter: _RingPainter(
+        progress: _refreshing ? .75 : pulled.clamp(0.0, 1.0),
+        color: colors.primary,
+        track: colors.onSurface.withValues(alpha: .14),
+      ),
+    );
     return Align(
       alignment: Alignment.topCenter,
       child: Transform.translate(
         offset: Offset(0, pulled * (_displacement + _size) - _size),
         child: Opacity(
           opacity: _refreshing ? 1 : (pulled * 1.5).clamp(0, 1),
-          child: RefreshProgressIndicator(
-            value: _refreshing ? null : pulled.clamp(0, 1) * .75,
-            semanticsLabel: MaterialLocalizations.of(
-              context,
-            ).refreshIndicatorSemanticLabel,
+          child: AnimatedBuilder(
+            animation: Listenable.merge([_bounce, _spin]),
+            builder: (context, child) => Transform.rotate(
+              angle: !reduced && _refreshing ? _spin.value * 2 * math.pi : 0,
+              child: Transform.scale(
+                // 轻弹：sin 0→1.18→1。
+                scale: 1 + .18 * math.sin(_bounce.value * math.pi),
+                child: child,
+              ),
+            ),
+            child: ring,
           ),
         ),
       ),
     );
   }
+}
+
+/// DawnUI 下拉刷新圆环：低对比轨道 + 随手指画出的进度弧（圆头）。
+class _RingPainter extends CustomPainter {
+  _RingPainter({
+    required this.progress,
+    required this.color,
+    required this.track,
+  });
+
+  final double progress;
+  final Color color;
+  final Color track;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const stroke = 2.6;
+    final center = size.center(Offset.zero);
+    final radius = (size.shortestSide - stroke) / 2;
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..color = track
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke,
+    );
+    if (progress <= 0) return;
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: radius),
+      -math.pi / 2,
+      2 * math.pi * progress.clamp(0.0, 1.0),
+      false,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) =>
+      old.progress != progress || old.color != color || old.track != track;
 }
 
 /// 与上游 2.0.4+116 完全一致：继承 ScrollPhysics，靠 ScrollConfiguration
