@@ -21,7 +21,6 @@ import '../update_prompt.dart';
 import '../modules/module_install.dart';
 import '../widgets/bar_button.dart';
 import '../theme/motion.dart';
-import '../theme/zoom_into_route.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/motion/motion_widgets.dart';
 import '../widgets/source_bar.dart';
@@ -50,9 +49,8 @@ Future<T?> openPage<T>(BuildContext context, WidgetBuilder builder) =>
       },
     ).push(MaterialPageRoute<T>(builder: builder));
 
-/// 打开详情页：刚点过海报（[ZoomOrigin] 里有 700ms 内的封面矩形）时走
-/// DawnUI 景深转场（[ZoomIntoRoute]：页面从海报处等比放大到整屏）；
-/// 电视端、减弱动效、或没有来源矩形时退回普通 [MaterialPageRoute] 转场。
+/// 打开详情页：与全站使用同一套 [MaterialPageRoute] 转场（iOS 为官方
+/// Cupertino 跟手边缘返回），不再单独做景深放大/收缩动画。
 Future<T?> openDetail<T>(BuildContext context, WidgetBuilder builder) {
   final navigator = Navigator.of(
     context,
@@ -61,13 +59,7 @@ Future<T?> openDetail<T>(BuildContext context, WidgetBuilder builder) {
       FormFactor.pad || FormFactor.window => false,
     },
   );
-  final origin = AppScope.of(context).television || Motion.reduced(context)
-      ? null
-      : ZoomOrigin.consume();
-  if (origin == null) {
-    return navigator.push(MaterialPageRoute<T>(builder: builder));
-  }
-  return navigator.push(ZoomIntoRoute<T>(builder: builder, fromRect: origin));
+  return navigator.push(MaterialPageRoute<T>(builder: builder));
 }
 
 class ShellForeground extends InheritedWidget {
@@ -97,21 +89,7 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell>
-    with SingleTickerProviderStateMixin {
-  /// 底部 tab 切换过渡（爱短剧同款动效）：
-  /// ① 页面层 18pt 方向性滑入 + 淡入 + 轻微缩放；
-  /// ② 一层短促的暗色「阴影遮罩」从 0.28 扫到 0，制造柔和的压暗过渡；
-  /// ③ 曲线 cubic-bezier(0.32, 0.72, 0, 1)，420ms（见 DesignKit.continuityCapsule）。
-  /// 初始停在完成态，切换时 forward(from: 0) 重播；减少动画/电视端降为 150ms。
-  late final AnimationController _tabAnim = AnimationController(
-    vsync: this,
-    duration: Motion.long,
-    value: 1.0,
-  );
-  static const Cubic _tabCurve = Cubic(0.32, 0.72, 0, 1);
-  int _tabDirection = 1;
-
+class _AppShellState extends State<AppShell> {
   final _heroes = [
     for (final _ in AppTab.values) MaterialApp.createMaterialHeroController(),
   ];
@@ -196,7 +174,6 @@ class _AppShellState extends State<AppShell>
     _converter?.dispose();
     _downloads?.dispose();
     _followUpdater?.dispose();
-    _tabAnim.dispose();
     super.dispose();
   }
 
@@ -204,47 +181,10 @@ class _AppShellState extends State<AppShell>
 
   void _select(AppTab tab) {
     if (tab == _tab) return;
-    // 按 tab 顺序决定新页从左侧还是右侧滑入，和首页滑分类的方向感一致。
-    _tabDirection = tab.index > _tab.index ? 1 : -1;
-    _tabAnim.forward(from: 0);
+    // 瞬时切换：不做位移、缩放、透明度或遮罩动画，避免切页瞬间透出底层
+    // 产生白光闪烁，以及左右滑入时露出黑边/空边。
     setState(() => _tab = tab);
   }
-
-  /// 只包裹绘制层：IndexedStack 仍保留各 tab 独立的 Navigator 栈与页面状态，
-  /// 动画期间新页从反侧滑入 18px（爱短剧同款）、淡入并轻微放大回原尺寸。
-  /// 另外叠一层短促的暗色遮罩，随切换从 0.28 淡出到 0，制造柔和的压暗过渡，
-  /// 也就是爱短剧切底栏时那层「阴影遮罩」的观感。底栏与顶栏不动。
-  Widget _animatedPages(Widget child) => AnimatedBuilder(
-    animation: _tabAnim,
-    child: child,
-    builder: (context, pages) {
-      final raw = _tabAnim.value;
-      final reduced = Motion.reduced(context);
-      final t = reduced ? 1.0 : _tabCurve.transform(raw);
-      final slide = (1 - t) * 18.0 * _tabDirection;
-      final veil = reduced ? 0.0 : (1 - raw) * 0.28;
-      return Stack(
-        fit: StackFit.passthrough,
-        children: [
-          Transform.translate(
-            offset: Offset(slide, 0),
-            child: Transform.scale(
-              scale: 0.99 + 0.01 * t,
-              child: Opacity(opacity: 0.6 + 0.4 * t, child: pages),
-            ),
-          ),
-          if (veil > 0.002)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: ColoredBox(
-                  color: Color(0xFF000000).withValues(alpha: veil),
-                ),
-              ),
-            ),
-        ],
-      );
-    },
-  );
 
   void _tap(AppTab tab) {
     if (tab != _tab) return _select(tab);
@@ -329,39 +269,33 @@ class _AppShellState extends State<AppShell>
 
   @override
   Widget build(BuildContext context) {
-    final stack = _animatedPages(
-      NotificationListener<NavigationNotification>(
-        onNotification: (_) {
-          setState(() {});
-          return false;
-        },
-        child: IndexedStack(
-          index: _tab.index,
-          children: [
-            for (final tab in AppTab.values)
-              _TabFade(
-                selected: tab == _tab,
-                child: HeroControllerScope(
-                  controller: _heroes[tab.index],
-                  child: Navigator(
-                    key: _navigators[tab.index],
-                    routeTraversalEdgeBehavior:
-                        TraversalEdgeBehavior.parentScope,
-                    routeDirectionalTraversalEdgeBehavior:
-                        TraversalEdgeBehavior.parentScope,
-                    onGenerateInitialRoutes: (_, _) => [
-                      MaterialPageRoute<void>(
-                        builder: (_) => PrimaryScrollController(
-                          controller: _tabScrolls[tab.index],
-                          child: _root(tab),
-                        ),
-                      ),
-                    ],
+    final stack = NotificationListener<NavigationNotification>(
+      onNotification: (_) {
+        setState(() {});
+        return false;
+      },
+      child: IndexedStack(
+        index: _tab.index,
+        children: [
+          for (final tab in AppTab.values)
+            HeroControllerScope(
+              controller: _heroes[tab.index],
+              child: Navigator(
+                key: _navigators[tab.index],
+                routeTraversalEdgeBehavior: TraversalEdgeBehavior.parentScope,
+                routeDirectionalTraversalEdgeBehavior:
+                    TraversalEdgeBehavior.parentScope,
+                onGenerateInitialRoutes: (_, _) => [
+                  MaterialPageRoute<void>(
+                    builder: (_) => PrimaryScrollController(
+                      controller: _tabScrolls[tab.index],
+                      child: _root(tab),
+                    ),
                   ),
-                ),
+                ],
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
     final pages = ShellForeground(
@@ -554,20 +488,6 @@ _SideMetrics _sideMetrics({required bool desktop, required bool expanded}) =>
         labelSize: 15,
         labelPadding: const EdgeInsets.fromLTRB(16, 0, 20, 0),
       );
-
-class _TabFade extends StatelessWidget {
-  const _TabFade({required this.selected, required this.child});
-  final bool selected;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => AnimatedOpacity(
-    opacity: selected ? 1 : 0,
-    duration: selected ? Motion.of(context, Motion.medium) : Duration.zero,
-    curve: Motion.enter,
-    child: child,
-  );
-}
 
 class _SideBar extends StatefulWidget {
   const _SideBar({
