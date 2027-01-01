@@ -107,6 +107,10 @@ abstract final class AppTheme {
             surfaceContainer: const Color(0xFFECEAEF),
             surfaceContainerHigh: const Color(0xFFE6E4EA),
             surfaceContainerHighest: const Color(0xFFE0DEE5),
+            // 主题 seed 是橙色，fromSeed 生成的 outline/outlineVariant 会带棕红
+            // 色偏，让浅色设置页的条目分隔线发棕；这里固定为中性浅灰，与表面色阶一致。
+            outline: const Color(0xFFC9C6CC),
+            outlineVariant: const Color(0xFFE3E1E6),
             // 浅色下默认走中性深灰；选了重点色时同样由该色驱动。
             primary: accent ?? const Color(0xFF1C1C1E),
             onPrimary: accent == null

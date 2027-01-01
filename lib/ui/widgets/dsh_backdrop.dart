@@ -94,8 +94,10 @@ class _DshBackdropState extends State<DshBackdrop> {
                   ),
                 ),
               // 顶部轻压暗保证顶栏文字可读，向下沉到暮紫灰底保证网格区对比。
-              // 常驻在海报层之上，不随交叉淡入一起淡出，避免切源瞬间变暗。
-              const DecoratedBox(
+              // 常驻在海报层之上，不随交叉淡入一起淡出，避免切源瞬间变暗；
+              // 仅在深色 + 海报氛围开启时绘制，浅色 / 纯黑 / 氛围关闭时不压暗底色。
+              if (showAmbient)
+                const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
