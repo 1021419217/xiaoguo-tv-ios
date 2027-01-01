@@ -30,13 +30,13 @@ const _tintPinkViolet = SettingsHubTint.pinkViolet;
 const _tintRed = SettingsHubTint.red;
 const _tintGray = SettingsHubTint.gray;
 const _tintTeal = SettingsHubTint.teal;
-/// 设置主页分组卡片深色固定底色（对齐参考图 #252229）。
-/// 半透明卡片在海报氛围开启时会被暖棕光晕提亮，反衬得不透明的
-/// #40404C 图标底座相对变暗、看起来发黑。固定卡片底色后，不管
-/// 海报色怎么变，图标底座与卡片的明暗关系都与参考图一致。
+/// 设置主页分组卡片：半透明深紫灰叠层，跟随 DshBackdrop 的海报氛围色变化，
+/// 不会像不透明 #252229 那样无论什么海报都死黑。
+/// 同时约 48% 的不透明度压住亮氛围，让不透明的 #40404C 灰蓝图标底座
+/// 始终亮于卡片、不带发黑感（图标底座与卡片两件事分开处理）。
 Color? _settingsCardTint(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFF252229)
+        ? const Color(0x7A141218)
         : null;
 
 SettingsHubTint _tintOf(SettingsGroup group) => switch (group) {
