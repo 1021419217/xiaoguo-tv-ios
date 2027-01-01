@@ -17,25 +17,22 @@ class FrostedHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              // 底部收到全透明，与下方内容区同一底色，消除顶栏与分类下方
-              // 之间的色差与细分割线；不再画固定亮线收边。
-              colors: [
-                colors.surface.withValues(alpha: 0.72),
-                colors.surface.withValues(alpha: 0.0),
-              ],
-            ),
-          ),
-          child: fill ? const SizedBox.expand() : child,
+    // 底层 DshBackdrop 已经整屏模糊；这里不再叠一层只覆盖 AppBar 高度的
+    // BackdropFilter——那层局部二次模糊会在顶栏底边留下一道明显的水平分界
+    // （直播页标题与分类之间那条横线）。只保留极轻的向下渐隐，保证标题可读，
+    // 底部收到全透明，与下方内容自然融合。
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            colors.surface.withValues(alpha: 0.28),
+            colors.surface.withValues(alpha: 0.0),
+          ],
         ),
       ),
+      child: fill ? const SizedBox.expand() : child,
     );
   }
 }

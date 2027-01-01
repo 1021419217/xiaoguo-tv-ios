@@ -39,9 +39,11 @@ abstract final class CoverLoader {
   static void invalidate() => revision.value++;
 
   // 与原生封面并发槽（coverConcurrency=12）匹配。老值 6 会卡住吞吐，导致
-  // 冷启动/切分类时封面"一个一个往外蹦"。150ms 防抖保留，避免快速滑动时下载划过的封面。
+  // 冷启动/切分类时封面"一个一个往外蹦"。防抖从 150ms 收到 60ms：切站源时
+  // 未命中内存映射的封面能更快开始下载，减少一整屏灰占位停留的时间，
+  // 仍保留防抖挡住快速滑动划过的封面。
   static const _limit = 12;
-  static const _delay = Duration(milliseconds: 150);
+  static const _delay = Duration(milliseconds: 60);
   static final _waiting = <CoverRequest>[];
   static var _running = 0;
 

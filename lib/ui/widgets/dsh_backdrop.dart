@@ -15,10 +15,18 @@ import 'cover_image.dart';
 ///
 /// 放在 MaterialApp.builder 最底层，所有页面共享同一张底色；
 /// 海报色以低透明度「染」在默认底色上，保留朦胧感而不抢内容。
-class DshBackdrop extends StatelessWidget {
+class DshBackdrop extends StatefulWidget {
   const DshBackdrop({super.key, this.store});
 
   final LocalStore? store;
+
+  @override
+  State<DshBackdrop> createState() => _DshBackdropState();
+}
+
+class _DshBackdropState extends State<DshBackdrop> {
+  String? _lastAmbient;
+  int _ambientSeq = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -27,10 +35,10 @@ class DshBackdrop extends StatelessWidget {
     final darkBase = scheme.surface == Colors.black;
     return RepaintBoundary(
       child: ListenableBuilder(
-        listenable: Listenable.merge([HeroAmbience.current, ?store]),
+        listenable: Listenable.merge([HeroAmbience.current, ?widget.store]),
         builder: (context, _) {
           final drama = HeroAmbience.current.value;
-          final enable = store?.ambientBackdrop ?? true;
+          final enable = widget.store?.ambientBackdrop ?? true;
           // 海报色跟随不只作用于首页：把柔和色调同步给全局主题，
           // 二级页 Scaffold（不透明底色）、顶栏、底栏都会轻微跟随。
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -46,25 +54,62 @@ class DshBackdrop extends StatelessWidget {
               );
             }
           });
-          if (!enable ||
-              light ||
-              darkBase ||
-              drama == null ||
-              drama.cover.isEmpty) {
-            return CustomPaint(
-              painter: _DshBackdropPainter(light: light, pureBlack: darkBase),
-            );
+          // 默认底色常驻最底层，海报层只在其上柔和淡入淡出。
+          // 以前 _AmbientLayer 自己带一层不透明底色，切源/换海报时新旧两层
+          // 交叉淡出会短暂压暗成「黑一下闪一下」；底色恒定后不再有黑闪。
+          final showAmbient = enable &&
+              !light &&
+              !darkBase &&
+              drama != null &&
+              drama.cover.isNotEmpty;
+          if (showAmbient) {
+            // 快速来回切换同一张海报时，AnimatedSwitcher 的旧子还没退场、
+            // 新子若沿用同一 id+cover key 会触发 Duplicate keys found。
+            // 用递增序号做 key，保证同一时刻两个子项 key 必不相同。
+            final identity = '${drama.id}-${drama.cover}';
+            if (identity != _lastAmbient) {
+              _lastAmbient = identity;
+              _ambientSeq++;
+            }
           }
-          return AnimatedSwitcher(
-            duration: Motion.reduced(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 420),
-            switchInCurve: Curves.easeOut,
-            switchOutCurve: Curves.easeOut,
-            child: KeyedSubtree(
-              key: ValueKey('ambient-${drama.id}-${drama.cover}'),
-              child: _AmbientLayer(drama: drama),
-            ),
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              CustomPaint(
+                painter: _DshBackdropPainter(
+                  light: light,
+                  pureBlack: darkBase,
+                ),
+              ),
+              if (showAmbient)
+                AnimatedSwitcher(
+                  duration: Motion.reduced(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 420),
+                  switchInCurve: Curves.easeOut,
+                  switchOutCurve: Curves.easeOut,
+                  child: KeyedSubtree(
+                    key: ValueKey('ambient-$_ambientSeq'),
+                    child: _AmbientLayer(drama: drama),
+                  ),
+                ),
+              // 顶部轻压暗保证顶栏文字可读，向下沉到暮紫灰底保证网格区对比。
+              // 常驻在海报层之上，不随交叉淡入一起淡出，避免切源瞬间变暗。
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0x14000000),
+                      Color(0x5517141B),
+                      Color(0x9917141B),
+                    ],
+                    stops: [0.0, 0.45, 0.92],
+                  ),
+                ),
+              ),
+            ],
           );
         },
       ),
@@ -79,53 +124,29 @@ class _AmbientLayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        // 先铺默认底色，让海报色「染」在底色上而不是硬盖，保留朦胧层次。
-        const Positioned.fill(
-          child: CustomPaint(
-            painter: _DshBackdropPainter(light: false, pureBlack: false),
-          ),
-        ),
-        // RepaintBoundary 把模糊结果缓存成独立 layer：AnimatedSwitcher 的
-        // 交叉淡入只改 opacity，不会每帧重算全屏高斯模糊；分类横滑时相邻页
-        // 海报切换也不再掉帧/闪烁。低分辨率封面放大后本身足够朦胧，
-        // sigma 36 就能达到原来 110 的观感，移动端开销降一个量级。
-        Opacity(
-          opacity: 0.62,
-          child: RepaintBoundary(
-            child: ImageFiltered(
-              imageFilter: ImageFilter.blur(sigmaX: 36, sigmaY: 36),
-              child: Transform.scale(
-                scale: 1.40,
-                child: DramaCover(
-                  drama: drama,
-                  radius: 0,
-                  details: false,
-                  crop: true,
-                  decodeWidth: 96,
-                ),
-              ),
+    // 默认底色与压暗渐变都已常驻在外层 Stack，这里只渲染 62% 柔和海报层，
+    // 交叉淡入时不会压暗底色，切源/轮播都不再有「黑一下闪一下」。
+    // RepaintBoundary 把模糊结果缓存成独立 layer：AnimatedSwitcher 的
+    // 交叉淡入只改 opacity，不会每帧重算全屏高斯模糊；分类横滑时相邻页
+    // 海报切换也不再掉帧/闪烁。低分辨率封面放大后本身足够朦胧，
+    // sigma 36 就能达到原来 110 的观感，移动端开销降一个量级。
+    return Opacity(
+      opacity: 0.62,
+      child: RepaintBoundary(
+        child: ImageFiltered(
+          imageFilter: ImageFilter.blur(sigmaX: 36, sigmaY: 36),
+          child: Transform.scale(
+            scale: 1.40,
+            child: DramaCover(
+              drama: drama,
+              radius: 0,
+              details: false,
+              crop: true,
+              decodeWidth: 96,
             ),
           ),
         ),
-        // 顶部轻压暗保证顶栏文字可读，向下沉到暮紫灰底保证网格区对比。
-        const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Color(0x14000000),
-                Color(0x5517141B),
-                Color(0x9917141B),
-              ],
-              stops: [0.0, 0.45, 0.92],
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

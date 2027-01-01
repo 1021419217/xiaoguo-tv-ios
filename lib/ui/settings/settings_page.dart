@@ -319,7 +319,6 @@ class _SettingsPageState extends State<SettingsPage> {
                   padding: EdgeInsets.fromLTRB(4, 2, 8, 6),
                 ),
                 GroupCard(
-                  tint: settingsCardTint(context),
                   children: [
                     if (widget.historyPage != null)
                       SettingsTile(
@@ -352,7 +351,6 @@ class _SettingsPageState extends State<SettingsPage> {
                 padding: EdgeInsets.fromLTRB(4, 2, 8, 6),
               ),
               GroupCard(
-                tint: settingsCardTint(context),
                 children: [
                   SettingsTile(
                     compact: true,
@@ -396,7 +394,6 @@ class _SettingsPageState extends State<SettingsPage> {
                   padding: const EdgeInsets.fromLTRB(4, 18, 8, 8),
                 ),
                 GroupCard(
-                  tint: settingsCardTint(context),
                   children: [
                     for (
                       var i = section * sectionSize;

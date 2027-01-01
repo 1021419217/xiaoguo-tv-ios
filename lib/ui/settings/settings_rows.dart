@@ -99,13 +99,10 @@ Future<T?> showOptionDialog<T>(
   );
 }
 
-/// 设置页分组卡片固定底色：深色下不随海报氛围色透出，
-/// 让每一组图标底座（统一的深灰蓝圆 PNG）落在完全一致的底色上，
-/// 避免出现某组卡片发白/发黑、图标底座观感不一致。
-Color? settingsCardTint(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFF27242B)
-        : null;
+/// 设置页分组卡片沿用全局 [GlassCard] 半透明白 5% 磨砂底色，
+/// 与背景氛围自然融合，不再铺固定不透明深色块（在暖棕氛围下会发黑显脏）。
+/// 图标底座 PNG 本身已是统一深灰蓝圆，不需要靠实心卡片压色来统一。
+Color? settingsCardTint(BuildContext context) => null;
 
 class SettingsCard extends StatelessWidget {
   const SettingsCard({super.key, required this.children});

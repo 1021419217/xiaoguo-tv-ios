@@ -802,17 +802,33 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
     // 故 13.5 + 24 - 8 ≈ 29.5pt，回到旧版同款间距（贴近但不压住小白条）。
     return Stack(
       children: [
-        // 底栏中线以下铺实色遮罩（对齐爱短剧）：内容滚到这里就被盖住，
-        // 不再从胶囊下半部透出来，玻璃背后只剩干净的软件底色。
-        // 高度 = 胶囊底距屏幕底 24 + 半个胶囊高 32 = 56，正好落在胶囊中线。
-        // 盖在页面内容之上、胶囊之下，所以胶囊上半部仍能透出滚动的封面。
+        // 底栏中线以下做柔和渐隐遮罩：内容滚到这里被压住，不再从胶囊下半部
+        // 透出来，但不再是一整条横贯屏幕、伸到胶囊两侧外面的死黑硬边。
+        // 高度 = 胶囊底距屏幕底 24 + 半个胶囊高 32 = 56，正好落在胶囊中线；
+        // 颜色取当前 surface（已随海报氛围色温轻微跟随），从全透明渐入。
         Positioned(
           left: 0,
           right: 0,
           bottom: 0,
           height: 56,
           child: IgnorePointer(
-            child: ColoredBox(color: colors.surface),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: dark
+                      ? [
+                          colors.surface.withValues(alpha: 0.0),
+                          colors.surface.withValues(alpha: 0.62),
+                        ]
+                      : [
+                          colors.surface.withValues(alpha: 0.0),
+                          colors.surface.withValues(alpha: 0.88),
+                        ],
+                ),
+              ),
+            ),
           ),
         ),
         Padding(
@@ -854,12 +870,12 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
                     // 像脏玻璃。iOS 玻璃的做法相反：先压暗，让原画面的色彩透出来。
                     Positioned.fill(
                       child: ColoredBox(
-                        // 压暗层从当前 surface 派生，让底栏随海报色轻微跟随，
-                        // 不再固定死灰（海报色跟随只染全局底色，底栏便会脱节）。
+                        // 玻璃底色直接取当前 surface（已随海报氛围色温跟随），
+                        // 不再额外掺 18% 纯黑 + 55% 不透明压成死黑胶囊；
+                        // 降低不透明度让背后的氛围色与滚动内容柔和透出。
                         color: dark
-                            ? Color.lerp(colors.surface, Colors.black, 0.18)!
-                                .withValues(alpha: 0.55)
-                            : const Color(0xFFFBF9F5).withValues(alpha: 0.90),
+                            ? colors.surface.withValues(alpha: 0.42)
+                            : const Color(0xFFFBF9F5).withValues(alpha: 0.82),
                       ),
                     ),
                     // ② 受光层：只有顶部有光，45% 处衰减到 0，底部再轻微压暗。

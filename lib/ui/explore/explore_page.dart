@@ -169,6 +169,10 @@ class ExplorePageState extends State<ExplorePage> {
   }
 
   Future<void> refresh() async {
+    // 下拉刷新回到顶部时必须把下滑收起的站源/搜索行展开回来，
+    // 否则顶栏只剩分类栏，而列表的 topInset 仍按展开态留白，
+    // 分类栏与海报之间就会空出一大块。
+    if (_barsHidden) setState(() => _barsHidden = false);
     final explore = _explore;
     if (explore != null) {
       final controller = _scrollFor(explore.tab.id);
@@ -789,13 +793,28 @@ class ExplorePageState extends State<ExplorePage> {
     final showScore = pageTabId == null
         ? !explore.recommending
         : !explore.recommendingFor(pageTabId);
-    final heroSection = hero == null
-        ? const SizedBox(key: ValueKey('none'), width: double.infinity)
-        : Padding(
+    // 切站源瞬间新站首屏还没回来，hero 会短暂变成 null。若直接收成 0 高，
+    // AnimatedSize 会把整块大海报塌缩再撑开，看起来就是「先黑一下、闪一下、
+    // 卡一下」。此时保留等高占位，等新站数据就绪再原地替换。
+    final heroLoading = widget.store.showHero &&
+        AppScope.formFactorOf(context) != FormFactor.television &&
+        explore.anyLoading;
+    final heroSection = hero != null
+        ? Padding(
             key: hero.key,
             padding: EdgeInsets.fromLTRB(inset, phone ? 12 : 16, inset, 0),
             child: hero,
-          );
+          )
+        : heroLoading
+            ? Padding(
+                key: const ValueKey('hero-loading'),
+                padding: EdgeInsets.fromLTRB(inset, phone ? 12 : 16, inset, 0),
+                child: _HeroPlaceholder(
+                  height: phone ? 196 : 208,
+                  dark: Theme.of(context).brightness == Brightness.dark,
+                ),
+              )
+            : const SizedBox(key: ValueKey('none'), width: double.infinity);
     return LayoutBuilder(
       builder: (context, constraints) {
         final scrollView = CustomScrollView(
@@ -892,7 +911,13 @@ class ExplorePageState extends State<ExplorePage> {
                       // 圈从顶栏下沿弹出。不偏移的话它从 y=0 开始，
                       // 整段生命周期都在磨砂顶栏背后，等于看不见。
                       edgeOffset: topInset,
-                      onRefresh: explore.refresh,
+                      onRefresh: () async {
+                        if (_barsHidden) {
+                          setState(() => _barsHidden = false);
+                        }
+                        if (scroll.hasClients) scroll.jumpTo(0);
+                        await explore.refresh();
+                      },
                       child: scrollView,
                     ),
             ),
@@ -954,6 +979,49 @@ class ExplorePageState extends State<ExplorePage> {
       height: form == FormFactor.phone ? 196 : 208,
       // 只有当前分类页写全局氛围，PageView 预构建的相邻页不抢。
       active: tabId == explore.tab.id,
+    );
+  }
+}
+
+/// 切站源 / 首屏加载时的 Hero 等高占位：与 [HeroCarousel] 圆角卡片同尺寸，
+/// 避免新站数据未到时大海报区域塌缩再撑开造成「黑一下、闪一下」。
+class _HeroPlaceholder extends StatelessWidget {
+  const _HeroPlaceholder({required this.height, required this.dark});
+  final double height;
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(22),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: dark
+              ? colors.surface.withValues(alpha: 0.42)
+              : colors.surfaceContainer,
+          border: Border.all(
+            color: dark
+                ? const Color(0x12FFFFFF)
+                : colors.outlineVariant,
+            width: 0.5,
+          ),
+        ),
+        child: SizedBox(
+          height: height,
+          width: double.infinity,
+          child: Center(
+            child: SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: colors.onSurface.withValues(alpha: 0.55),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
