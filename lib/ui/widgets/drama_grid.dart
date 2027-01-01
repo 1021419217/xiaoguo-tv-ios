@@ -240,7 +240,9 @@ class DramaSliverGrid extends StatelessWidget {
       count: items.length,
       columns: columns,
       spacing: spacing,
-      padding: EdgeInsets.symmetric(horizontal: phone ? 10 : 0),
+      // 外层 SliverPadding 已经扣过 inset；此处再叠水平 padding 会让瀑布流
+      // 比普通网格/顶部胶囊栏窄一圈，故水平归零，只保留列间距 spacing。
+      padding: EdgeInsets.zero,
       heightAt: (index, tileWidth) {
         final drama = items[index];
         final aspect = posterAspect(drama.source, drama.id);
