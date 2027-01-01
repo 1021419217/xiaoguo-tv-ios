@@ -76,6 +76,7 @@ class _FadePresenceState extends State<FadePresence>
   @override
   void dispose() {
     _curve.dispose();
+    _controller.stop();
     _controller.dispose();
     super.dispose();
   }

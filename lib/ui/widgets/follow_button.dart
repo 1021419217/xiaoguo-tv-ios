@@ -29,6 +29,7 @@ Future<void> quickFollow(
   try {
     await store.toggleFavorite(drama);
   } catch (failure) {
+    if (!context.mounted) return;
     appToast(context,
         duration: Duration(milliseconds: 1400),
         content: Text('$failure'),
@@ -38,6 +39,7 @@ Future<void> quickFollow(
   // 紧凑浮动提示：图标 + 短文案 + 方括号撤销，宽度只包内容不铺满屏幕。
   // 标题过长时旧版「已追剧「超长标题」」会把胶囊撑到接近全宽，很难看；
   // 这里不再拼接标题，measureText 只量短文案，extraWidth 补图标宽度。
+  if (!context.mounted) return;
   final label = followed ? '已取消追剧' : '已加入追剧';
   final colors = Theme.of(context).colorScheme;
   appToast(context,
@@ -61,12 +63,14 @@ Future<void> quickFollow(
           label: '[撤销]',
           onPressed: () => store
               .toggleFavorite(drama)
-              .catchError(
-                (Object failure) => appToast(context,
-                    duration: Duration(milliseconds: 1400),
-                    content: Text('$failure'),
-                  ),
-              ),
+              .catchError((Object failure) {
+                if (context.mounted) {
+                  appToast(context,
+                      duration: Duration(milliseconds: 1400),
+                      content: Text('$failure'),
+                    );
+                }
+              }),
         ),
       );
 }

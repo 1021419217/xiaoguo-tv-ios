@@ -46,7 +46,7 @@ class _DataCardState extends State<DataCard> {
     await saveSetting(context, () async {
       await AppScope.of(context).repository.clearCache();
       CoverLoader.invalidate();
-      appToast(context, content: Text('缓存已清理'));
+      if (mounted) appToast(context, content: Text('缓存已清理'));
     });
     if (!mounted) return;
     setState(() => _clearing = false);

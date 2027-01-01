@@ -112,7 +112,9 @@ Future<void> offerRestoredModules(
         if (!latest.containsKey(id)) id,
     ];
   } catch (failure) {
-    appToast(context, content: Text('无法读取模块仓库，备份里的模块未安装：$failure'));
+    if (context.mounted) {
+      appToast(context, content: Text('无法读取模块仓库，备份里的模块未安装：$failure'));
+    }
     return;
   }
   if (entries.isEmpty || !context.mounted) return;
@@ -125,7 +127,7 @@ Future<void> offerRestoredModules(
       if (unknown.isNotEmpty) '另有 ${unknown.length} 个模块不在仓库里，需要手动安装。',
     ].join(''),
   );
-  if (accepted != true) return;
+  if (accepted != true || !context.mounted) return;
   appToast(context, content: Text('正在安装 ${entries.length} 个模块'));
   final summary = await installIndexedModules(
     repository,
@@ -133,7 +135,7 @@ Future<void> offerRestoredModules(
     entries,
     enable: false,
   );
-  appToast(context, content: Text(summary));
+  if (context.mounted) appToast(context, content: Text(summary));
 }
 
 /// 批量安装确认：磨砂玻璃 + 可滚动清单，长列表不会把弹窗顶爆。

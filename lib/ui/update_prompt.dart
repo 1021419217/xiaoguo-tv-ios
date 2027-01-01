@@ -65,6 +65,7 @@ Future<void> checkUpdateManually(BuildContext context) async {
       _lastManualUpdate = update;
     }
   } catch (failure) {
+    if (!context.mounted) return;
     appToast(context,
         duration: Duration(milliseconds: 1400),
         content: Text(
@@ -73,6 +74,7 @@ Future<void> checkUpdateManually(BuildContext context) async {
       );
     return;
   }
+  if (!context.mounted) return;
   if (update == null) {
     appToast(context,
         duration: Duration(milliseconds: 1400),

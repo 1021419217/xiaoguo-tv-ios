@@ -305,7 +305,11 @@ class _AppShellState extends State<AppShell> {
     final television = AppScope.of(context).television;
     final tabs = _tabs;
     if (!tabs.contains(_tab)) _tab = AppTab.explore;
-    final covered = _navigator?.canPop() ?? false;
+    // 除当前 tab 内的二级页外，root Navigator 上还可能有 modal 底部弹窗
+    // （站源选择 / 分类 / 筛选等）。它们同样是 push 出来的路由，此时也要
+    // 收起悬浮底栏，否则玻璃胶囊会盖在弹窗最后一行上面挡住内容。
+    final covered = (_navigator?.canPop() ?? false) ||
+        Navigator.of(context).canPop();
     // Toast 栈的底部避让：手机形态有底部玻璃胶囊（高 64 + 底边距 24 = 88），
     // 上覆页面盖住底栏、或宽屏走侧栏时归 0。放到布局后写，避免 build 中触发重建。
     final avoidBottom =

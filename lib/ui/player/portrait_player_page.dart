@@ -100,6 +100,7 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
     _hintTimer?.cancel();
     _seekTimer?.cancel();
     _idleTimer?.cancel();
+    _holdTimer?.cancel();
     if (_immersive) {
       unawaited(
         SystemChrome.setEnabledSystemUIMode(

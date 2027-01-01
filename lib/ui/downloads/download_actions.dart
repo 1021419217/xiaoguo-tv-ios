@@ -193,6 +193,7 @@ Future<bool> removeDownloads(
     'remove',
     ids,
   );
+  if (!context.mounted) return false;
   appToast(context,
       duration: Duration(milliseconds: 1400),
       content: Text(

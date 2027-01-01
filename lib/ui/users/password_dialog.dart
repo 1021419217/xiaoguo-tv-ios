@@ -45,6 +45,7 @@ class _PasswordDialogState extends State<_PasswordDialog>
 
   @override
   void dispose() {
+    _shake.stop();
     _shake.dispose();
     _pin.dispose();
     super.dispose();

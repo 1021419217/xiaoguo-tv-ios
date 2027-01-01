@@ -98,6 +98,7 @@ class _BackGestureState extends State<_BackGesture>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _route.animation?.removeStatusListener(_opened);
+    _progress.stop();
     _progress.dispose();
     super.dispose();
   }

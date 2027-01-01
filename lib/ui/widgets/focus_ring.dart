@@ -218,6 +218,7 @@ class _FocusOutlineMotionState extends State<FocusOutlineMotion>
   @override
   void dispose() {
     _focusedOutline.removeListener(_scheduleSync);
+    _motion.stop();
     _motion.dispose();
     if (_outlineMoving.value) _outlineMoving.value = false;
     super.dispose();

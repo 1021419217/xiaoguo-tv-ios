@@ -59,6 +59,8 @@ class _SwipeSwitchState extends State<SwipeSwitch>
   @override
   void dispose() {
     _wait?.cancel();
+    _offset.stop();
+    _opacity.stop();
     _offset.dispose();
     _opacity.dispose();
     super.dispose();
