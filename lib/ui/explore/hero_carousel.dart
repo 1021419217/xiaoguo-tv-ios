@@ -23,11 +23,17 @@ class HeroCarousel extends StatefulWidget {
     required this.items,
     required this.onOpen,
     this.height = 196,
+    this.active = true,
   });
 
   final List<Drama> items;
   final ValueChanged<Drama> onOpen;
   final double height;
+
+  /// 只有当前可见分类页的轮播才写全局氛围来源。
+  /// PageView 会预构建相邻分类页，若相邻页也写 HeroAmbience，
+  /// 横滑时会互相覆盖导致背景闪烁、全树重建、分类滑动掉帧。
+  final bool active;
 
   @override
   State<HeroCarousel> createState() => _HeroCarouselState();
@@ -37,6 +43,10 @@ class _HeroCarouselState extends State<HeroCarousel> {
   final _pages = PageController();
   Timer? _auto;
   int _index = 0;
+
+  /// 本轮播实例写入氛围来源的海报 id，dispose 时只清自己写过的那张，
+  /// 避免分类横滑时旧页销毁把新页刚设置的氛围清掉（clear→set 抖动/闪烁）。
+  String? _ambienceId;
 
   @override
   void initState() {
@@ -50,22 +60,27 @@ class _HeroCarouselState extends State<HeroCarousel> {
     super.didUpdateWidget(oldWidget);
     final before = oldWidget.items.isEmpty ? '' : oldWidget.items.first.id;
     final after = widget.items.isEmpty ? '' : widget.items.first.id;
-    if (before == after) return;
-    _index = 0;
-    if (_pages.hasClients) _pages.jumpToPage(0);
+    // 热重载过渡期旧 widget 可能还没有 active 字段（null），按非激活处理。
+    final becameActive = oldWidget.active != true && widget.active;
+    if (before == after && !becameActive) return;
+    if (before != after) {
+      _index = 0;
+      if (_pages.hasClients) _pages.jumpToPage(0);
+      _restartAuto();
+    }
     _syncAmbience();
-    _restartAuto();
   }
 
   @override
   void dispose() {
     _auto?.cancel();
     _pages.dispose();
-    // 关闭「首页大海报」或离开首页时清掉氛围来源，避免背景停在旧海报。
-    final id = widget.items.isEmpty
-        ? null
-        : widget.items[_index.clamp(0, widget.items.length - 1)].id;
-    if (id != null && HeroAmbience.current.value?.id == id) {
+    // 仅在「首页大海报」被关闭（items 变空）时清掉氛围来源；
+    // 分类横滑时旧页销毁不清氛围，直接由新分类的 HeroCarousel 覆盖，
+    // 避免 clear→set 造成背景闪一下、全树重建两次。
+    if (widget.items.isEmpty &&
+        _ambienceId != null &&
+        HeroAmbience.current.value?.id == _ambienceId) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         HeroAmbience.clear();
       });
@@ -76,13 +91,14 @@ class _HeroCarouselState extends State<HeroCarousel> {
   /// 帧后同步当前海报，避免在 build/initState 里 notifyListeners 触发
   ///「setState() or markNeedsBuild() called during build」。
   void _syncAmbience() {
-    if (widget.items.isEmpty) return;
+    if (!widget.active || widget.items.isEmpty) return;
     final item = widget.items[_index.clamp(0, widget.items.length - 1)];
     if (HeroAmbience.current.value?.id != item.id) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || widget.items.isEmpty) return;
         final current = widget.items[_index.clamp(0, widget.items.length - 1)];
         if (HeroAmbience.current.value?.id != current.id) {
+          _ambienceId = current.id;
           HeroAmbience.current.value = current;
         }
       });

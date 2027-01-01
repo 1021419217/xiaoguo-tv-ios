@@ -952,6 +952,8 @@ class ExplorePageState extends State<ExplorePage> {
       items: items,
       onOpen: _open,
       height: form == FormFactor.phone ? 196 : 208,
+      // 只有当前分类页写全局氛围，PageView 预构建的相邻页不抢。
+      active: tabId == explore.tab.id,
     );
   }
 }

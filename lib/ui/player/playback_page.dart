@@ -9,7 +9,6 @@ import '../../local_store.dart';
 import '../../picture_in_picture.dart';
 import '../../playback_session.dart';
 import '../app_scope.dart';
-import '../theme/motion.dart';
 import 'landscape_player_page.dart';
 import 'mini_player.dart';
 import 'playback_handle.dart';
@@ -250,22 +249,10 @@ class _PlaybackPageState extends State<PlaybackPage> {
             offstage: shown,
             child: MediaQuery(
               data: _media!,
-              // 横竖屏切换时页面布局会整体替换（竖屏页 ↔ 横屏页），
-              // 用一次短促的淡入 + 轻缩放盖掉硬切感；普通刷新不重播。
-              child: TweenAnimationBuilder<double>(
-                key: ValueKey(_pageKind(context)),
-                tween: Tween(begin: 0, end: 1),
-                duration: Motion.of(context, Motion.medium),
-                curve: Motion.enter,
-                builder: (context, t, child) => Transform.scale(
-                  scale: .975 + .025 * t,
-                  child: Opacity(
-                    opacity: .68 + .32 * t,
-                    child: child,
-                  ),
-                ),
-                child: Builder(builder: _page),
-              ),
+              // 横竖屏切换由 iOS 系统旋转动画统一驱动；这里不再叠加任何
+              // Flutter 层的淡入/缩放（叠加会让系统旋转中间帧出现斜切、黑边
+              // 与控件错位），保持页面瞬时切换，跟随系统旋转干净完成。
+              child: Builder(builder: _page),
             ),
           ),
         ),
@@ -279,33 +266,6 @@ class _PlaybackPageState extends State<PlaybackPage> {
               : PictureInPictureView(handle: widget.handle),
       ],
     );
-  }
-
-  /// 与 [_page] 的分支一一对应，只在横竖屏 / 布局形态真正切换时变化，
-  /// 作为转场动画的 key，避免普通 setState 反复触发淡入。
-  String _pageKind(BuildContext context) {
-    final form = AppScope.formFactorOf(context);
-    if (desktopPlatform) {
-      final size = MediaQuery.sizeOf(context);
-      return switch (form) {
-        FormFactor.phone => _wideVideo ? 'wide' : 'tall',
-        FormFactor.pad => 'pad',
-        FormFactor.window when !_windowFullscreen &&
-            (_padFullscreen.value || size.width <= size.height) => 'pad',
-        FormFactor.window => 'window',
-        FormFactor.television => 'tv',
-      };
-    }
-    final landscape =
-        MediaQuery.orientationOf(context) == Orientation.landscape;
-    final portraitStyle = _portraitStyleForWide;
-    return switch (form) {
-      FormFactor.pad || FormFactor.window => 'pad',
-      FormFactor.television => 'tv',
-      FormFactor.phone when _wideVideo && !(portraitStyle && !landscape) ||
-          landscape => 'wide',
-      FormFactor.phone => 'tall',
-    };
   }
 
   Widget _page(BuildContext context) {

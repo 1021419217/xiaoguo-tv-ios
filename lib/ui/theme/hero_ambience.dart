@@ -82,7 +82,15 @@ abstract final class HeroAmbience {
     // 只有当前仍是这张海报时才写入，避免轮播快速切换时旧取色覆盖新海报。
     if (current.value?.id == drama.id) {
       _tintId = drama.id;
-      tint.value = soft;
+      // 近似色不通知：tint 变化会触发整个 MaterialApp 主题重建，
+      // 分类横滑时相邻海报色差很小，跳过多余重建以消除闪烁与卡顿。
+      final old = tint.value;
+      final similar = old != null &&
+          soft != null &&
+          (old.r - soft.r).abs() < 8 &&
+          (old.g - soft.g).abs() < 8 &&
+          (old.b - soft.b).abs() < 8;
+      if (!similar) tint.value = soft;
     }
   }
 }

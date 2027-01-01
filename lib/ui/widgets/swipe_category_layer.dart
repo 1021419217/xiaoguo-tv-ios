@@ -68,6 +68,22 @@ class _SwipeCategoryLayerState extends State<SwipeCategoryLayer>
   /// 正在朝哪一页做程序化吸附。非 null 期间不把 PageView 的中间页回传上层。
   int? _animatingTo;
 
+  /// 用户手指正在拖动 PageView。拖动期间绝不能因为任何 rebuild 去
+  /// animateToPage 把页面拉回旧 index，否则分类横滑会卡在两页之间来回抖动。
+  bool _userDragging = false;
+
+  /// 已经为哪个 index 发起过程序化吸附，避免每次 build 重复请求。
+  int? _requestedIndex;
+
+  @override
+  void didUpdateWidget(covariant SwipeCategoryLayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.index != oldWidget.index) {
+      // 外部（点分类胶囊 / onPageChanged）改了目标页，允许重新吸附一次。
+      _requestedIndex = null;
+    }
+  }
+
   @override
   void dispose() {
     if (widget.pager == null) _pages?.dispose();
@@ -111,8 +127,13 @@ class _SwipeCategoryLayerState extends State<SwipeCategoryLayer>
     }
 
     // 点击分类胶囊等「外部改 index」：让 PageView 吸附过去。
+    // 只在目标页确实变化且用户没在拖时请求一次；手指拖动或程序化动画进行中
+    // 一律不干预，避免 rebuild（主题/氛围色变化等）把页面反复拉回旧分类。
     final current = controller.hasClients ? controller.page : null;
-    if (current == null || (current - index).abs() > 0.02) {
+    if (!_userDragging &&
+        _animatingTo == null &&
+        _requestedIndex != index &&
+        (current == null || (current - index).abs() > 0.08)) {
       _requestPage(controller, index);
     }
 
@@ -123,13 +144,16 @@ class _SwipeCategoryLayerState extends State<SwipeCategoryLayer>
         if (notification is ScrollStartNotification &&
             notification.dragDetails != null) {
           _animatingTo = null;
+          _requestedIndex = null;
+          _userDragging = true;
+        }
+        if (notification is ScrollEndNotification) {
+          _userDragging = false;
         }
         // 每帧把 PageView 的连续位置喂给外层分类条，做跟手横条。
         // 用 notifier.value 直接赋值（相等时不通知），避免无谓重建。
         final notifier = widget.progress;
-        if (notifier != null &&
-            notification is ScrollNotification &&
-            controller.hasClients) {
+        if (notifier != null && controller.hasClients) {
           final p = controller.page;
           if (p != null) {
             final value = p.clamp(0.0, (widget.itemCount - 1).toDouble());
@@ -169,6 +193,7 @@ class _SwipeCategoryLayerState extends State<SwipeCategoryLayer>
   void _requestPage(PageController controller, int target) {
     if (_animatingTo == target) return;
     _animatingTo = target;
+    _requestedIndex = target;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final now = controller.hasClients ? controller.page : null;
@@ -176,10 +201,12 @@ class _SwipeCategoryLayerState extends State<SwipeCategoryLayer>
         // 还没挂载（或拿不到 page）就先放掉占用标记，等下一次 build 重新排队，
         // 否则标记会一直卡住，之后所有吸附请求都会被当成「已在动画中」忽略。
         _animatingTo = null;
+        _requestedIndex = null;
         return;
       }
       if ((now - target).abs() <= 0.02) {
         _animatingTo = null;
+        _requestedIndex = null;
         return;
       }
       final from = now.round();
@@ -194,7 +221,10 @@ class _SwipeCategoryLayerState extends State<SwipeCategoryLayer>
               curve: Curves.easeOutCubic,
             )
             .whenComplete(() {
-              if (mounted && _animatingTo == target) _animatingTo = null;
+              if (mounted && _animatingTo == target) {
+                _animatingTo = null;
+                _requestedIndex = null;
+              }
             }),
       );
     });

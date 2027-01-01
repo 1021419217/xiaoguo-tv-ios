@@ -7,8 +7,11 @@ import 'settings_sub_icon.dart';
 
 /// 深灰分组圆角卡：项目之间用极细分隔线，卡片带半透明磨砂底色与细描边。
 class GroupCard extends StatelessWidget {
-  const GroupCard({super.key, required this.children});
+  const GroupCard({super.key, required this.children, this.tint});
   final List<Widget> children;
+
+  /// 可选固定底色：设置页传入后不随海报氛围色透出，保证各分组卡片一致。
+  final Color? tint;
 
   @override
   Widget build(BuildContext context) {
@@ -18,6 +21,7 @@ class GroupCard extends StatelessWidget {
     // 设置页所有条目点下去都没有任何反馈，就是这个原因。
     return GlassCard(
       radius: 18,
+      tint: tint,
       child: Material(
         type: MaterialType.transparency,
         shape: RoundedRectangleBorder(

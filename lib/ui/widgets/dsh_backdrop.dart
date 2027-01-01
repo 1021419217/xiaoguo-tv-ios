@@ -88,18 +88,24 @@ class _AmbientLayer extends StatelessWidget {
             painter: _DshBackdropPainter(light: false, pureBlack: false),
           ),
         ),
+        // RepaintBoundary 把模糊结果缓存成独立 layer：AnimatedSwitcher 的
+        // 交叉淡入只改 opacity，不会每帧重算全屏高斯模糊；分类横滑时相邻页
+        // 海报切换也不再掉帧/闪烁。低分辨率封面放大后本身足够朦胧，
+        // sigma 36 就能达到原来 110 的观感，移动端开销降一个量级。
         Opacity(
           opacity: 0.62,
-          child: ImageFiltered(
-            imageFilter: ImageFilter.blur(sigmaX: 110, sigmaY: 110),
-            child: Transform.scale(
-              scale: 1.40,
-              child: DramaCover(
-                drama: drama,
-                radius: 0,
-                details: false,
-                crop: true,
-                decodeWidth: 160,
+          child: RepaintBoundary(
+            child: ImageFiltered(
+              imageFilter: ImageFilter.blur(sigmaX: 36, sigmaY: 36),
+              child: Transform.scale(
+                scale: 1.40,
+                child: DramaCover(
+                  drama: drama,
+                  radius: 0,
+                  details: false,
+                  crop: true,
+                  decodeWidth: 96,
+                ),
               ),
             ),
           ),

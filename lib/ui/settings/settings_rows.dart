@@ -99,11 +99,20 @@ Future<T?> showOptionDialog<T>(
   );
 }
 
+/// 设置页分组卡片固定底色：深色下不随海报氛围色透出，
+/// 让每一组图标底座（统一的深灰蓝圆 PNG）落在完全一致的底色上，
+/// 避免出现某组卡片发白/发黑、图标底座观感不一致。
+Color? settingsCardTint(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+        ? const Color(0xFF27242B)
+        : null;
+
 class SettingsCard extends StatelessWidget {
   const SettingsCard({super.key, required this.children});
   final List<Widget> children;
   @override
   Widget build(BuildContext context) => GroupCard(
+    tint: settingsCardTint(context),
     children: [
       for (final (index, child) in children.indexed) ...[
         if (index > 0) const Divider(indent: 16, endIndent: 16),
