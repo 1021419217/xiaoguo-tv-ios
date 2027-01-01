@@ -429,6 +429,8 @@ class _LivePageState extends State<LivePage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    // 与首页同款透明底：露出全局 DshBackdrop，切换 tab 时海报氛围色同步跟随。
+    backgroundColor: Colors.transparent,
     // 与首页同一套顶栏逻辑：内容延伸到屏顶，从磨砂玻璃背后透出。
     extendBodyBehindAppBar: true,
     appBar: glassAppBar(

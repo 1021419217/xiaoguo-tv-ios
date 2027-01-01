@@ -393,6 +393,7 @@ class _FollowPageState extends State<FollowPage> {
   Widget _phone(BuildContext context, _View view) {
     final selection = view.selection;
     return Scaffold(
+      backgroundColor: Colors.transparent,
       body: Stack(
         children: [
           SafeArea(
@@ -437,6 +438,7 @@ class _FollowPageState extends State<FollowPage> {
   }
 
   Widget _wide(BuildContext context, _View view) => Scaffold(
+    backgroundColor: Colors.transparent,
     body: Stack(
       children: [
         SafeArea(
@@ -497,6 +499,7 @@ class _FollowPageState extends State<FollowPage> {
       return KeyEventResult.handled;
     },
     child: Scaffold(
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         top: false,
         child: _content(

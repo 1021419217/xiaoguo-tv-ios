@@ -283,6 +283,8 @@ class _SettingsPageState extends State<SettingsPage> {
     return settingsSplit(context) ? _split(context) : _phone(context);
   }
   Widget _phone(BuildContext context) => Scaffold(
+    // 与首页同款透明底：露出全局 DshBackdrop，海报氛围色随 tab 跟随。
+    backgroundColor: Colors.transparent,
     // 与首页同款：内容从磨砂顶栏背后透出，标题文字换成玻璃胶囊。
     extendBodyBehindAppBar: true,
     appBar: AppBar(
@@ -499,6 +501,7 @@ class _SettingsPageState extends State<SettingsPage> {
         }
       },
       child: Scaffold(
+        backgroundColor: Colors.transparent,
         body: SafeArea(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,

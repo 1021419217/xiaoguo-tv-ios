@@ -620,8 +620,8 @@ class _SideItemState extends State<_SideItem> {
       widget.tab,
       AnimatedScale(
         scale: selected ? 1.04 : 1.0,
-        duration: Motion.of(context, Motion.short),
-        curve: Motion.standard,
+        duration: Motion.of(context, const Duration(milliseconds: 180)),
+        curve: Curves.easeOutBack,
         child: _CrayonTabIcon(
           glyph: _glyphFor(widget.tab),
           active: selected,
@@ -736,13 +736,13 @@ class _GlassBottomBar extends StatefulWidget {
 class _GlassBottomBarState extends State<_GlassBottomBar>
     with SingleTickerProviderStateMixin {
   static const _capsuleCurve = Cubic(0.32, 0.72, 0, 1);
-  /// 与全站统一：去回弹，用 Motion.standard 平滑减速。
-  static const _iconCurve = Motion.standard;
+  /// 弹簧回弹近似 spring(response: 0.30, dampingFraction: 0.68)。
+  static const _iconCurve = Curves.easeOutBack;
 
-  /// 胶囊挤压与全站转场同期收束（250ms），不再拖到 560ms。
+  /// 胶囊挤压：token 防连点，140ms 撑开 → 420ms 回弹。
   late final AnimationController _stretch = AnimationController(
     vsync: this,
-    duration: Motion.medium,
+    duration: const Duration(milliseconds: 560),
   );
   late final Animation<double> _stretchX = TweenSequence<double>([
     TweenSequenceItem(
@@ -919,7 +919,8 @@ class _GlassBottomBarState extends State<_GlassBottomBar>
                         top: 7,
                         bottom: 7,
                         width: itemWidth,
-                        duration: Motion.of(context, Motion.medium),
+                        duration:
+                            Motion.of(context, const Duration(milliseconds: 420)),
                         curve: _capsuleCurve,
                         child: AnimatedBuilder(
                           animation: _stretch,
@@ -1128,13 +1129,13 @@ class _CrayonTabIconState extends State<_CrayonTabIcon>
   // 初值为 1（完成态）：App 冷启动不重画，只有 active 真正翻转时才描绘。
   late final AnimationController _draw = AnimationController(
     vsync: this,
-    duration: Motion.medium,
+    duration: const Duration(milliseconds: 380),
     value: 1.0,
   );
 
   // Tween(0.08→1) 保证起笔正好是 8%（直接用 CurvedAnimation 会变成 easeOut(0.08)≈0.15）。
   late final Animation<double> _drawn = Tween<double>(begin: 0.08, end: 1.0).animate(
-    CurvedAnimation(parent: _draw, curve: Motion.standard),
+    CurvedAnimation(parent: _draw, curve: Curves.easeOut),
   );
 
   @override
@@ -1162,7 +1163,7 @@ class _CrayonTabIconState extends State<_CrayonTabIcon>
   @override
   Widget build(BuildContext context) => AnimatedScale(
         scale: widget.active ? 1.04 : 1.0,
-        duration: Motion.of(context, Motion.medium),
+        duration: Motion.of(context, const Duration(milliseconds: 300)),
         curve: _GlassBottomBarState._iconCurve,
         child: AnimatedBuilder(
           animation: _drawn,
