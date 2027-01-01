@@ -474,6 +474,7 @@ class ExplorePageState extends State<ExplorePage> {
                 right: 0,
                 child: FrostedHeader(
                   key: _headerKey,
+                  collapsed: _barsHidden,
                   child: SafeArea(bottom: false, child: header),
                 ),
               ),

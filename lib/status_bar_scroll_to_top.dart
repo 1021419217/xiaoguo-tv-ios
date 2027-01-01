@@ -38,47 +38,51 @@ class StatusBarScrollToTop extends StatefulWidget {
   static void scrollToTop() {
     const duration = Duration(milliseconds: 280);
     const curve = Curves.easeOutCubic;
-    final position = _lastPosition;
-    final context = _lastContext;
-    if (position != null && (context == null || context.mounted)) {
-      try {
-        if (position.hasPixels &&
-            position.pixels > position.minScrollExtent) {
-          position.animateTo(
-            position.minScrollExtent,
-            duration: duration,
-            curve: curve,
-          );
-          return;
+    // 先命中测试当前屏幕：IndexedStack 里后台 tab 的 ScrollPosition 仍
+    // mounted，若直接回顶 _lastPosition，进详情页 / 切 tab 后点状态栏会
+    // 把后台首页滚回顶、当前页纹丝不动。只回顶当前可见且已滚动的视口。
+    final view = WidgetsBinding.instance.platformDispatcher.implicitView;
+    if (view != null) {
+      final size = view.physicalSize / view.devicePixelRatio;
+      for (final probe in [
+        Offset(size.width / 2, 12),
+        size.center(Offset.zero),
+        Offset(size.width / 2, size.height * 0.72),
+      ]) {
+        final result = HitTestResult();
+        WidgetsBinding.instance.hitTestInView(result, probe, view.viewId);
+        for (final entry in result.path) {
+          if (entry.target
+              case RenderViewportBase(offset: final ScrollPosition p)
+              when p.axis == Axis.vertical &&
+                  p.hasContentDimensions &&
+                  p.pixels > p.minScrollExtent) {
+            p.animateTo(
+              p.minScrollExtent,
+              duration: duration,
+              curve: curve,
+            );
+            return;
+          }
         }
-      } catch (_) {
-        _lastPosition = null;
-        _lastContext = null;
       }
     }
-    // 记录的 Scrollable 已被销毁（切分类、切 tab、pop 详情页都会让旧
-    // ScrollContext 卸载），不能再直接 return：从当前屏幕命中测试找出
-    // 最上层正在显示的垂直滚动视口，回顶它才是用户正在看的列表。
-    final view = WidgetsBinding.instance.platformDispatcher.implicitView;
-    if (view == null) return;
-    final size = view.physicalSize / view.devicePixelRatio;
-    for (final probe in [Offset(size.width / 2, 12), size.center(Offset.zero)]) {
-      final result = HitTestResult();
-      WidgetsBinding.instance.hitTestInView(result, probe, view.viewId);
-      for (final entry in result.path) {
-        if (entry.target
-            case RenderViewportBase(offset: final ScrollPosition p)
-            when p.axis == Axis.vertical &&
-                p.hasContentDimensions &&
-                p.pixels > p.minScrollExtent) {
-          p.animateTo(
-            p.minScrollExtent,
-            duration: duration,
-            curve: curve,
-          );
-          return;
-        }
+    // 命中测试没找到已滚动视口时，才回退到最近一次滚动记录。
+    final position = _lastPosition;
+    final context = _lastContext;
+    if (position == null || (context != null && !context.mounted)) return;
+    try {
+      if (position.hasPixels &&
+          position.pixels > position.minScrollExtent) {
+        position.animateTo(
+          position.minScrollExtent,
+          duration: duration,
+          curve: curve,
+        );
       }
+    } catch (_) {
+      _lastPosition = null;
+      _lastContext = null;
     }
   }
 }

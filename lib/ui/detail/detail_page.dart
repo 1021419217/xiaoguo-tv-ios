@@ -821,7 +821,9 @@ class _DetailPageState extends State<DetailPage> {
         child: SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+            // 按钮区整体下沉：底部留白贴近悬浮底栏底边距，避免按钮被抬得过高、
+            // 与下方手势白条之间空出一大截；顶部补齐 4pt 维持简介与按钮间距。
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
             child: Row(
               spacing: 12,
               children: [

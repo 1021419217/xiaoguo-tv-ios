@@ -43,6 +43,13 @@ class _DshBackdropState extends State<DshBackdrop> {
           // 二级页 Scaffold（不透明底色）、顶栏、底栏都会轻微跟随。
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!context.mounted) return;
+            // 关掉「首页大海报」后不再有任何 Hero 写氛围，必须主动清空
+            // 上一次残留的 current/tint，否则背景和二级页底色会一直卡在
+            // 关掉前的那张海报色上，回不到默认暮紫灰底色。
+            if (!(widget.store?.showHero ?? true)) {
+              HeroAmbience.clear();
+              return;
+            }
             if (!enable || light || darkBase || drama == null) {
               HeroAmbience.clearTint();
             } else if (!HeroAmbience.hasTintFor(drama.id)) {
@@ -58,6 +65,7 @@ class _DshBackdropState extends State<DshBackdrop> {
           // 以前 _AmbientLayer 自己带一层不透明底色，切源/换海报时新旧两层
           // 交叉淡出会短暂压暗成「黑一下闪一下」；底色恒定后不再有黑闪。
           final showAmbient = enable &&
+              (widget.store?.showHero ?? true) &&
               !light &&
               !darkBase &&
               drama != null &&
@@ -71,6 +79,10 @@ class _DshBackdropState extends State<DshBackdrop> {
               _lastAmbient = identity;
               _ambientSeq++;
             }
+          } else {
+            // 关闭「首页大海报」/ 氛围后清空 identity：再打开同一张海报时
+            // 必须递增序号，否则与尚未退场完的旧层撞 key。
+            _lastAmbient = null;
           }
           return Stack(
             fit: StackFit.expand,

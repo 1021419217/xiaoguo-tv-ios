@@ -43,9 +43,10 @@ abstract final class HeroAmbience {
       return;
     }
     Color? soft;
+    ui.Codec? codec;
     try {
       final bytes = await File(path).readAsBytes();
-      final codec = await ui.instantiateImageCodec(
+      codec = await ui.instantiateImageCodec(
         bytes,
         targetWidth: 24,
         targetHeight: 24,
@@ -55,7 +56,6 @@ abstract final class HeroAmbience {
       final data = await frame.image.toByteData(
         format: ui.ImageByteFormat.rawRgba,
       );
-      codec.dispose();
       if (data != null) {
         final buf = data.buffer.asUint8List();
         var r = 0;
@@ -78,7 +78,10 @@ abstract final class HeroAmbience {
               .toColor();
         }
       }
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      codec?.dispose();
+    }
     // 只有当前仍是这张海报时才写入，避免轮播快速切换时旧取色覆盖新海报。
     if (current.value?.id == drama.id) {
       _tintId = drama.id;

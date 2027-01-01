@@ -87,6 +87,10 @@ class _SwipeCategoryLayerState extends State<SwipeCategoryLayer>
   @override
   void dispose() {
     if (widget.pager == null) _pages?.dispose();
+    // 旧模式快滑控制器也必须 stop 后再 dispose，否则 SingleTickerProviderStateMixin
+    // 在页面卸载时残留 active ticker，debug 下会在下一次重建抛空指针。
+    _anim.stop();
+    _anim.dispose();
     super.dispose();
   }
 

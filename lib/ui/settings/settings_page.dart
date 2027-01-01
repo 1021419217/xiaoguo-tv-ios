@@ -30,6 +30,15 @@ const _tintPinkViolet = SettingsHubTint.pinkViolet;
 const _tintRed = SettingsHubTint.red;
 const _tintGray = SettingsHubTint.gray;
 const _tintTeal = SettingsHubTint.teal;
+/// 设置主页分组卡片深色固定底色（对齐参考图 #252229）。
+/// 半透明卡片在海报氛围开启时会被暖棕光晕提亮，反衬得不透明的
+/// #40404C 图标底座相对变暗、看起来发黑。固定卡片底色后，不管
+/// 海报色怎么变，图标底座与卡片的明暗关系都与参考图一致。
+Color? _settingsCardTint(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+        ? const Color(0xFF252229)
+        : null;
+
 SettingsHubTint _tintOf(SettingsGroup group) => switch (group) {
       SettingsGroup.appearance => _tintLightBlue,
       SettingsGroup.playback => _tintBlue,
@@ -319,6 +328,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   padding: EdgeInsets.fromLTRB(4, 2, 8, 6),
                 ),
                 GroupCard(
+                  tint: _settingsCardTint(context),
                   children: [
                     if (widget.historyPage != null)
                       SettingsTile(
@@ -351,6 +361,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 padding: EdgeInsets.fromLTRB(4, 2, 8, 6),
               ),
               GroupCard(
+                tint: _settingsCardTint(context),
                 children: [
                   SettingsTile(
                     compact: true,
@@ -394,6 +405,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   padding: const EdgeInsets.fromLTRB(4, 18, 8, 8),
                 ),
                 GroupCard(
+                  tint: _settingsCardTint(context),
                   children: [
                     for (
                       var i = section * sectionSize;
